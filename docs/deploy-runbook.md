@@ -82,10 +82,40 @@ nothing.
 
 Cloudflare → `vhm.ng` → **DNS → Records → Add record**.
 
+### ⚠️ Vercel offers TWO different methods. Read this before choosing.
+
+When you add a domain, Vercel may show **either** a CNAME target **or** a
+"update your nameservers to `ns1.vercel-dns.com` / `ns2.vercel-dns.com`" message.
+They are not alternatives for the same thing — they are two different DNS
+architectures:
+
+| Vercel is asking for | What it means | Use it? |
+|---|---|---|
+| A **CNAME** target (e.g. `e69b0dd0b30b5e11.vercel-dns-017.com`) | External DNS: Cloudflare keeps the zone, Vercel just receives traffic for this hostname | ✅ **Yes — always** |
+| **Nameservers** (`ns1/ns2.vercel-dns.com`) | Vercel DNS: Vercel hosts the **whole `vhm.ng` zone** | ❌ **Never, for this project** |
+
+**Why nameservers are wrong here.** `vhm.ng` already serves two live products on
+Cloudflare-managed DNS: the company landing page at the apex, and the property
+platform at `community.vhm.ng`. Changing nameservers moves the **entire zone** to
+Vercel. Unless every record is recreated there first, the moment the change
+propagates, **both of those live products stop resolving.** That is an outage of
+two working sites to deploy a third.
+
+If Vercel shows the nameserver message on the `*.order.vhm.ng` row, look for
+**"Use a different DNS method"** or an expandable **CNAME** option on that row.
+Wildcard domains are supported over external DNS.
+
+### The records to add
+
+Use the **exact target Vercel shows in your own project**. Vercel now issues a
+per-project CNAME target of the form `<hash>.vercel-dns-0NN.com`; the older generic
+`cname.vercel-dns.com` also works but is less specific. Take the value from your
+dashboard, not from this document.
+
 | Type | Name | Content | Proxy |
 |---|---|---|---|
-| `CNAME` | `order` | `cname.vercel-dns.com` | see note |
-| `CNAME` | `*` | `cname.vercel-dns.com` | see note |
+| `CNAME` | `order` | the target Vercel shows (e.g. `e69b0dd0b30b5e11.vercel-dns-017.com`) | **DNS only (grey)** |
+| `CNAME` | `*` | the **same** target | **DNS only (grey)** |
 
 **Two records, and neither touches an existing one.**
 
@@ -93,24 +123,28 @@ Cloudflare → `vhm.ng` → **DNS → Records → Add record**.
   the wildcard.
 - `*` → the catch-all for tenants (`zema.order.vhm.ng`).
 
+### Why DNS-only (grey cloud) for these two
+
+A **wildcard** certificate is issued through a DNS-01 challenge, which Cloudflare's
+proxy intercepts. With the orange cloud on `*`, Vercel will remain at **Invalid
+Configuration** indefinitely, and tenant sites will fail their TLS handshake.
+
+Your existing records are proxied and working, and they should stay that way —
+proxy works fine for single hostnames whose certificates already exist. It is
+specifically the *new wildcard* that cannot be validated through the proxy.
+
+Once Vercel shows **Valid Configuration** on both domains and the certificates are
+issued, you may switch proxy on for these two records if you want Cloudflare
+caching. Test `https://zema.order.vhm.ng` immediately after any such change.
+
 **Leave every existing record exactly as it is** — the apex `vhm.ng`, `www`,
 `community`, and anything else already there. A wildcard is matched *last*:
 Cloudflare resolves the most specific record first, so `community.vhm.ng` keeps
 going to the property platform.
 
-> **Why `*` alone is not enough.** A wildcard does not match the bare apex or a
-> second-level name unless a record exists. That is why `order` needs its own
-> record rather than relying on `*`.
-
-**Note on the proxy (orange cloud):** your existing records are proxied and working,
-so proxy is proven for this setup. But a proxied **wildcard** is a different case —
-Cloudflare's proxy can interfere with Vercel's per-hostname certificate issuance. Do
-this:
-
-1. Add both records with proxy **ON** (orange), matching your existing setup.
-2. Wait for Vercel to show **Valid Configuration** on both domains.
-3. If a certificate fails or it stays invalid, switch **that one record** to
-   **DNS only** (grey) and re-check.
+> **Why `*` alone is not enough.** A wildcard does not match a second-level name
+> unless a specific record exists. That is why `order` needs its own record rather
+> than relying on `*`.
 
 **Do not touch the existing `community` record.** It must keep resolving to the
 property platform.
@@ -157,11 +191,19 @@ curl.exe -sI https://vhm.ng
 
 # Property platform — must still return 200
 curl.exe -sI https://community.vhm.ng
+
+# Nameservers must STILL be Cloudflare. If these changed to vercel-dns.com,
+# revert the nameserver change in your registrar immediately.
+Resolve-DnsName -Name vhm.ng -Type NS | Select-Object -ExpandProperty NameHost
 ```
 
-Both must still return 200 **and still serve their original content**. If either
-changed, a domain was claimed by the wrong project — remove it from the orders
-project immediately and restore the record before doing anything else.
+Both URLs must still return 200 **and still serve their original content**. The
+nameservers must still read `*.ns.cloudflare.com`.
+
+If either site fails, or the nameservers changed, a domain was claimed by the wrong
+project or the zone was moved. Remove the domain from the orders project, restore
+the record, and revert the nameserver change at the registrar before doing anything
+else. Do not continue to step 8 until both live sites are healthy again.
 
 ## 8. Rollback
 
