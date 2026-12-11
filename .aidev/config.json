@@ -1,0 +1,14 @@
+{
+  "project": "VHM Orders",
+  "slug": "vhm-orders",
+  "profile": "nextjs-ts",
+  "profileLabel": "Next.js + React + TypeScript",
+  "kitVersion": "1.0.0",
+  "createdAt": "2026-12-11T14:42:24.607Z",
+  "commands": {
+    "test": "npm test",
+    "build": "npm run build",
+    "lint": "npm run lint",
+    "e2e": "npx playwright test"
+  }
+}
