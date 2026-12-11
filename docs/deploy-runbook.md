@@ -16,8 +16,14 @@ can follow them. Step 8 is verification.
 4. **Do not change Build Command.** `vercel.json` sets it to
    `npm run build`, which runs `next build` and then the client-secret guard.
 5. Leave Root Directory empty (the repo root *is* the app)
-6. Click **Deploy** — it will fail at the environment-variable step, which is fine
-   and expected. Continue to step 2, then redeploy.
+5. Click **Deploy**.
+
+> **What actually happens on that first deploy.** The build will very likely
+> **succeed**, because `lib/env.ts` treats the Supabase variables as optional until
+> M2 — the app is designed to boot without them. The site will come up, `/` will
+> 404 every host until `PLATFORM_BASE_DOMAIN` is set, and `/api/health` will report
+> `configuration: ok` but every `configured` flag `false`. That is a working deploy
+> with no data connection, not a failure. Add the variables in step 2 and redeploy.
 
 > ⚠️ **This must be a NEW project.** Do not add these domains to the existing
 > `community.vhm.ng` project. That would send tenant traffic to the property

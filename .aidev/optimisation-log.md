@@ -80,6 +80,55 @@ Measure:  Not automatable in general — but a `aidev spec` lint that warns when
           `design.md` entity names share no vocabulary with `requirements.md`
           would have caught it in seconds.
 
+### 2026-12-11 · A default dependency carried an advisory that voids the architecture
+
+Type:     false-negative
+Area:     gate G3 / dependency selection
+Observed: The natural pin — Next.js 15.5.4, the current 15.x — carried **22
+          critical advisories**, two of them middleware/proxy bypass. Tenant
+          isolation in this product is enforced in the proxy, so a proxy bypass is
+          a cross-tenant data breach, not a generic nuisance CVE. Nothing in the
+          kit asks for `npm audit` at any point.
+Cost:     Caught early only because `npm install` happened to print a summary.
+          Had it printed one less line, the pin would have shipped.
+Fix:      Moved to Next 16.5.1 and Vitest 5.1.2; `npm audit` now reports zero.
+          Promoted to kit lesson **L-027**.
+Measure:  Recorded as an open kit item: run `npm audit` as a mandatory step in the
+          first milestone and record the result in evidence, so it stops depending
+          on an install log being read.
+
+### 2026-12-12 · A build error named a rename; reading the doc beat guessing
+
+Type:     process
+Area:     CLI / framework upgrade
+Observed: `next build` failed with "`middleware` is deprecated" and printed the
+          migration URL. Next 16 renamed `middleware.ts` → `proxy.ts` and the
+          exported function to `proxy()`; setting `runtime` in its config is now a
+          build failure. Also: every page needs a root `layout.tsx`, and
+          `next.config.ts` no longer accepts an `eslint` key.
+Cost:     Two failed builds, but zero wrong guesses — the message contained the link.
+Fix:      Fetched the official migration page before changing code. Promoted to
+          kit lesson **L-028**.
+Measure:  Practice, not gateable. The reminder that matters: when a build error
+          names a deprecation, the error text usually contains the migration URL,
+          and following it is faster than reasoning about the API.
+
+### 2026-12-12 · The strongest guard is one that has been seen failing
+
+Type:     improvement
+Area:     `scripts/check-client-secrets.mjs`
+Observed: Added a build-time check that fails the deploy if the Supabase
+          service-role key reaches a client bundle. Written because `NEXT_PUBLIC_`
+          is a naming convention, not a mechanism — one wrong export in a
+          three-file-deep import graph publishes a key that bypasses all RLS.
+Cost:     n/a
+Fix:      Before trusting it, planted a fake secret directly into a built client
+          chunk and confirmed `exit=1` with the file named, then restored the file
+          and confirmed `exit=0`.
+Measure:  A guard that has never been seen to fail is decoration. This one has now
+          been watched failing on purpose, and the transcript is in the build log.
+
+
 
 ## Entries
 
