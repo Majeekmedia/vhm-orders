@@ -11,94 +11,182 @@
 3. Do not begin the next milestone because the previous one produced files.
 4. Every `done` milestone must link a file under `.aidev/evidence/`.
 
+## Sequence logic
+
+Milestones are ordered so that each one is demonstrable to the client on its own,
+and so that money is never handled before tenancy and authorisation are proven.
+
+```
+M1 foundation ──▶ M2 tenancy ──▶ M3 catalogue ──▶ M4 staff access ──▶ M5 ordering
+                                                                          │
+                                    M9 release ◀── M8 payment ◀── M7 board ◀┘
+                                                      │
+                                            M6 is intentionally AFTER M5
+```
+
+**Hard gate on money.** M8 (payment, ledger, commission) must not start until
+T1 in `design.md` is answered in writing by Paystack. If T1 comes back negative,
+M8 is redesigned around Split Payments and this file is revised — not worked
+around.
+
 ---
 
-### M1 — Foundation
+### M1 — Foundation and runtime
 
 - **Status:** todo
-- **Requirements:** FR-001
-- **Files:** config, DB connection, health check
-- **Tests:** health endpoint 200; configuration loads from env
-- **Review:** human confirms no secrets committed
-- **Evidence:** .aidev/evidence/M1-verification.md
-- **Acceptance:** app boots and reports its runtime versions
+- **Requirements:** NFR-004, NFR-010
+- **Deliverable:** Next.js 15 app boots on Node 24, TypeScript strict, Supabase
+  client wired, `/api/health` reports runtime and DB connectivity, env validation
+  fails fast on a missing variable, CI runs lint + typecheck + unit tests.
+- **Tests:** health endpoint 200 with version payload; unit test proves every
+  `lib/money.ts` function returns integers (no float drift on 0.1+0.2 style cases);
+  build fails when a required env name is absent.
+- **Review:** human confirms Node is on 24.x and no secret is committed.
+- **Evidence:** `.aidev/evidence/M1-verification.md`
+- **Acceptance:** `npm run build` succeeds, `/api/health` returns 200, and the
+  money unit tests pass.
+- **Risk:** high — the runtime floor blocks everything.
 
-### M2 — Product catalogue and admin products
-
-- **Status:** todo
-- **Requirements:** FR-001
-- **Files:** Product model, migrations, catalogue + detail views, admin CRUD
-- **Tests:** unpublished product not purchasable; unique SKU enforced
-- **Review:** human reviews validation rules
-- **Evidence:** .aidev/evidence/M2-verification.md
-- **Acceptance:** browse → detail → admin create/edit all work in the browser
-
-### M3 — Customer accounts
+### M2 — Tenancy, branding and provisioning
 
 - **Status:** todo
-- **Requirements:** FR-002
-- **Files:** auth controllers, routes, views, reset tokens
-- **Tests:** register/login/logout; reset token single-use; rate limit on login
-- **Review:** human reviews rate-limit and reset policy
-- **Evidence:** .aidev/evidence/M3-verification.md
-- **Acceptance:** full account journey works; direct URL to admin is denied
+- **Requirements:** FR-001, FR-002, FR-003, FR-004, FR-007, FR-008, FR-009
+- **Deliverable:** Super admin provisions a business; slug resolution via
+  middleware; reserved slugs rejected; suspension works; owner signs in and sets
+  branding; customer site renders on the subdomain with the "Powered by Village
+  Headmaster" badge; three menu layouts selectable.
+- **Tests:** slug `admin` rejected; unknown subdomain 404s; suspended business
+  blocks ordering but retains data; badge present in served HTML; cross-tenant
+  read by id returns 404 with no fields.
+- **Review:** human reviews the tenant-resolution code path and confirms no
+  fallback tenant exists.
+- **Evidence:** `.aidev/evidence/M2-verification.md`
+- **Acceptance:** two businesses exist side by side, each with its own brand and
+  subdomain, and neither can see the other.
+- **Risk:** high — this is the boundary that is expensive to change later.
 
-### M4 — Cart with server-side validation
-
-- **Status:** todo
-- **Requirements:** FR-003, FR-004
-- **Files:** cart controller, session handling, totals service, tests
-- **Tests:** totals recalculated from DB prices; quantity limits; stock check
-- **Review:** human reviews money arithmetic
-- **Evidence:** .aidev/evidence/M4-verification.md
-- **Acceptance:** tampering with submitted price does not change the total
-
-### M5 — Checkout and order creation
+### M3 — Catalogue, variants, modifiers, per-venue pricing
 
 - **Status:** todo
-- **Requirements:** FR-005
-- **Files:** order/order_item migrations, checkout controller, snapshots
-- **Tests:** pending order created before redirect; item snapshots immutable
-- **Review:** human reviews order state rules
-- **Evidence:** .aidev/evidence/M5-verification.md
-- **Acceptance:** order appears in DB with correct totals and snapshots
+- **Requirements:** FR-010, FR-011, FR-012, FR-013, FR-014, FR-048, FR-049, FR-050
+- **Deliverable:** Categories, items, required variants, reusable modifier groups,
+  per-venue availability and price override; stock levels, low-stock alerts,
+  audited adjustments; out-of-stock items cannot be ordered.
+- **Tests:** a bar price override does not change the restaurant price; a required
+  variant cannot be skipped; zero-stock item is refused server-side even if the
+  client posts it; every stock adjustment writes an audit row with an actor.
+- **Review:** human reviews money arithmetic and the availability rules.
+- **Evidence:** `.aidev/evidence/M3-verification.md`
+- **Acceptance:** the same item is sellable in the bar at a different price and
+  unavailable in the hotel, proven in the browser.
+- **Risk:** medium.
 
-### M6 — Payment integration and webhook verification
-
-- **Status:** todo
-- **Requirements:** FR-006, FR-007
-- **Files:** payment service, webhook controller, idempotency guard, tests
-- **Tests:** invalid signature leaves order unpaid; duplicate webhook is a no-op
-- **Review:** **human must approve** payment logic changes
-- **Evidence:** .aidev/evidence/M6-verification.md
-- **Acceptance:** sandbox payment marks order paid exactly once
-
-### M7 — Order history and admin order management
+### M4 — Staff, custom roles, venue scope, tasks
 
 - **Status:** todo
-- **Requirements:** FR-008, FR-009
-- **Files:** customer order views, admin order screens, audit log
-- **Tests:** customer cannot read another customer's order; admin actions logged
-- **Review:** human reviews role matrix
-- **Evidence:** .aidev/evidence/M7-verification.md
-- **Acceptance:** object-level access denied in browser and via direct request
+- **Requirements:** FR-041, FR-042, FR-043, FR-044, FR-045, FR-046, FR-047
+- **Deliverable:** Custom roles from permission checkboxes with five editable
+  presets; invites and deactivation; venue assignment enforced; shifts;
+  checklists and assigned tasks with timestamps.
+- **Tests:** a waiter scoped to the bar gets 403 on a restaurant route even by
+  direct URL; a role cannot be saved with a permission the actor lacks; a business
+  cannot be left without `business.manage`; permission × route matrix test.
+- **Review:** human signs off the role and permission matrix.
+- **Evidence:** `.aidev/evidence/M4-verification.md`
+- **Acceptance:** a bar-only waiter cannot reach restaurant data by URL, and a
+  manager can assign a task that the staff member completes with a timestamp.
+- **Risk:** high — authorisation is the control that prevents every other breach.
 
-### M8 — Security, accessibility, responsive regression
-
-- **Status:** todo
-- **Requirements:** FR-002, FR-008, FR-009
-- **Files:** fixes only
-- **Tests:** full Playwright suite; axe scan; 320px/768px/1440px
-- **Review:** human reviews the security evidence pack
-- **Evidence:** .aidev/evidence/M8-verification.md
-- **Acceptance:** no critical findings; core journeys pass at three widths
-
-### M9 — Deployment preparation
+### M5 — Ordering: sessions, orders, state machine
 
 - **Status:** todo
-- **Requirements:** all
-- **Files:** build config, deployment notes, env example
-- **Tests:** production smoke tests on the live host
-- **Review:** **human approves the release**
-- **Evidence:** .aidev/evidence/M9-verification.md
-- **Acceptance:** live site passes smoke tests; webhooks verified; rollback known
+- **Requirements:** FR-015, FR-016, FR-017, FR-018, FR-019, FR-020, FR-021,
+  FR-022, FR-023, FR-024, FR-025, FR-026, FR-037
+- **Deliverable:** QR entry binding a service point; staff activation; sessions
+  with join or separate ordering and idle auto-close; guest and staff-side order
+  creation with price snapshots; guarded state machine on two tracks; station
+  ticket split; idempotent submission; full total breakdown.
+- **Tests:** ordering on an inactive point is refused (AC-005); duplicate submit
+  creates one order; illegal transition rejected; total recomputed server-side when
+  the client tampers with a price; a mixed order splits into bar and kitchen
+  tickets (AC-006).
+- **Review:** human reviews the state machine table and the snapshot fields.
+- **Evidence:** `.aidev/evidence/M5-verification.md`
+- **Acceptance:** a guest scans a table QR, orders, and the order lands with
+  correct totals and correct station tickets, on both a phone and a desktop.
+- **Risk:** high — the core of the product.
+
+### M6 — Kitchen and staff boards, realtime, notifications
+
+- **Status:** todo
+- **Requirements:** FR-038, FR-039, FR-040, FR-053, FR-063, FR-064, FR-065
+- **Deliverable:** Station boards on tablet and phone; realtime updates with
+  polling fallback; push with sound; board survives refresh and reconnect; staff
+  write queue with banners; booking calendar for the court; customer live status
+  page.
+- **Tests:** new ticket appears within 2 s on an open board; board with 4 tickets
+  survives a 60 s network drop and resumes; queued action replays once; push
+  subscription registered and delivered on Android; iOS shows the documented
+  limitation rather than a broken feature.
+- **Review:** human tests a real device on a real network and confirms the
+  reconnect banner appears.
+- **Evidence:** `.aidev/evidence/M6-verification.md`
+- **Acceptance:** staff process a full order from board to served without touching
+  the database, and a deliberate network drop does not lose an action.
+- **Risk:** medium-high — offline and realtime are where "works on my machine"
+  hides.
+
+### M7 — Booking conflicts, discounts, loyalty
+
+- **Status:** todo
+- **Requirements:** FR-051, FR-052, FR-054, FR-055, FR-056
+- **Deliverable:** Bookable court and room resources with slots and peak pricing;
+  database-level double-booking prevention; discount codes with limits; loyalty
+  accrual; all validated server-side.
+- **Tests:** two concurrent bookings for one slot — exactly one succeeds; an
+  expired or exhausted code is rejected; a discount cannot exceed the subtotal;
+  loyalty credits once per order and not on refunded orders.
+- **Review:** human reviews the pricing rules with the client.
+- **Evidence:** `.aidev/evidence/M7-verification.md`
+- **Acceptance:** a court slot cannot be double sold under a concurrent test.
+- **Risk:** medium.
+
+### M8 — Money: payment, ledger, commission, wallet, payout
+
+- **Status:** todo
+- **Blocked by:** T1 in `design.md` — written confirmation from Paystack.
+- **Requirements:** FR-027, FR-028, FR-029, FR-030, FR-031, FR-032, FR-033,
+  FR-034, FR-035, FR-036, FR-058
+- **Deliverable:** Paystack initialise and signed webhook; idempotent
+  reconciliation; append-only ledger; tiered commission with cap; gateway fee as
+  its own line; wallet with derived balance; payout with reserve and T+1
+  settlement; cash orders recorded with zero commission.
+- **Tests:** three identical webhooks credit once (AC-001, NFR-005); an amount
+  mismatch quarantines the payment; the ledger sum equals available plus reserve to
+  the kobo (AC-004); a cash order produces no commission entry (AC-003); payout
+  refused below threshold or with held funds; failed transfer releases the hold.
+- **Review:** **human must approve** every change to money logic before merge.
+- **Evidence:** `.aidev/evidence/M8-verification.md`
+- **Acceptance:** a sandbox payment produces correct ledger entries, the wallet
+  reconciles exactly, and a payout can be executed and traced.
+- **Risk:** **highest** — money bugs are unrecoverable trust damage.
+
+### M9 — Reports, platform console, hardening, release
+
+- **Status:** todo
+- **Requirements:** FR-005, FR-006, FR-057, FR-059, FR-060, FR-061, FR-062,
+  NFR-001, NFR-002, NFR-003, NFR-006, NFR-007, NFR-008, NFR-009
+- **Deliverable:** Owner dashboard across venues; staff activity report; platform
+  dashboard; commission overrides; immutable audit log; public landing page with
+  signup requests and approval; accessibility pass; performance pass; security
+  review closed; deployment runbook and rollback.
+- **Tests:** full cross-tenant suite with zero leaks; axe scan with no critical
+  violations at 320/768/1440; p95 TTFB under 1.5 s on Fast 3G; complete signup →
+  approval → provisioning journey (FR-006, AC-007); restore of a database backup
+  tested and dated.
+- **Review:** **human signs the release checklist and approves.**
+- **Evidence:** `.aidev/evidence/M9-verification.md`,
+  `.aidev/evidence/security-review.md`, `.aidev/evidence/release-checklist.md`
+- **Acceptance:** a second business is provisioned end to end without touching the
+  database, and the live smoke tests pass.
+- **Risk:** high — this is where an unclosed security finding becomes a breach.

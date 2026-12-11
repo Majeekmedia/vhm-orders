@@ -6,8 +6,11 @@
 
 ## Autonomy setting for this project
 
-- **Mode:** <!-- supervised | accept-file-changes | approve-for-me -->
-- **Why:** <!-- e.g. unfamiliar codebase during M1–M3, relaxed after M4 -->
+- **Mode:** supervised during M1–M5, then accept-file-changes once the tenancy and
+  authorisation tests are green.
+- **Why:** M1–M5 build the tenant boundary, the permission layer and the order
+  state machine. A wrong guess there is expensive to reverse. M8 (money) returns
+  to supervised regardless of earlier progress.
 
 ## Low risk — proceed without asking
 
@@ -47,17 +50,33 @@
 
 ## Destructive command patterns
 
-Enumerate the forms that must always ask, for the tools in this project:
+These always ask, regardless of autonomy mode:
 
 ```
-rm -rf          DROP TABLE        DROP COLUMN
-TRUNCATE        git push --force  git reset --hard
-npm publish     composer require  (with side effects)
+supabase db reset           -- drops and recreates the database
+supabase migration down     -- reverses a migration
+DROP TABLE / DROP COLUMN / TRUNCATE / DELETE without a WHERE
+npm publish
+vercel --prod               -- releases to production
+vercel env rm               -- removes a production secret
+git push --force / git reset --hard / git clean -fd
+git branch -D
+paystack transfer create    -- a real money movement
+any webhook replay against production
 ```
+
+Also always ask: running any test that could touch a database whose identity has
+not been confirmed as disposable.
 
 ## Interrupt and rollback
 
-- **How to interrupt:** <!-- e.g. stop button in chat; Ctrl+C in terminal -->
+- **How to interrupt:** stop button in chat; Ctrl+C in the terminal
+- **Rollback for code:** git revert on the branch; Vercel redeploy of the previous
+  build
+- **Rollback for data:** pre-migration backup restore into a disposable project
+  first, verify, then decide. Never restore over production in one step
+- **What is not rollback-able:** a sent Paystack transfer, an email already
+  delivered, and anything a customer already saw. Treat those as permanent
 - **How to roll back:** <!-- git restore <path>, git reset --soft HEAD~1 -->
 - **What is NOT covered by rollback:** <!-- DB migrations, external calls, emails sent -->
 

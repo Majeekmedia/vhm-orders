@@ -1,8 +1,8 @@
 ---
-status: draft            # draft | approved
-approved_by:             # name of the human who approved — never an agent
-approved_at:             # YYYY-MM-DD
-project: VHM Orders
+status: approved            # draft | approved
+approved_by:  Tekenah Preye Silas           # name of the human who approved — never an agent
+approved_at: 2026-12-11            # YYYY-MM-DD
+project: VHM Orders (This is not the final name as we will think of a better one later)
 profile: nextjs-ts
 ---
 

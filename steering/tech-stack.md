@@ -8,35 +8,59 @@ Must match `hosting-capability.md`. If they disagree, the hosting sheet wins.
 
 ## Runtime and framework
 
-- Runtime: <!-- PHP 8.3 / Node 22.x / ... -->
-- Framework: <!-- exact version -->
-- Database: <!-- engine + version -->
-- Frontend: <!-- Blade + Tailwind + Alpine / React / Expo -->
+- Runtime: Node.js 24.x LTS (the local machine is on 22.14.0 and must be upgraded)
+- Framework: Next.js 15+ App Router, React 19, TypeScript **strict**
+- Database: PostgreSQL 15+ on Supabase, accessed through the connection pooler
+- Frontend: React Server Components + Tailwind CSS; no separate SPA
+- Auth: Supabase Auth (GoTrue) with `@supabase/ssr` cookie sessions
+- Payments: Paystack (transactions, webhooks, transfers)
+- Realtime: Supabase Realtime, with 10-second polling as fallback
+- Validation: Zod at every trust boundary
+- Tests: Vitest for units and integration, Playwright for the critical journeys
 
 ## Approved libraries
 
 | Library | Version | Why |
 |---|---|---|
-| | | |
+| `next` | 15.x | Framework, per hosting capability |
+| `react` / `react-dom` | 19.x | Ships with Next 15 |
+| `@supabase/supabase-js` | 2.x | Auth, Postgres, Realtime, Storage in one client |
+| `@supabase/ssr` | current | Cookie-based sessions that survive server rendering |
+| `zod` | 3.x | One schema validates the same shape on client and server |
+| `tailwindcss` | 4.x | Styling without a component library fight |
+| `vitest` | current | Fast unit tests, no DOM required for money logic |
+| `@playwright/test` | current | The only way to prove SSR + redirect flows work |
+| `web-push` | current | VAPID push to staff devices |
+
+**Adding a dependency requires:** a requirement id it serves, a check that it runs
+on Vercel serverless, and confirmation that it does not need a native build step.
 
 ## Forbidden
 
-> Each entry needs a reason. "We don't like it" is not a reason.
-
 | Not allowed | Reason |
 |---|---|
-| A second backend runtime | host has no process manager |
-| Floating-point money | rounding errors in totals |
-| New dependency without a compatibility check | host constraints |
+| Floating-point or `NUMERIC` money | Rounding drift in totals; kobo integers only |
+| A second backend runtime (PHP, Python service, Express server) | The host runs Next.js functions only; no process manager |
+| A self-hosted websocket server | Vercel has no persistent process; use Supabase Realtime |
+| Writing to the filesystem at runtime | The Vercel filesystem is read-only and ephemeral |
+| Storing prices, totals or `business_id` from the client | The client can lie; the server recomputes |
+| A mutable `balance` column on `wallets` | Balances are derived from the ledger |
+| `localStorage` for session tokens | Turns any XSS into account takeover |
+| Arbitrary CSS or HTML injected per business | Injection surface; branding is typed tokens only |
+| Prisma or another ORM over Supabase | Row-level security and typed queries already cover it; a second layer adds drift |
+| jQuery, Bootstrap, or a UI kit that fights Tailwind | Conflicting styling systems |
+| Long-running background jobs on the app host | No worker; use Vercel Cron |
 
 ## Rules
 
-- Do not introduce a new backend runtime without approval.
-- Validate all untrusted input on the server.
-- Enforce permissions in server-side policies or middleware.
-- Add tests for security-sensitive changes.
-- Never commit `.env` files, credentials or customer data.
-- Every new dependency needs a stated reason and a deployment compatibility check.
+- Money is `BIGINT` kobo everywhere, end to end. No exceptions, including tests.
+- Enforce permissions in `lib/policy.ts` on the server. A hidden button is not
+  access control.
+- Every tenant-scoped query filters by `business_id`, and RLS backs it up.
+- Never commit `.env`, keys or customer data. `.env.example` lists names only.
+- Long tasks do not belong in a request handler; use a table and a cron claim.
+- Any new dependency needs a stated reason and a serverless compatibility check.
+
 
 ## Commands
 

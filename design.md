@@ -12,131 +12,612 @@ spec_version: 1
 > `hosting-capability.md`. Record decisions and **why alternatives were
 > rejected** — that is the part future-you will need most.
 
+Derived from `requirements.md` (65 FRs), `hosting-capability.md` (Vercel +
+Supabase + Paystack) and `.aidev/evidence/00-inspection.md` (no code exists yet).
+
 ## Components
 
 | Component | Responsibility | Depends on |
 |---|---|---|
-| | | |
+| `middleware.ts` | Read `Host`, resolve subdomain → business slug, rewrite to the correct route group, reject unknown/suspended tenants, set tenant context server-side | cached businesses table, reserved-slug list |
+| Tenant resolver (`lib/tenant.ts`) | Single source of truth for "which business is this request for". Resolved once per request | middleware |
+| Auth guard (`lib/auth.ts`) | Supabase session read, refresh, redirect, role and venue-scope resolution | Supabase Auth |
+| Policy layer (`lib/policy.ts`) | `can(actor, permission, target)` — the only place permission decisions are made | roles, role_permissions, business_members |
+| Money module (`lib/money.ts`) | Integer-kobo arithmetic, breakdown, commission and reserve maths. Pure functions, no I/O | nothing |
+| Catalogue service (`lib/catalogue.ts`) | Customer menu read (availability + venue price override), admin CRUD, stock gate | menu_*, venue_items |
+| Order service (`lib/orders.ts`) | Create order, snapshot lines, enforce state machine, generate station tickets, idempotency | orders, order_items, order_tickets |
+| Ledger service (`lib/ledger.ts`) | Append ledger entries, derive balances, enforce immutability. The only writer to `ledger_entries` | wallets, ledger_entries |
+| Payment service (`lib/payments.ts`) | Initialise Paystack transaction, verify webhook signature, reconcile amount, mark paid exactly once | Paystack, payments, webhook_events |
+| Payout service (`lib/payouts.ts`) | Eligibility check, Paystack transfer, reconciliation | Paystack, payouts, ledger |
+| Board projector (`lib/board.ts`) | Read model: open tickets grouped by station, ordered by age | order_tickets |
+| Realtime client (`components/realtime.tsx`) | Supabase Realtime subscription, reconnect, polling fallback | Supabase Realtime |
+| Push service (`lib/push.ts`, `public/sw.js`) | Web push to staff devices, best-effort only | push service, service worker |
+| Offline queue (`lib/offline-queue.ts`) | IndexedDB outbox for staff writes, replayed with idempotency keys | IndexedDB |
+| Theme engine (`components/theme.tsx`) | Branding → CSS custom properties. No arbitrary CSS injection | businesses.branding |
+| Platform console (`app/(platform)/**`) | Provisioning, commission overrides, payouts, signups, audit | all of the above |
+| Report queries (`lib/reports.ts`) | Aggregations for owner, staff and platform dashboards | orders, ledger_entries |
+
+**Why this shape.** Three boundaries are load-bearing; everything else hangs off
+them.
+
+1. **Tenant resolution happens once, in middleware**, and travels as a
+   server-set value. If a page could derive the tenant from a URL parameter, a
+   crafted request could reach the wrong business.
+2. **Every money mutation goes through `lib/ledger.ts`.** No feature writes a
+   balance; balances are derived. This is what makes AC-004 testable.
+3. **Every permission decision goes through `lib/policy.ts`** — not middleware
+   alone, not a hidden button. Hiding a button is presentation; the policy call
+   is the control.
 
 ## Data flow
 
-Describe the path of a request from browser to database and back, including
-where validation, authorisation and payment verification happen.
+### A. Customer orders and pays online (AC-001)
 
 ```mermaid
 sequenceDiagram
-    participant B as Browser
-    participant W as Web app
-    participant D as Database
-    participant P as Payment provider
-    B->>W: POST /checkout
-    W->>D: create pending order
-    W-->>B: redirect to provider
-    P->>W: webhook (signed)
-    W->>W: verify signature + amount + reference
-    W->>D: mark paid (idempotent)
+    participant C as Customer phone
+    participant M as middleware
+    participant P as Page / Server Action
+    participant DB as Postgres
+    participant PS as Paystack
+    participant WH as Webhook handler
+    participant L as Ledger service
+
+    C->>M: GET joes.villageheadmaster.com/t/<qrToken>
+    M->>M: host → slug "joes" → business_id
+    M->>P: rewrite with tenant context
+    P->>DB: service point active? venue open?
+    P-->>C: menu with venue prices applied
+    C->>P: submit cart ids + qty + name + phone + idempotencyKey
+    P->>P: recompute every price from the database
+    P->>DB: INSERT order(pending_payment) + item snapshots + tickets
+    P->>PS: initialise transaction
+    P-->>C: redirect to Paystack
+    PS->>WH: webhook (signed)
+    WH->>WH: verify HMAC over raw body
+    WH->>DB: INSERT webhook_events(event_id UNIQUE) — duplicate is a no-op
+    WH->>WH: reconcile amount, currency, reference
+    WH->>DB: payment_status = paid (guarded conditional update)
+    WH->>L: append order_payment, gateway_fee, commission, reserve
+    WH-->>PS: 200
+    C->>P: GET /order/<reference>
+    P-->>C: live status via Realtime
+```
+
+| Concern | Runs where | Trust basis |
+|---|---|---|
+| Tenant identification | middleware | `Host` header, resolved server-side |
+| Price and total calculation | server only | database values; client sends ids and quantities only |
+| Stock gate | server, inside the order transaction | `SELECT … FOR UPDATE` on the stock row |
+| Payment confirmation | server, webhook only | HMAC signature over the raw body |
+| Idempotency | database constraint | `orders.idempotency_key`, `webhook_events.event_id` |
+| Permission check | server, per route and per action | `policy.can(...)` |
+
+The client never sends a price, a total, a commission figure, a status or a
+`business_id`. Anything the client sends is a claim to be validated.
+
+### B. Staff board receives an order (AC-006)
+
+```mermaid
+sequenceDiagram
+    participant W as Waiter phone
+    participant SA as Server Action
+    participant DB as Postgres
+    participant RT as Supabase Realtime
+    participant K as Kitchen tablet
+    participant PU as Push service
+
+    W->>SA: accept order
+    SA->>SA: policy.can(order.accept, venue)
+    SA->>DB: guarded status update + ticket split
+    DB->>RT: row change published
+    RT->>K: ticket appears on station board
+    SA->>PU: push to devices subscribed to that station
+    Note over K: if the socket drops, poll every 10s<br/>and show a reconnecting banner
+```
+
+### C. Payout
+
+```mermaid
+sequenceDiagram
+    participant O as Owner
+    participant SA as Server Action
+    participant L as Ledger service
+    participant PS as Paystack
+
+    O->>SA: request payout
+    SA->>L: available = settled credits − debits − reserve held
+    SA->>SA: ≥ ₦5,000? no dispute? verified bank?
+    SA->>DB: payouts row (requested) + ledger hold
+    SA->>PS: transfer with payout id as idempotency key
+    PS-->>SA: transfer reference
+    SA->>L: append payout entry on success, release hold on failure
 ```
 
 ## Routes
 
-| Method | Path | Auth | Role | Purpose |
+Host-based routing resolved in `middleware.ts`. The subdomain is the tenant.
+
+| Host / path | Method | Auth | Role | Purpose |
 |---|---|---|---|---|
-| GET | / | public | — | catalogue |
-| GET | /products/{id} | public | — | detail |
-| POST | /cart | session | customer | add item |
-| POST | /checkout | session | customer | create order |
-| POST | /webhooks/payment | signed | provider | confirm payment |
-| GET | /admin | session | admin | dashboard |
+| `www.villageheadmaster.com/` | GET | public | — | Platform landing page (FR-005) |
+| `www…/request` | POST | public, rate limited, honeypot | — | Signup request |
+| `app.villageheadmaster.com/` | GET | session + MFA | Super Admin | Platform dashboard (FR-060) |
+| `app…/businesses` | GET/POST | session | Super Admin | List, provision (FR-001) |
+| `app…/businesses/[id]` | GET/PATCH | session | Super Admin | Detail, suspend, commission override (FR-003, FR-061) |
+| `app…/requests` | GET/PATCH | session | Super Admin | Approve or reject signups (FR-006) |
+| `app…/payouts` | GET/POST | session | Super Admin | Review and execute payouts (FR-033) |
+| `app…/audit` | GET | session | Super Admin | Audit log (FR-062) |
+| `<slug>…/` | GET | public | — | Storefront and menu (FR-007, FR-008) |
+| `<slug>…/t/[qrToken]` | GET | public | — | QR entry: bind service point, open or join session (FR-015, FR-017) |
+| `<slug>…/cart` | GET/POST | public | — | Server-validated cart |
+| `<slug>…/checkout` | POST | public | — | Create order, redirect to Paystack (FR-022) |
+| `<slug>…/order/[reference]` | GET | public by unguessable reference | — | Live order status (FR-063) |
+| `<slug>…/book/[resourceSlug]` | GET/POST | public | — | Court or room slot booking (FR-051) |
+| `<slug>…/account` | GET | session | Customer | Order history, loyalty (FR-054) |
+| `<slug>…/staff` | GET | session | any staff | Redirect to the role's home board |
+| `<slug>…/staff/board/[station]` | GET | session | Waiter, Kitchen, Cashier | Station board (FR-038) |
+| `<slug>…/staff/orders/[id]` | GET/PATCH | session | Waiter, Cashier, Kitchen | Transitions (FR-020–FR-024) |
+| `<slug>…/staff/points` | GET/POST | session | Waiter, Front Desk | Activate and close points and sessions (FR-016, FR-018) |
+| `<slug>…/staff/tasks` | GET/PATCH | session | any staff | Checklists and assigned tasks (FR-045–FR-047) |
+| `<slug>…/staff/bookings` | GET/POST | session | Front Desk | Booking calendar (FR-053) |
+| `<slug>…/manage` | GET | session | Manager and above | Owner dashboard (FR-057) |
+| `<slug>…/manage/venues` | CRUD | session | Manager and above | Venues, service points |
+| `<slug>…/manage/menu` | CRUD | session | Manager and above | Catalogue, variants, modifiers, per-venue price (FR-010–FR-013) |
+| `<slug>…/manage/branding` | GET/PATCH | session | Owner | Theme, preview, publish (FR-007) |
+| `<slug>…/manage/staff` | CRUD | session | Manager and above | Staff, invites, venue assignment (FR-042, FR-043) |
+| `<slug>…/manage/roles` | CRUD | session | Owner | Custom roles (FR-041) |
+| `<slug>…/manage/stock` | GET/PATCH | session | Manager and above | Levels, adjustments, usage (FR-048–FR-050) |
+| `<slug>…/manage/reports` | GET | session | Manager and above | Sales, cash vs online, staff activity (FR-057–FR-059) |
+| `<slug>…/manage/wallet` | GET/POST | session | Owner | Balance, ledger, payout request (FR-029–FR-036) |
+| `/api/webhooks/paystack` | POST | HMAC signature | — | Payment confirmation (FR-027, FR-028) |
+| `/api/push/subscribe` | POST | session | staff or customer | Register a push subscription |
+
+**Rules.**
+
+- `app` and `www` are reserved slugs (FR-002), so no tenant can collide with the
+  platform console.
+- An unknown subdomain returns 404. **No fallback to a default tenant** — a silent
+  fallback is exactly how cross-tenant leaks happen.
+- A suspended business returns "not accepting orders" on every public route and
+  closes staff routes, while retaining all data (FR-003).
+- `/order/[reference]` uses a 128-bit random reference, not a sequential id, so it
+  cannot be enumerated.
 
 ## Data model
 
-Entities, keys, constraints, and the deliberate deletion behaviour.
+Postgres on Supabase. Every money column is `BIGINT` **kobo**. Every
+business-owned table carries `business_id` and is additionally protected by RLS.
 
 ```
-users(id, email UNIQUE, password_hash, role, created_at)
-products(id, sku UNIQUE, name, price DECIMAL(12,2), status, created_at)
-orders(id, user_id FK, order_number UNIQUE, total_amount DECIMAL(12,2), currency CHAR(3), status)
-order_items(id, order_id FK, product_id FK, name_snapshot, sku_snapshot, unit_price DECIMAL(12,2), qty)
-payments(id, order_id FK, provider, provider_ref UNIQUE, amount, currency, status, verified_at)
+-- Identity ---------------------------------------------------------------
+auth.users                    -- managed by Supabase (email, password hash)
+platform_admins(id, user_id→auth.users, name, created_at)
+
+-- Tenancy ----------------------------------------------------------------
+businesses(id, slug UNIQUE, name, currency CHAR(3) DEFAULT 'NGN',
+           status ENUM(active,suspended,pending), timezone,
+           commission_override JSONB NULL, reserve_pct_bps INT DEFAULT 500,
+           payout_min_kobo BIGINT DEFAULT 500000,
+           branding JSONB, published_theme JSONB, theme_version INT, created_at)
+
+business_members(id, business_id→businesses, user_id→auth.users,
+                 role_id→roles, display_name, phone,
+                 status ENUM(invited,active,disabled), is_owner BOOL, created_at,
+                 UNIQUE(business_id, user_id))
+
+roles(id, business_id, name, is_preset BOOL, created_at,
+      UNIQUE(business_id, name))
+role_permissions(role_id→roles, permission TEXT, PRIMARY KEY(role_id, permission))
+
+-- Venues and service points ----------------------------------------------
+venues(id, business_id, name, kind ENUM(restaurant,bar,hotel,court),
+       timezone, opening_hours JSONB, status, theme_override JSONB, sort_order)
+
+service_points(id, venue_id→venues, kind ENUM(table,room,court,counter),
+               label, qr_token UNIQUE, status ENUM(inactive,active),
+               capacity INT, sort_order)
+
+-- Catalogue --------------------------------------------------------------
+menu_categories(id, business_id, name, sort_order, default_station, status)
+menu_items(id, business_id, category_id→menu_categories, name, description,
+           base_price_kobo BIGINT, station, image_path, status,
+           track_stock BOOL, stock_qty INT, low_stock_threshold INT, sort_order)
+menu_variants(id, item_id→menu_items, name, price_delta_kobo BIGINT,
+              is_default BOOL, sort_order)
+modifier_groups(id, business_id, name, min_select INT, max_select INT, required BOOL)
+modifiers(id, group_id→modifier_groups, name, price_delta_kobo BIGINT, sort_order)
+item_modifier_groups(item_id→menu_items, group_id→modifier_groups,
+                     PRIMARY KEY(item_id, group_id))
+venue_items(venue_id, item_id, is_available BOOL, price_override_kobo BIGINT NULL,
+            PRIMARY KEY(venue_id, item_id))
+
+-- Selling ----------------------------------------------------------------
+order_sessions(id, service_point_id→service_points, status ENUM(open,closed),
+               opened_by→business_members, opened_at, closed_at,
+               attention_reason TEXT NULL, last_activity_at)
+  -- partial UNIQUE(service_point_id) WHERE status='open'
+
+orders(id, business_id, venue_id, service_point_id, order_session_id,
+       reference UNIQUE, channel ENUM(customer_qr,customer_link,staff),
+       fulfilment_status ENUM(new,accepted,preparing,ready,served,completed,
+                             rejected,cancelled),
+       payment_status ENUM(unpaid,pending_payment,paid,partially_refunded,refunded),
+       payment_method ENUM(online,cash) NULL,
+       customer_id→customers NULL, customer_name, customer_phone, customer_email,
+       subtotal_kobo, discount_kobo, tax_kobo, service_charge_kobo,
+       delivery_fee_kobo, total_kobo, commissionable_kobo,
+       idempotency_key UNIQUE, notes, created_by NULL, created_at)
+
+order_items(id, order_id→orders, item_id NULL, name_snapshot, unit_price_kobo,
+            qty, variant_snapshot JSONB, modifiers_snapshot JSONB,
+            line_total_kobo, station, notes)
+order_tickets(id, order_id→orders, station,
+              status ENUM(queued,accepted,preparing,ready,served,cancelled),
+              accepted_by, accepted_at, ready_at)
+order_status_events(id, order_id, track ENUM(fulfilment,payment),
+                    from_status, to_status, actor, reason, created_at)
+
+-- Money ------------------------------------------------------------------
+payments(id, order_id→orders, provider, provider_ref UNIQUE, amount_kobo,
+         currency, status, verified_at, gateway_fee_kobo NULL)
+webhook_events(id, provider, event_id UNIQUE, payload_hash,
+               received_at, processed_at)
+wallets(id, business_id UNIQUE, currency)
+ledger_entries(id, wallet_id→wallets, business_id, order_id NULL, payout_id NULL,
+               type ENUM(order_payment,gateway_fee,commission,reserve_hold,
+                         reserve_release,refund,payout,payout_reversal,adjustment),
+               amount_kobo BIGINT,        -- SIGNED: credit +, debit −
+               balance_after_kobo BIGINT, -- audit readability only
+               memo, reference UNIQUE, created_at)
+payouts(id, business_id, amount_kobo,
+        status ENUM(requested,approved,processing,paid,failed,cancelled),
+        bank_account_id, requested_by, approved_by, provider_ref,
+        failure_reason, requested_at, processed_at)
+bank_accounts(id, business_id, bank_code, account_number_masked,
+              recipient_code, is_default)
+
+-- Bookings ---------------------------------------------------------------
+resources(id, venue_id, name, slot_minutes, open_time, close_time,
+          peak_price_kobo, offpeak_price_kobo, peak_windows JSONB, status)
+bookings(id, business_id, resource_id→resources, customer_name, customer_phone,
+         starts_at, ends_at, status ENUM(held,confirmed,cancelled,no_show),
+         amount_kobo, order_id NULL, created_at)
+  -- EXCLUDE USING gist (resource_id WITH =, tstzrange(starts_at,ends_at) WITH &&)
+  --   WHERE status IN ('held','confirmed')
+
+-- Operations -------------------------------------------------------------
+stock_adjustments(id, item_id→menu_items, delta INT, reason, actor, created_at)
+shifts(id, business_id, venue_id, staff_id, starts_at, ends_at)
+checklists(id, business_id, venue_id, name, recurrence, status)
+checklist_items(id, checklist_id, title, instructions, sort_order)
+checklist_completions(id, checklist_item_id, staff_id, shift_date,
+                      completed_at, UNIQUE(checklist_item_id, shift_date))
+tasks(id, business_id, venue_id, title, instructions, assigned_to, due_at,
+      status, completed_at, created_by)
+
+-- Customers and marketing ------------------------------------------------
+customers(id, business_id, user_id NULL, name, phone, email, loyalty_points,
+          UNIQUE(business_id, phone))
+discount_codes(id, business_id, code, type, value, min_order_kobo, max_uses,
+               uses, expires_at, scope, UNIQUE(business_id, code))
+
+-- Platform ---------------------------------------------------------------
+signup_requests(id, business_name, contact_name, email, phone, business_type,
+                venue_count, status, decided_by, reason, created_at)
+audit_log(id, actor_id, business_id NULL, action, entity, entity_id,
+          before JSONB, after JSONB, ip, correlation_id, created_at)
+push_subscriptions(id, user_id, endpoint UNIQUE, keys JSONB, station NULL,
+                   created_at)
 ```
 
 **Rules that must hold:**
 
-- Money is `DECIMAL` (or integer minor units) — never floating point.
-- Order items snapshot name/sku/price at purchase time so old invoices do not
-  change when the catalogue changes.
-- `payments.provider_ref` is unique — this is what prevents duplicate processing.
+- **Money is `BIGINT` kobo.** No `NUMERIC`, no `FLOAT`, no `DOUBLE` — nothing that
+  can hold a fraction of a kobo. Enforced by a schema lint test (NFR-004).
+- **Snapshots are immutable.** `name_snapshot`, `unit_price_kobo`,
+  `variant_snapshot` and `modifiers_snapshot` are copied at order creation, so a
+  later menu edit cannot rewrite an old receipt.
+- **`ledger_entries` is append-only.** RLS denies `UPDATE` and `DELETE` to all
+  roles including the service role; corrections are new compensating entries.
+  AC-004 depends on this.
+- **Wallet balance is derived, not stored as truth.** `wallets` holds identity
+  only. Balance is the sum of ledger entries; reserve held is the sum of
+  `reserve_hold` entries not yet released. `balance_after_kobo` exists for audit
+  readability and a nightly job asserts it equals the derived sum.
+- **`orders.idempotency_key` and `webhook_events.event_id` are the duplicate
+  guards** (FR-026, FR-028), enforced by the database rather than by application
+  logic.
+- **One open session per service point**, enforced by a partial unique index, so
+  two staff cannot open the same table twice.
+- **Double booking is impossible** via `EXCLUDE USING gist` on the time range
+  (FR-052) — a database constraint, not a check-then-insert race.
+- **Deletion behaviour is deliberate.** Menu items are archived via `status`,
+  never deleted, because orders reference them. Businesses are suspended, never
+  deleted. Only `signup_requests` may be hard-deleted, and only by super admin.
+- **Stock is decremented inside the order transaction** with `SELECT … FOR UPDATE`
+  on the item row, so two concurrent orders cannot both take the last portion.
 
 ## Authentication
 
-- Mechanism:
-- Password hashing:
-- Session handling and rotation:
-- Reset token lifetime and one-time use:
-- Cookie flags (Secure / HttpOnly / SameSite):
-- MFA for privileged accounts:
+- **Mechanism:** Supabase Auth (GoTrue). Email + password for owners and staff;
+  magic-link invites for new staff. Customers are guest by default and may claim
+  an account after ordering.
+- **Password hashing:** delegated to Supabase Auth (bcrypt). The application never
+  sees or stores a password hash, which removes an entire class of mistake.
+- **Session handling:** short-lived access token plus refresh token, held in
+  **HttpOnly, Secure, SameSite=Lax** cookies and rotated on refresh by the Supabase
+  SSR client. No token in `localStorage` — that would turn any XSS into a full
+  account takeover.
+- **Reset token lifetime:** 1 hour, single use, invalidated on use and on password
+  change. The response never reveals whether an email exists.
+- **Cookie flags:** `Secure`, `HttpOnly`, `SameSite=Lax`. Lax is required so the
+  Paystack redirect back to the site carries the session.
+- **MFA:** available to owners, **required** for platform super admin — a
+  compromised super admin is a platform-wide breach.
+- **Guest ordering requires no auth at all.** The QR token plus an active service
+  point is the authorisation to place an order. Forcing sign-in at a table kills
+  conversion, and the requirements chose guest-first explicitly.
+- **Rate limits:** sign-in 10 per 15 min per IP+email; password reset 3 per hour
+  per email; order creation 10 per 10 min per service point; the webhook route is
+  unthrottled but signature-gated.
 
 ## Authorisation
 
-State the enforcement point. Hiding a link is not access control.
+**Enforcement point.** `lib/policy.ts`, called at the top of every route handler
+and every server action:
 
-- Enforcement point (middleware / policy / guard):
-- Role → permission matrix location:
-- Object-level checks (can customer A read order B?):
-- Direct-URL and API test plan:
+```ts
+can(actor: Actor, permission: Permission, target?: Resource): boolean
+```
+
+`Actor` is built server-side from the session and holds
+`{ userId, businessId, roleId, permissions: Set<string>, venueIds: Set<string>,
+isOwner, isPlatformAdmin }`. It is **never** constructed from request input.
+
+| Layer | Purpose | What it is *not* |
+|---|---|---|
+| `middleware.ts` | Tenant resolution, auth redirect, coarse gate | not the object-level check |
+| `lib/policy.ts` | The real control: permission + tenant + venue scope | not presentation |
+| Postgres RLS | Defence in depth against a missed `WHERE business_id` | not the primary control |
+| UI conditionals | Affordance only | **never** a control |
+
+**Three checks every protected operation performs, in this order:**
+
+1. **Tenant** — `resource.business_id === actor.businessId`? Missing → 404, not
+   403, so the existence of another tenant's record is not disclosed (AC-002).
+2. **Permission** — does the role hold it? Missing → 403.
+3. **Scope** — if venue-scoped, is `resource.venue_id` in `actor.venueIds`?
+   Missing → 403 (FR-042).
+
+**Role → permission matrix location:** `roles` and `role_permissions` in the
+database. The five presets are seeded per business from a constant in
+`lib/permissions.ts`, where every key is declared with a description, so the
+checkbox UI and the server check cannot drift apart.
+
+**Permission set (v1):**
+
+```
+business.manage            business.branding.publish   venue.manage
+service_point.activate     menu.read                   menu.edit
+order.read.venue           order.read.all              order.accept
+order.reject               order.prepare               order.ready
+order.serve                order.cancel                order.create.staff
+payment.record_cash        payment.refund              session.open
+session.close              staff.manage                role.manage
+stock.read                 stock.adjust                booking.read
+booking.manage             task.assign                 task.complete
+report.sales               report.staff                wallet.view
+payout.request             checklist.manage            customer.read
+discount.manage
+```
+
+**Object-level checks (can customer A read order B?).** An order's public
+reference is a 128-bit random token; `/order/[reference]` authorises on possession
+of the reference **and** a matching tenant. A signed-in customer may read only
+orders where `orders.customer_id = actor.customerId`. No endpoint lists orders by
+table or by phone number without a staff permission.
+
+**Direct-URL and API test plan** (release blocker, NFR-002 and NFR-003):
+
+- Signed in as a bar-scoped waiter, request a restaurant order by id → 404.
+- Signed in as business A's manager, request business B's wallet by id → 404.
+- Call every management route with a role lacking the permission → 403, never a
+  rendered page.
+- Assert no 403 or 404 response body contains any field from the target record.
+- Automated: a matrix test iterates every permission × every protected route and
+  asserts the expected status. The cross-tenant suite must report **zero** leaks.
 
 ## External services
 
 | Service | Purpose | Trust model | Failure behaviour |
 |---|---|---|---|
-| Payment provider | collect money | verify signed webhook server-side | order stays `pending`, retry-safe |
-| Email | notifications | | queued, retried |
-| Storage | uploads | | |
+| **Paystack** | Initialise transactions, verify webhooks, create transfers | Webhook trusted only after HMAC-SHA512 over the raw body; amount, currency and reference reconciled against our own order before any state change | Online payment disabled with a banner; cash and staff orders continue; payments reconcile on retry |
+| **Supabase Auth** | Identity, sessions, invites | Our server is the only consumer; RLS uses JWT claims | Sign-in unavailable → explicit error page; live sessions continue until expiry |
+| **Supabase Postgres** | System of record | Accessed server-side; service-role key never sent to the browser | Platform unavailable → status page; no partial writes because everything is transactional |
+| **Supabase Realtime** | Board and status updates | Read-only subscription to rows the user may already see, enforced by RLS | Degrades to 10-second polling with a visible reconnecting banner |
+| **Supabase Storage** | Menu images and logos | Public read for published assets; signed URLs for private | Images fail → layout must not break; text fallback |
+| **Email provider (TBC)** | Invites, receipts, approvals | Key held server-side only | Written to an outbox and retried; the invite link is also shown to the manager to share manually |
+| **Web push service** | Staff alerts, customer updates | VAPID keys; subscription stored per device | **Best effort only** — boards and status pages work without it (FR-064) |
+
+**Secrets.** The Paystack secret key, the Supabase service-role key and the VAPID
+private key exist only in server-side environment variables. The browser receives
+only public keys. A build-time check fails the build if a service-role key appears
+in any client bundle.
 
 ## Failure handling
 
 | Scenario | Expected behaviour |
 |---|---|
-| Product goes out of stock during checkout | order is refused with a clear message, no charge |
-| Provider is slow / times out | order stays `pending`, idempotent retry allowed |
-| Browser closes after redirect | webhook still confirms; user sees status on return |
-| Webhook arrives twice | second event is a no-op (idempotent) |
-| Customer tampers with order ID in URL | 404/403, no data leak |
-| Migration fails mid-deploy | rollback path documented in release plan |
+| Item goes out of stock between cart and checkout | Order refused inside the transaction, naming the item; no charge; cart preserved |
+| Paystack initialise times out | Order stays `pending_payment`; customer sees retry; retry reuses the idempotency key so no duplicate order |
+| Browser closed after the Paystack redirect | The webhook still confirms; the status link works if the customer returns |
+| Webhook arrives twice or three times | `webhook_events.event_id` UNIQUE makes every repeat a no-op; three replays credit once (NFR-005) |
+| Webhook amount ≠ order total | Payment quarantined as `mismatched`, order stays unpaid, alert raised — never auto-accepted |
+| Webhook arrives before the order row commits | Retried with backoff; reconciles within the retry window |
+| Customer tampers with an order id in the URL | 404 for other tenants and for a bad reference, with no field leakage |
+| Staff device loses network mid-service | Cache serves the board read-only; actions queue in IndexedDB with idempotency keys; a banner states actions are pending; replay is rejected by the server for any illegal transition (FR-065) |
+| Two staff accept the same order | Guarded conditional update; the loser sees "already accepted by X" and the board refreshes |
+| Two customers book the same court slot | The `EXCLUDE` constraint rejects the second insert; the UI re-renders available slots |
+| Reserve release job does not run | Nothing over-credits — the release entry simply has not been written; available balance is understated, never overstated |
+| Payout fails at the provider | Payout marked `failed` with a reason; the hold is released by a compensating entry; the owner is notified |
+| Chargeback after payout | Reserve absorbs it; if insufficient, the balance goes negative and payouts are blocked until recovered. The negative balance is shown, not hidden |
+| Node runtime mismatch on deploy | CI fails loudly; no green deploy on an unsupported runtime |
+| Migration fails mid-deploy | Deploy blocked; migrations are expand-first so the previous app version still runs |
+| Email provider down | Outbox retries; invite link shown to the manager for manual sharing |
+| Timezone boundary at midnight | Timestamps stored `timestamptz` in UTC; each venue has a timezone; "today" in reports is computed in the venue's zone, never the server's |
 
 ## Logging and observability
 
-- What is logged (and what must never be logged):
-- Where logs go, retention:
-- How a failed payment is investigated:
+- **Logged:** every ledger entry (type, amount, reference), every auth failure,
+  every permission denial (actor, permission, target), every state transition via
+  `order_status_events`, every webhook with its reconciliation outcome, every
+  payout attempt. All carry a `correlation_id` so one order is traceable end to
+  end (NFR-010).
+- **Never logged:** passwords, tokens, card data (we never receive it), the
+  Paystack secret key, or a full customer phone number (masked to last four).
+- **Where:** structured JSON to Vercel logs, plus `audit_log` in the database for
+  anything a human might have to explain to a business owner.
+- **Retention:** Vercel logs 30 days; `audit_log` for the life of the business
+  because it is financial context.
+- **Investigating a failed payment:** `payments.provider_ref` → `webhook_events`
+  for that reference → `ledger_entries` by `order_id`. No webhook means the fault
+  is upstream; a `mismatched` webhook means an amount reconciliation problem.
 
 ## Deployment implications
 
 Derived from `hosting-capability.md`, not from assumptions.
 
-- Build steps and where they run:
-- Migrations and who runs them:
-- Scheduled tasks:
-- File permissions:
-- Anything the host cannot do, and the workaround:
+- **Build:** git push → Vercel `next build` on Node 24 → static assets to the CDN,
+  server functions deployed. Every branch gets a preview deployment with its own
+  Supabase branch database.
+- **Migrations:** Supabase CLI from a workstation or CI, never by hand in
+  production. Expand-first pattern with a written rollback per migration.
+- **Scheduled tasks (Vercel Cron):** reserve release daily; session auto-close
+  every 15 min; payout batch daily (paid plan only); webhook reconciliation hourly;
+  nightly wallet-versus-ledger reconciliation.
+- **No persistent process anywhere.** Nothing here assumes a worker or a socket
+  server: realtime is Supabase, scheduling is cron, queues are database tables with
+  a claim-on-read pattern.
+- **Wildcard subdomain:** `*.villageheadmaster.com` must be added to the Vercel
+  project with a wildcard DNS record. **Requires the client to own and delegate
+  the domain — unconfirmed (T4).**
+- **File permissions:** not applicable — no writable filesystem; uploads go to
+  Supabase Storage.
+- **Environment variable names:** `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
+  `PAYSTACK_SECRET_KEY`, `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`,
+  `PAYSTACK_WEBHOOK_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+  `EMAIL_PROVIDER_KEY`, `PLATFORM_BASE_DOMAIN`, `CRON_SECRET`.
 
 ## Rejected alternatives
 
-> Required. Each entry: what was considered, why it was rejected.
+Each entry states what was considered and why it was rejected.
 
-### Rejected: separate SPA + API
+### Rejected: one tenant per venue
 
-**Why rejected:** the target host has no Node runtime and no process manager, so
-a second deployable would need a paid platform. Server-rendered pages ship in
+**Why rejected:** the first client's restaurant, bar, hotel and court are one
+commercial entity with one owner who needs consolidated reporting (FR-057).
+Separate tenants would mean four logins, four menus, four wallets and no group
+view. The venue is modelled as a sub-unit instead.
+
+### Rejected: modelling a "table" as the ordering primitive
+
+**Why rejected:** the client has tables, hotel rooms and a basketball court. A
+`table` model would need parallel room and court tables with duplicated order
+logic. One `service_points` table with a `kind` discriminator gives one ordering
+flow, one QR mechanism and one board, and lets courts carry slots later without a
+schema rewrite.
+
+### Rejected: treating a court booking as a menu item
+
+**Why rejected:** a booking has a start time, a duration and an exclusivity
+requirement. As a menu item it cannot prevent double booking and cannot be
+reported as utilisation. Modelled as `resources` plus `bookings` with a database
+exclusion constraint (FR-052).
+
+### Rejected: a single linear order status
+
+**Why rejected:** with prepaid online orders an order can be `paid` while
+`preparing`; with cash it can be `served` while `unpaid`. One column cannot express
+both, and collapsing them produced the "marked paid when served" bug class. Two
+tracks with a checked state machine instead (FR-020, FR-021).
+
+### Rejected: computing commission at withdrawal instead of per transaction
+
+**Why rejected:** this was the client's initial preference. Per-transaction
+deduction is auditable per order, is what the business expects to see, does not
+vanish if a business never withdraws, and avoids refund-after-payout arithmetic.
+The ledger is identical either way; only the timing of the debit differs. Recorded
+as a correction in `.aidev/discovery-notes.md`.
+
+### Rejected: commission on gross including tax
+
+**Why rejected:** charging commission on VAT takes a cut of money the business owes
+the government. Commission is computed on the commissionable subtotal after
+discounts, excluding tax and service charge (business rule 5).
+
+### Rejected: a mutable wallet balance column
+
+**Why rejected:** a mutable balance is corrupted by any partial failure and cannot
+be reconciled. An append-only ledger with a derived balance makes every kobo
+explainable, and turns AC-004 into a test rather than a hope.
+
+### Rejected: Supabase RLS as the primary authorisation mechanism
+
+**Why rejected:** RLS is excellent defence in depth, but it is invisible in code
+review, hard to unit test, and bypassed by the service-role key the server must use
+for webhooks. `policy.can()` is the control; RLS is the second lock.
+
+### Rejected: custom CSS or a page builder per business
+
+**Why rejected:** arbitrary CSS is an injection surface and makes cross-tenant
+support impossible. Branding is constrained to a typed token set (logo, colours,
+cover, layout, type scale) rendered as CSS custom properties. Explicitly out of
+scope in the requirements.
+
+### Rejected: full offline-first with a local database
+
+**Why rejected:** conflict resolution across two staff devices editing one order
+creates bugs worse than the outage it solves, for weeks of extra work. Read cache
+plus an idempotent write queue gives most of the benefit at a fraction of the risk
+(FR-065).
+
+### Rejected: thermal printer integration in v1
+
+**Why rejected:** Vercel serverless cannot hold a socket to a LAN printer, and it
+needs per-venue driver work. Web boards plus push satisfy v1; printing is a
+documented phase-2 item.
+
+### Rejected: a separate SPA plus API deployment
+
+**Why rejected:** it doubles the deploy and auth surface — two token audiences, two
+CORS policies — for no benefit. Server-rendered pages plus server actions ship as
 one artefact.
 
-### Rejected: storing prices in the session
+### Rejected: storing cart prices in the session or client
 
-**Why rejected:** a customer could tamper with totals. The server must
-recalculate from database prices on every request.
+**Why rejected:** a customer could tamper with the total. The client submits item
+ids, quantities and modifier ids only; the server recomputes every price at order
+creation (business rule 1, FR-014).
+
+### Rejected: Paystack Split Payments instead of a platform-held wallet
+
+**Why rejected for v1, with a caveat:** split payments route funds straight to the
+business and cannot support the requested wallet-with-withdrawal model, and they
+hand commission collection to Paystack's rules. The wallet model is what makes the
+"incoming balance" dashboard possible. **However** — if Paystack confirms that VHM
+may not hold third-party funds (open question Q1), split payments become the
+fallback and this section must be revisited. This is the largest open risk in the
+design.
 
 ## Open technical questions
 
 | # | Question | Blocks | Status |
 |---|---|---|---|
-| T1 | | | open |
+| T1 | Does Paystack permit VHM to receive customer funds and pay businesses out, and what is required (standard integration, licence, split payments)? | The entire wallet, ledger and payout design | **open — blocks the payment milestone** |
+| T2 | Is the Vercel plan paid (for daily cron), or must payout batches be super-admin triggered in v1? | Automatic daily payout (FR-036) | open |
+| T3 | Which email provider, and is the sending domain verified with SPF and DKIM? | Invites and receipts | open |
+| T4 | Does the client own `villageheadmaster.com` and control its DNS for the wildcard record? | Every customer site | open |
+| T5 | Realtime subscriptions (simpler, per-connection cost) or 10-second polling everywhere (cheaper, worse)? | Board responsiveness (FR-038) | open — default: realtime with polling fallback |
+| T6 | Can we require one successful page load per shift so the PWA cache is populated before a signal drop? | Offline behaviour (FR-065) | open |
