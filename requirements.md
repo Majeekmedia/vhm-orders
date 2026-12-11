@@ -973,9 +973,10 @@ unpaid ──▶ pending_payment ──▶ paid
   local development uses a tunnel.
 - Storage and email: Supabase Storage for menu images; transactional email via a
   provider to be confirmed.
-- Wildcard subdomain routing required for `*.vhm.ng`. The domain is live and
-  already serves `community.vhm.ng`, so the wildcard record is an addition to an
-  existing, controlled domain rather than a new acquisition.
+- Wildcard subdomain routing required for `*.order.vhm.ng`. `vhm.ng` and
+  `villageheadmaster.ng` are live and `community.vhm.ng` already runs the property
+  platform, so tenant sites live under the `order.` namespace and cannot collide
+  with it.
 
 ---
 

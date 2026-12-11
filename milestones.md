@@ -30,6 +30,11 @@ same model is live on `community.vhm.ng`. The remaining gate is commercial, not
 technical — obtain Paystack's written confirmation for the compliance file before
 go-live. That does not block building M8.
 
+**Tenant namespace.** Tenants live at `<slug>.order.vhm.ng`. `community.vhm.ng`
+already hosts the property platform, so tenants cannot sit directly under `*.vhm.ng`
+without permanently reserving first-level names. M2 must reserve `admin`, `www`,
+`app`, `api`, `mail`, `billing`, `support`, `status` and `community` regardless.
+
 ---
 
 ### M1 — Foundation and runtime

@@ -65,17 +65,27 @@ must not be mistaken for a decided model.
   **none.** No Dockerfile, no `.github/workflows`, no `vercel.json`, no build
   script. `.gitignore` is the scaffold default.
 - Hosting assumptions the repo implies: **Vercel**, asserted in
-  `requirements.md` but not yet reconciled with `hosting-capability.md`, whose
-  capability sheet is still an unfilled template. Two consequences are claimed
-  and unverified: wildcard subdomain routing for `*.vhm.ng`, and the absence of
-  any long-running worker (so realtime must come from Supabase Realtime or
-  polling).
+  `requirements.md` and reconciled with `hosting-capability.md`. Two consequences
+  are claimed and unverified: wildcard subdomain routing, and the absence of any
+  long-running worker (so realtime must come from Supabase Realtime or polling).
 
   **Updated same day:** `vhm.ng` and `villageheadmaster.ng` are live and
   `community.vhm.ng` runs a production platform in this same stack (Next.js +
   Supabase + Paystack held funds + percentage commission + withdrawal payouts).
   This is the closest thing to a reference implementation for this project and
   should be read before designing the wallet and payout layer.
+
+  **DNS verified by resolution:** `vhm.ng` nameservers are `jake.ns.cloudflare.com`
+  and `ariadne.ns.cloudflare.com`. Both `vhm.ng` and `community.vhm.ng` resolve to
+  Cloudflare proxy addresses (`104.21.x`, `172.67.x`), so both records are proxied
+  (orange cloud) and working. Any new wildcard can therefore also be proxied, but
+  the certificate behaviour for a proxied wildcard must be verified rather than
+  assumed.
+
+  **Tenant namespace decided:** tenants live at `<slug>.order.vhm.ng`, not
+  `<slug>.vhm.ng`. A wildcard under the `order.` namespace cannot collide with
+  `community.vhm.ng` or with any future VHM product, and avoids permanently
+  reserving first-level names for tenant slugs.
 
 ## Risks already visible
 
@@ -107,9 +117,9 @@ must not be mistaken for a decided model.
   22.14.0 floor. This changes which dependencies are viable.
 - Whether Supabase is definitively chosen or still a candidate. Nothing on disk
   commits to it.
-- Whether `*.vhm.ng` is a domain already owned and delegated, and who controls
-  its DNS. **Settled:** VHM controls both domains; a wildcard record still has to
-  be added.
+- Whether the wildcard record for the tenant namespace is proxied or DNS-only.
+  **Not yet decided** — the client asked for it to be tested once a deployment
+  exists. Existing records are proxied and working.
 - Whether Vercel is the real production host or a placeholder in a requirements
   document.
 - Which transactional email provider will be used ("to confirm" in requirements).

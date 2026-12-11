@@ -70,9 +70,10 @@ Record the actual answers, with how you verified them.
   streamed in the response or written to Supabase Storage.
 - **Serverless execution timeout.** Long-running exports must be chunked or
   moved to a job table processed in batches.
-- **Wildcard subdomains** for `*.vhm.ng`: the domain is live and already serves
-  `community.vhm.ng` in production, so DNS is under VHM control. Adding a wildcard
-  record for tenant sites is an incremental change, not a new acquisition.
+- **Wildcard subdomains** for `*.order.vhm.ng`: the domain is live and already
+  serves `community.vhm.ng` in production, so DNS is under VHM control. Tenants live
+  under the `order.` namespace so they cannot collide with the property platform or
+  any future VHM product.
 
 ## Build and deploy location
 
@@ -101,6 +102,6 @@ Record the actual answers, with how you verified them.
 |---|---|---|
 | Vercel plan tier (Hobby vs Pro) | Automatic daily payout availability | Payout milestone |
 | Email provider choice and domain verification | Invites and receipts | Auth milestone |
-| Wildcard DNS record for `*.vhm.ng` | No subdomains means no per-business customer site | Customer site milestone |
+| Wildcard DNS record for `*.order.vhm.ng` | No subdomains means no per-business customer site | Customer site milestone |
 | Written Paystack confirmation of the funds-holding arrangement | Compliance file, not the build — the model is already live on `community.vhm.ng` | Go-live |
 

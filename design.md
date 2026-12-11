@@ -63,7 +63,7 @@ sequenceDiagram
     participant WH as Webhook handler
     participant L as Ledger service
 
-    C->>M: GET zema.vhm.ng/t/<qrToken>
+    C->>M: GET zema.order.vhm.ng/t/<qrToken>
     M->>M: host → slug "joes" → business_id
     M->>P: rewrite with tenant context
     P->>DB: service point active? venue open?
@@ -136,13 +136,20 @@ sequenceDiagram
 
 ## Routes
 
-Host-based routing resolved in `middleware.ts`. The subdomain is the tenant.
+Host-based routing, resolved in `middleware.ts`. The tenant is the subdomain of
+`order.vhm.ng`, not of `vhm.ng` itself.
+
+**Why a namespace rather than bare subdomains.** `community.vhm.ng` already hosts
+the property platform. Putting tenants directly under `*.vhm.ng` would make
+`community` a permanently reserved slug and risk colliding with any future VHM
+product. `*.order.vhm.ng` gives the orders platform its own namespace, so the
+first-level namespace stays free.
 
 | Host / path | Method | Auth | Role | Purpose |
 |---|---|---|---|---|
 | `www.vhm.ng/` | GET | public | — | Platform landing page (FR-005) |
 | `www…/request` | POST | public, rate limited, honeypot | — | Signup request |
-| `app.vhm.ng/` | GET | session + MFA | Super Admin | Platform dashboard (FR-060) |
+| `admin.order.vhm.ng/` | GET | session + MFA | Super Admin | Platform dashboard (FR-060) |
 | `app…/businesses` | GET/POST | session | Super Admin | List, provision (FR-001) |
 | `app…/businesses/[id]` | GET/PATCH | session | Super Admin | Detail, suspend, commission override (FR-003, FR-061) |
 | `app…/requests` | GET/PATCH | session | Super Admin | Approve or reject signups (FR-006) |
@@ -504,11 +511,15 @@ Derived from `hosting-capability.md`, not from assumptions.
 - **No persistent process anywhere.** Nothing here assumes a worker or a socket
   server: realtime is Supabase, scheduling is cron, queues are database tables with
   a claim-on-read pattern.
-- **Wildcard subdomain:** `*.vhm.ng` must be added to the Vercel project with a
-  wildcard DNS record. `vhm.ng` and `villageheadmaster.ng` are already live and
+- **Wildcard subdomain:** `*.order.vhm.ng` must be added to the Vercel project of
+  the **orders** platform (not the `community.vhm.ng` project) with a wildcard DNS
+  record in Cloudflare. `vhm.ng` and `villageheadmaster.ng` are already live and
   `community.vhm.ng` already runs a production platform, so DNS is under VHM's
-  control — this is an additional record on a domain already delegated, not a new
-  acquisition.
+  control.
+- **Slugs must never shadow a first-level name.** `community`, `www`, `admin`,
+  `app`, `api`, `mail`, `billing`, `support` and `status` are reserved. The
+  namespace under `order.` reduces the blast radius but does not remove the need
+  for a reserved list.
 - **File permissions:** not applicable — no writable filesystem; uploads go to
   Supabase Storage.
 - **Environment variable names:** `NEXT_PUBLIC_SUPABASE_URL`,

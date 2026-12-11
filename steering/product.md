@@ -8,11 +8,11 @@ inclusion: always
 
 A multi-tenant, white-label ordering platform operated by **Village Headmaster
 (VHM)**. Each business (restaurant, bar, hotel, leisure facility) gets its own
-branded customer ordering site on its own subdomain. Customers order by scanning a
-QR code at a table, room or court, or by opening the link directly. Staff process
-orders on live station boards. Managers configure the business, delegate shift
-tasks and read sales, stock and booking reports. VHM sits above every business as
-super administrator and platform owner.
+branded customer ordering site on its own subdomain of `order.vhm.ng`. Customers
+order by scanning a QR code at a table, room or court, or by opening the link
+directly. Staff process orders on live station boards. Managers configure the
+business, delegate shift tasks and read sales, stock and booking reports. VHM sits
+above every business as super administrator and platform owner.
 
 The commercial shape is Shopify-like: VHM provides the machinery and the payment
 rail; the business owns its brand and its customers.

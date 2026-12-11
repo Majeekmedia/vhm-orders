@@ -65,7 +65,8 @@ const SPEC: readonly EnvSpec[] = [
     key: 'PLATFORM_BASE_DOMAIN',
     required: false,
     public: true,
-    description: 'Root domain for tenant subdomains, e.g. vhm.ng (required from M2)',
+    description:
+      'Tenant namespace root, e.g. order.vhm.ng so a business slug resolves as <slug>.order.vhm.ng (required from M2)',
     validate: isNonEmpty,
   },
   {
