@@ -70,9 +70,9 @@ Record the actual answers, with how you verified them.
   streamed in the response or written to Supabase Storage.
 - **Serverless execution timeout.** Long-running exports must be chunked or
   moved to a job table processed in batches.
-- **Wildcard subdomains** for `*.villageheadmaster.com` require the domain to be
-  pointing at Vercel and a wildcard DNS record. Requires the client to own and
-  delegate the domain. **Unconfirmed.**
+- **Wildcard subdomains** for `*.vhm.ng`: the domain is live and already serves
+  `community.vhm.ng` in production, so DNS is under VHM control. Adding a wildcard
+  record for tenant sites is an incremental change, not a new acquisition.
 
 ## Build and deploy location
 
@@ -99,8 +99,8 @@ Record the actual answers, with how you verified them.
 
 | Item | Why it matters | Blocks |
 |---|---|---|
-| Client owns `villageheadmaster.com` and can add DNS records | No subdomains means no per-business customer site | Customer site milestone |
-| Paystack permits VHM to hold and pay out third-party funds | Entire wallet and payout model | Payment milestone |
 | Vercel plan tier (Hobby vs Pro) | Automatic daily payout availability | Payout milestone |
 | Email provider choice and domain verification | Invites and receipts | Auth milestone |
+| Wildcard DNS record for `*.vhm.ng` | No subdomains means no per-business customer site | Customer site milestone |
+| Written Paystack confirmation of the funds-holding arrangement | Compliance file, not the build — the model is already live on `community.vhm.ng` | Go-live |
 

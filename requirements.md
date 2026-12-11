@@ -947,7 +947,9 @@ unpaid ──▶ pending_payment ──▶ paid
   local development uses a tunnel.
 - Storage and email: Supabase Storage for menu images; transactional email via a
   provider to be confirmed.
-- Wildcard subdomain routing required for `*.villageheadmaster.com`.
+- Wildcard subdomain routing required for `*.vhm.ng`. The domain is live and
+  already serves `community.vhm.ng`, so the wildcard record is an addition to an
+  existing, controlled domain rather than a new acquisition.
 
 ---
 
@@ -1020,9 +1022,9 @@ unpaid ──▶ pending_payment ──▶ paid
 
 | # | Question | Blocks | Status | Impact |
 |---|---|---|---|---|
-| Q1 | Does Paystack permit VHM to receive customer funds and pay out to businesses under its standard integration, or is Split Payments / a licence required? | **the entire payment, wallet and payout build** | open | **Blocking design.** The commission + wallet model depends on the answer. Written confirmation from Paystack is required before the payment milestone starts. |
+| Q1 | Does Paystack permit VHM to receive customer funds and pay out to businesses under its standard integration, or is Split Payments / a licence required? | **the entire payment, wallet and payout build** | **resolved 2026-12-11** | **Resolved.** VHM holds the required licence and this exact model is already live: `community.vhm.ng` takes customer money into VHM's Paystack account, credits a wallet, and pays users out on withdrawal through Paystack. Verified in source — `apps/web/src/app/api/wallet/withdraw/route.ts` creates `withdrawal_requests` and pays via Paystack recipient codes; `packages/core/src/marketplace.ts` computes the platform fee. **Not blocking.** Residual action (commercial, not technical): obtain Paystack's written confirmation of the arrangement for the compliance file before go-live. |
 | Q2 | What VAT and service charge does the first client apply, and are menu prices inclusive or exclusive? | tax feature only | open | Deferred: model as per-venue configuration, defaulted off. Non-blocking — the schema and UI carry the fields; numbers are entered at go-live. |
-| Q3 | What is the platform's legal entity name and registered address for the privacy policy and payment terms? | release documents | open | Deferred: needed for release, not for design. Non-blocking until the release gate. |
+| Q3 | What is the platform's legal entity name and registered address for the privacy policy and payment terms? | release documents | open | Deferred: the trading domains are known (`vhm.ng`, `villageheadmaster.ng`), but the registered company name and address for the privacy policy and merchant terms are still required. Non-blocking until the release gate. |
 | Q4 | Who at the first client may issue refunds, and up to what amount without owner approval? | refund policy | open | Deferred: default is Manager and above, any amount, every action audited. Non-blocking. |
 | Q5 | Does the first client need printed receipts at the counter? | receipt feature | deferred | Deferred: not in v1. Orders are viewable and emailable. Non-blocking. |
 | Q6 | Should court bookings take online payment in v1, or pay-at-venue only? | bookings | open | Deferred: bookings work either way. Non-blocking — both paths are built. |

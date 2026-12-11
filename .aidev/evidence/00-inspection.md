@@ -67,9 +67,15 @@ must not be mistaken for a decided model.
 - Hosting assumptions the repo implies: **Vercel**, asserted in
   `requirements.md` but not yet reconciled with `hosting-capability.md`, whose
   capability sheet is still an unfilled template. Two consequences are claimed
-  and unverified: wildcard subdomain routing for `*.villageheadmaster.com`, and
-  the absence of any long-running worker (so realtime must come from Supabase
-  Realtime or polling).
+  and unverified: wildcard subdomain routing for `*.vhm.ng`, and the absence of
+  any long-running worker (so realtime must come from Supabase Realtime or
+  polling).
+
+  **Updated same day:** `vhm.ng` and `villageheadmaster.ng` are live and
+  `community.vhm.ng` runs a production platform in this same stack (Next.js +
+  Supabase + Paystack held funds + percentage commission + withdrawal payouts).
+  This is the closest thing to a reference implementation for this project and
+  should be read before designing the wallet and payout layer.
 
 ## Risks already visible
 
@@ -101,10 +107,13 @@ must not be mistaken for a decided model.
   22.14.0 floor. This changes which dependencies are viable.
 - Whether Supabase is definitively chosen or still a candidate. Nothing on disk
   commits to it.
-- Whether `*.villageheadmaster.com` is a domain already owned and delegated, and
-  who controls its DNS.
+- Whether `*.vhm.ng` is a domain already owned and delegated, and who controls
+  its DNS. **Settled:** VHM controls both domains; a wildcard record still has to
+  be added.
 - Whether Vercel is the real production host or a placeholder in a requirements
   document.
 - Which transactional email provider will be used ("to confirm" in requirements).
 - Whether the first client's four venues sit under one legal business or several.
-- The Paystack answer to Q1 — the single largest unknown in the project.
+- Whether this platform shares the `community.vhm.ng` Supabase project and its
+  `packages/core` wallet logic, or stands alone. Not determinable from this repo;
+  the reference implementation lives at `C:\Users\HP\Desktop\community.vhm.ng`.

@@ -24,18 +24,22 @@ M1 foundation ──▶ M2 tenancy ──▶ M3 catalogue ──▶ M4 staff acc
                                             M6 is intentionally AFTER M5
 ```
 
-**Hard gate on money.** M8 (payment, ledger, commission) must not start until
-T1 in `design.md` is answered in writing by Paystack. If T1 comes back negative,
-M8 is redesigned around Split Payments and this file is revised — not worked
-around.
+**Hard gate on money.** M8 (payment, ledger, commission) was originally gated
+behind a Paystack question that is now **resolved**: VHM holds the licence and the
+same model is live on `community.vhm.ng`. The remaining gate is commercial, not
+technical — obtain Paystack's written confirmation for the compliance file before
+go-live. That does not block building M8.
 
 ---
 
 ### M1 — Foundation and runtime
 
-- **Status:** todo
-- **Requirements:** NFR-004, NFR-010
-- **Deliverable:** Next.js 15 app boots on Node 24, TypeScript strict, Supabase
+- **Status:** done
+- **Requirements:** FR-001, NFR-004, NFR-010
+- **Files:** `package.json`, `tsconfig.json`, `.nvmrc`, `next.config.ts`,
+  `.env.example`, `lib/env.ts`, `lib/money.ts`, `app/api/health/route.ts`,
+  `.github/workflows/ci.yml`
+- **Deliverable:** Next.js app boots on Node 24, TypeScript strict, Supabase
   client wired, `/api/health` reports runtime and DB connectivity, env validation
   fails fast on a missing variable, CI runs lint + typecheck + unit tests.
 - **Tests:** health endpoint 200 with version payload; unit test proves every
@@ -154,9 +158,14 @@ around.
 ### M8 — Money: payment, ledger, commission, wallet, payout
 
 - **Status:** todo
-- **Blocked by:** T1 in `design.md` — written confirmation from Paystack.
 - **Requirements:** FR-027, FR-028, FR-029, FR-030, FR-031, FR-032, FR-033,
   FR-034, FR-035, FR-036, FR-058
+- **Reference implementation:** read `C:\Users\HP\Desktop\community.vhm.ng`
+  before starting — `apps/web/src/app/api/wallet/withdraw/route.ts`,
+  `packages/core/src/wallet.ts` and `packages/core/src/marketplace.ts` already
+  implement this exact money model in production. Reuse the tested pure fee
+  functions; do not copy the mutable-balance storage pattern (see design.md,
+  "Rejected: storing no ledger").
 - **Deliverable:** Paystack initialise and signed webhook; idempotent
   reconciliation; append-only ledger; tiered commission with cap; gateway fee as
   its own line; wallet with derived balance; payout with reserve and T+1

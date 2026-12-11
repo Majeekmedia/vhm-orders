@@ -14,9 +14,26 @@ dist/
 build/
 .next/
 .output/
+out/
+
+# test artefacts
+coverage/
+playwright-report/
+test-results/
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
 
 # local agent scratch (keep evidence, ignore run cache)
 .aidev/cache/
+
+# vercel
+.vercel
+
+# supabase local state
+supabase/.branches
+supabase/.temp
 
 # OS
 .DS_Store

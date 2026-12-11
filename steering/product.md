@@ -41,9 +41,15 @@ rail; the business owns its brand and its customers.
 
 ## Commercial rules the agent cannot infer
 
+- **A customer-facing service fee of ₦50 flat is charged at checkout**, shown as
+  its own line. Per-business configurable, including to zero. This is what makes
+  small orders profitable — commission on the receiver alone does not cover the
+  Paystack charge on a ₦2,000 order.
 - **Commission is 5% of the first ₦20,000 of an online order's commissionable
   value, plus 2.5% of the remainder, capped at ₦2,000.** Configurable per business
   by super admin.
+- **The service fee is NOT commissionable.** Charging commission on our own fee is
+  double-dipping and will be spotted.
 - **Cash orders earn VHM ₦0 commission.** They are recorded, reported, and never
   billed. Do not "helpfully" compute commission on cash.
 - **Commission is never charged on tax or service charge**, and is computed after
@@ -60,8 +66,26 @@ rail; the business owns its brand and its customers.
 - **VHM never edits a business's menu content** and never places orders as a
   business.
 
-## Vocabulary
+## Reference implementation — read this before reinventing it
 
+VHM already runs a production platform in the same stack at
+`C:\Users\HP\Desktop\community.vhm.ng` (`community.vhm.ng`): Next.js + Supabase
+monorepo, customer money held in VHM's Paystack account, wallet balances, and
+withdrawal payouts through Paystack transfer recipients.
+
+| Concern | Read this |
+|---|---|
+| Withdrawal request, KYC gate, bank-account approval, balance deduction | `apps/web/src/app/api/wallet/withdraw/route.ts` |
+| Fee and commission maths, all pure and unit-tested | `packages/core/src/wallet.ts`, `packages/core/src/marketplace.ts` |
+| Paystack webhook handling | `apps/web/src/app/api/paystack/webhook/route.ts` |
+| Escrow release and platform revenue split | `apps/web/src/app/api/admin/marketplace/disbursements/[rentalId]/release/route.ts` |
+
+**Reuse the pure fee functions. Do not copy the mutable-balance storage pattern** —
+that platform stores `wallets.balance` as the authority and deducts on request;
+this one derives the balance from an append-only ledger for auditability across
+tenants. See `design.md` → "Rejected: storing no ledger".
+
+## Vocabulary
 | Term | Means exactly |
 |---|---|
 | **Business** (tenant) | The commercial entity that owns the brand, the wallet and the staff. One owner login. |

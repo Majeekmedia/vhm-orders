@@ -1,7 +1,7 @@
 ---
-status: draft            # draft | approved
-approved_by:
-approved_at:
+status: approved            # draft | approved
+approved_by: Tekenah Preye Silas  
+approved_at: 2026-12-11
 project: VHM Orders
 spec_version: 1
 ---
@@ -63,7 +63,7 @@ sequenceDiagram
     participant WH as Webhook handler
     participant L as Ledger service
 
-    C->>M: GET joes.villageheadmaster.com/t/<qrToken>
+    C->>M: GET zema.vhm.ng/t/<qrToken>
     M->>M: host → slug "joes" → business_id
     M->>P: rewrite with tenant context
     P->>DB: service point active? venue open?
@@ -140,9 +140,9 @@ Host-based routing resolved in `middleware.ts`. The subdomain is the tenant.
 
 | Host / path | Method | Auth | Role | Purpose |
 |---|---|---|---|---|
-| `www.villageheadmaster.com/` | GET | public | — | Platform landing page (FR-005) |
+| `www.vhm.ng/` | GET | public | — | Platform landing page (FR-005) |
 | `www…/request` | POST | public, rate limited, honeypot | — | Signup request |
-| `app.villageheadmaster.com/` | GET | session + MFA | Super Admin | Platform dashboard (FR-060) |
+| `app.vhm.ng/` | GET | session + MFA | Super Admin | Platform dashboard (FR-060) |
 | `app…/businesses` | GET/POST | session | Super Admin | List, provision (FR-001) |
 | `app…/businesses/[id]` | GET/PATCH | session | Super Admin | Detail, suspend, commission override (FR-003, FR-061) |
 | `app…/requests` | GET/PATCH | session | Super Admin | Approve or reject signups (FR-006) |
@@ -499,9 +499,11 @@ Derived from `hosting-capability.md`, not from assumptions.
 - **No persistent process anywhere.** Nothing here assumes a worker or a socket
   server: realtime is Supabase, scheduling is cron, queues are database tables with
   a claim-on-read pattern.
-- **Wildcard subdomain:** `*.villageheadmaster.com` must be added to the Vercel
-  project with a wildcard DNS record. **Requires the client to own and delegate
-  the domain — unconfirmed (T4).**
+- **Wildcard subdomain:** `*.vhm.ng` must be added to the Vercel project with a
+  wildcard DNS record. `vhm.ng` and `villageheadmaster.ng` are already live and
+  `community.vhm.ng` already runs a production platform, so DNS is under VHM's
+  control — this is an additional record on a domain already delegated, not a new
+  acquisition.
 - **File permissions:** not applicable — no writable filesystem; uploads go to
   Supabase Storage.
 - **Environment variable names:** `NEXT_PUBLIC_SUPABASE_URL`,
@@ -603,21 +605,74 @@ creation (business rule 1, FR-014).
 
 ### Rejected: Paystack Split Payments instead of a platform-held wallet
 
-**Why rejected for v1, with a caveat:** split payments route funds straight to the
-business and cannot support the requested wallet-with-withdrawal model, and they
-hand commission collection to Paystack's rules. The wallet model is what makes the
-"incoming balance" dashboard possible. **However** — if Paystack confirms that VHM
-may not hold third-party funds (open question Q1), split payments become the
-fallback and this section must be revisited. This is the largest open risk in the
-design.
+**Why rejected, now confirmed empirically:** split payments route funds straight to
+the business and cannot support the requested wallet-with-balance-withdrawal model,
+and they hand commission collection to Paystack's rules. The wallet model is what
+makes the "incoming balance" dashboard possible.
+
+This is no longer a theoretical risk. The arrangement is **already live and proven**
+on `community.vhm.ng`: customers pay into VHM's Paystack account, the receiver's
+share is credited to a wallet, and withdrawal is fulfilled through Paystack transfer
+recipients (`apps/web/src/app/api/wallet/withdraw/route.ts`). VHM holds the
+licensing. Split payments are therefore not required.
+
+### Corrected: where the platform's margin actually comes from
+
+**This corrects an earlier recommendation in this document.** I previously argued
+that the gateway fee must be borne by the business, because 5% of a small order is
+less than Paystack's charge. The existing platform solves the same problem a
+different and better way — **a fee charged to the payer at checkout**, not only a
+deduction from the receiver:
+
+| Mechanism | Rate | Capped |
+|---|---|---|
+| Payer (customer) flat service fee | ₦50 per transaction | — |
+| Receiver percentage fee | 2.5% | ₦3,000 |
+| Receiver flat fee | ₦100, only on transactions ≥ ₦2,500 | — |
+
+So a ₦3,000 order costs the customer ₦3,050, and the receiver nets ₦3,000 − (₦75 +
+₦100) = ₦2,825. The platform keeps ₦225, which comfortably covers a ~₦145 Paystack
+charge. **The payer fee is what makes small orders profitable.** Commission on the
+receiver alone does not.
+
+**Decision for VHM Orders (recorded, needs the client's explicit agreement):**
+
+- Customer-facing `service_fee_kobo`, default **₦50 flat**, shown as its own line
+  on the order summary and receipt. Per-business configurable to zero.
+- Commission on the business remains the tiered 5% / 2.5% / ₦2,000 cap defined in
+  `requirements.md`, computed on the commissionable subtotal.
+- **The service fee is not commissionable** — charging commission on our own fee
+  would be double-dipping.
+- Whether VHM or the business absorbs the Paystack gateway fee is a **commercial
+  choice, not a technical one**. The current platform has the platform absorb it and
+  still profits because of the payer fee. With a ₦50 payer fee, absorbing it is
+  viable; without one, the business must absorb it or VHM loses money on small
+  orders.
+
+### Rejected: storing no ledger and mutating a balance directly
+
+**Why rejected, with an honest comparison:** the existing platform deducts the
+wallet balance immediately on withdrawal request and refunds it on failure, keeping
+`wallet_transactions` as a history table. That works, but the balance is the
+authority and the history is a side-effect, so a partial failure that misses one
+write leaves no way to prove what the balance should have been.
+
+VHM Orders keeps the append-only ledger from this design: the balance is **derived**,
+and reconciliation is a test (AC-004) rather than a manual investigation. This is the
+one place where the new platform deliberately diverges from the proven one, and the
+reason is auditability of every kobo across multiple tenants. The risk of divergence
+is real and is contained by unit-testing the ledger maths against the same scenarios
+the existing platform already handles.
 
 ## Open technical questions
 
 | # | Question | Blocks | Status |
 |---|---|---|---|
-| T1 | Does Paystack permit VHM to receive customer funds and pay businesses out, and what is required (standard integration, licence, split payments)? | The entire wallet, ledger and payout design | **open — blocks the payment milestone** |
+| T1 | ~~Does Paystack permit VHM to receive customer funds and pay businesses out?~~ | — | **resolved 2026-12-11** — licence held and the model is already live on `community.vhm.ng`; verified in source. Residual: obtain written Paystack confirmation for the compliance file. |
 | T2 | Is the Vercel plan paid (for daily cron), or must payout batches be super-admin triggered in v1? | Automatic daily payout (FR-036) | open |
 | T3 | Which email provider, and is the sending domain verified with SPF and DKIM? | Invites and receipts | open |
-| T4 | Does the client own `villageheadmaster.com` and control its DNS for the wildcard record? | Every customer site | open |
+| T4 | ~~Does the client own the domain and control its DNS?~~ | — | **resolved 2026-12-11** — `vhm.ng` and `villageheadmaster.ng` are live under VHM control. Wildcard record still to be added. |
 | T5 | Realtime subscriptions (simpler, per-connection cost) or 10-second polling everywhere (cheaper, worse)? | Board responsiveness (FR-038) | open — default: realtime with polling fallback |
 | T6 | Can we require one successful page load per shift so the PWA cache is populated before a signal drop? | Offline behaviour (FR-065) | open |
+| T7 | Do we reuse the existing `community.vhm.ng` Supabase project, or stand up a separate one for orders? | Data isolation, auth, migration effort | open — **recommendation: separate project.** Sharing means one breach or one bad migration hits the property platform too, and the tenant models differ. |
+| T8 | Can `packages/core` wallet and fee logic be shared with the orders platform, or must it be reimplemented? | Consistency of commission maths | open — **recommendation: extract the tested pure functions into a shared package rather than copying them.** |
