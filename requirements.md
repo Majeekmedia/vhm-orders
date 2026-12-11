@@ -12,157 +12,1051 @@ profile: nextjs-ts
 > Do not invent a decision the client has not made. If something is unknown,
 > put it in *Open questions* and say what it blocks.
 
+Drafted 2026-12-11 from the discovery interview. Raw answers live in
+`.aidev/discovery-notes.md`; this file is the contract of *what*.
+
+---
+
 ## Project overview
 
-What problem does this application solve? Who pays for it? How will the client
-judge that it succeeded? (Observable outcomes only.)
+**Problem.** Hospitality businesses (restaurants, bars, hotels, leisure
+facilities) take orders verbally, on paper, or through WhatsApp. Orders are
+missed, table-to-kitchen communication breaks down, stock is guesswork, and the
+owner has no reliable view of sales across departments. Existing QR-ordering
+products are single-venue, single-brand and expensive.
 
-**Problem:**
+**What we are building.** A **multi-tenant, white-label ordering platform**
+operated by Village Headmaster (VHM). Each business gets a branded
+customer-facing ordering site on its own subdomain. Customers order by scanning
+a QR code at a table, room or court, or by opening the link directly. Staff
+process orders on a live board. Managers configure the business, delegate shift
+tasks and monitor sales, stock and bookings across venues. VHM operates as super
+administrator, provisions every business, and earns commission on
+platform-processed payments.
 
-**Success measure:**
+The commercial shape is Shopify-like: the platform provides the machinery and
+the payment rail; the business owns its brand and its customers.
+
+**Success measure (observable).**
+1. The first client (a compound with restaurant, bar, hotel and basketball
+   court) takes live customer orders across all four venues through the platform.
+2. Every completed online payment is visible in the business wallet with
+   commission shown as a separate line, and VHM can pay the business out.
+3. VHM can provision a second business end to end without touching a database.
+
+---
 
 ## Scope
 
 ### In scope (release 1)
 
--
--
--
+- Multi-tenant architecture: one business → many venues → service points.
+- Super-admin provisioning of businesses. No self-serve billing.
+- Public VHM marketing landing page with a business signup request form.
+- Branded customer ordering site per business: theme controls + 3 menu layouts.
+- Service points: **table** (restaurant/bar), **room** (hotel), **court** (leisure).
+- Staff-activated service points; QR code generated per point.
+- Menu: categories, items, required variants, optional modifier groups, per-venue
+  availability and per-venue pricing.
+- Guest checkout: name + phone required, email optional. Optional account for
+  order history and loyalty.
+- Table sessions: a guest arriving at an occupied table joins the shared session
+  or orders separately.
+- Order lifecycle with **two independent tracks** (fulfilment and payment).
+- Station routing by product category (Bar / Kitchen / Hotel Kitchen / custom).
+- Staff boards: web kitchen display on tablet/PC **and** phone web push + sound.
+- Staff actions: activate service point, accept, reject, mark preparing/ready,
+  serve, complete, cancel.
+- Custom staff roles from permission checkboxes, plus five editable presets.
+- Shift checklists and one-off assigned tasks with timestamps.
+- Inventory: per-item stock levels, low-stock alerts, audited manual adjustments,
+  usage report. No ingredient/recipe deduction.
+- Court booking: bookable resource, time slots, hourly pricing with optional
+  peak/off-peak, duration, cash or online payment.
+- Online payment via Paystack into the VHM merchant account.
+- Per-business wallet with an immutable ledger.
+- Tiered commission: 5% up to ₦20,000 of an order, 2.5% above, capped ₦2,000.
+- Payouts: on request after settlement, plus daily automatic for eligible
+  businesses; minimum ₦5,000; 5% reserve held 7 days.
+- Loyalty points and discount codes with usage limits.
+- Reporting: sales, commission, stock, staff activity, per venue and consolidated.
+- Super admin: businesses, commission overrides, payouts, audit log.
+- Staff app reads from cache, queues actions and resyncs after a disconnect.
 
 ### Out of scope (explicit exclusions)
 
 > Required. A scope without exclusions is not a scope.
 
--
--
--
+- Self-serve business signup with card billing. V1 signup is a request form that
+  VHM approves.
+- Custom domains per business. V1 is subdomain only; custom domains in phase 2.
+- Drag-and-drop page builder, custom CSS or arbitrary fonts per business.
+- Recipe / bill-of-materials inventory deduction. Phase 2.
+- Gym / hotel leisure memberships with recurring billing. Phase 2.
+- Native iOS/Android apps. V1 is a responsive PWA; native follows the web.
+- Full offline-first sync (local database, conflict resolution). V1 caches reads
+  and queues writes only.
+- Delivery dispatch and driver assignment. V1 records an address and fee only.
+- Multi-currency. Naira only in v1; currency is stored per business for later.
+- Accounting-system integrations (QuickBooks, Sage, Zoho).
+- Customer-to-business chat or table-side messaging.
+- Refund automation beyond staff-initiated, ledger-recorded refunds.
+- Printed thermal kitchen tickets. Boards and push only in v1.
+- Hotel PMS integration (folios, check-in, charge-to-room).
+
+---
+
+## Tenancy model
+
+```
+Platform (VHM)
+└── Business (tenant)            e.g. "Zema Global"
+    ├── Venue: Restaurant        service points: Table 1..N
+    ├── Venue: Bar               service points: Table/Counter 1..N
+    ├── Venue: Hotel             service points: Room 101..N
+    └── Venue: Basketball Court  service points: Court A, B
+        └── Menu library (owned by the business, availability set per venue)
+```
+
+**Rules.**
+
+- The business is the billing and branding unit. One owner login sees all venues.
+- A venue is an operating unit with its own hours, staff assignment, stations and
+  reporting line.
+- A service point belongs to exactly one venue and is what a customer scans.
+- The menu library belongs to the business. Each venue chooses which categories
+  and items it offers and may override the price per venue.
+- Rooms may be ordered to from any venue (room service), so an order records both
+  a **service point** and an **originating venue**.
+- Staff are assigned to one or more venues. Permissions come from their role and
+  are limited to their assigned venues unless the role grants business-wide scope.
+
+---
 
 ## Users and permissions
 
 | Role | Can do | Must not do |
 |---|---|---|
-| Visitor | | |
-| Customer | | |
-| Support staff | | |
-| Product manager | | |
-| Administrator | | |
+| Platform Super Admin (VHM) | Create/suspend businesses, set commission, view all ledgers, approve payouts, read audit log | Edit a business's menu content; place orders as a business; alter immutable ledger entries |
+| Business Owner | Everything within own business: venues, menu, staff, roles, branding, reports, payouts | See another business's data; change platform commission; access platform settings |
+| Manager (preset) | Manage venues, menu, staff, roles, tasks, refunds, service point activation, reports | Change billing/ownership; delete the business |
+| Waiter (preset) | View assigned-venue orders, accept, serve, take staff-side orders, activate owned tables | See other venues' totals; edit menu; issue refunds; see commission |
+| Kitchen (preset) | View station queue; mark items preparing/ready | See customer phone numbers by default; see money; cancel without reason |
+| Cashier (preset) | Mark cash paid, close bills, view venue takings | Edit menu; manage staff; change commission |
+| Front Desk (preset) | Manage rooms, bookings and check-in context | Edit menu; see commission |
+| Customer (guest) | Browse menu, order on an active service point, view own order, pay online | See other customers' orders; see staff screens; order on an inactive point |
+| Customer (registered) | Above, plus order history, saved details, loyalty points | Access another customer's history |
+
+**Rules.**
+
+- Roles are **custom**, built from permission checkboxes. The five presets are
+  created for every business automatically and may be cloned, not deleted.
+- Any permission a role lacks must be **enforced server-side**. Hiding a button
+  is presentation; the server is the authority.
+- At least one role per business must retain `business.manage`; the platform must
+  refuse to leave a business without an administrator.
+
+---
 
 ## Functional requirements
 
-> One entry per requirement. ID · role · observable behaviour · acceptance
-> criteria. A requirement is only useful if a developer and a tester could
-> disagree about whether it was met.
+**Tenancy and provisioning (TEN)**
 
-### FR-001 — Visitors can view published products
+### FR-001 — VHM can provision a business
 
-- **Role:** Visitor
-- **Behaviour:** Published products appear in the catalogue and open a detail
-  page showing price, options and availability.
-- **Acceptance:** Given an unpublished product, when a visitor opens its URL,
-  it is not purchasable.
+- **Role:** Platform Super Admin
+- **Behaviour:** Super admin creates a business with name, slug, owner email,
+  phone, currency and optional commission override. The platform creates the
+  business, its five preset roles, its owner account and a one-time invite. Venues
+  are created by the owner afterwards.
+- **Acceptance:** Given a business created by super admin, when the invite is
+  accepted the owner signs in and reaches their dashboard, and the business slug
+  resolves to its customer site.
 - **Priority:** must-have
 
-### FR-002 — Customers can register and authenticate securely
+### FR-002 — Business slugs are unique and validated
+
+- **Role:** Platform Super Admin
+- **Behaviour:** Slugs are lowercase `a-z0-9-`, 3–40 characters, and reserved
+  words (admin, api, www, app, mail, support, status, billing) are rejected.
+- **Acceptance:** Given the slug `admin`, when submitted, the request is rejected
+  with a reason and nothing is created.
+- **Priority:** must-have
+
+### FR-003 — Business can be suspended
+
+- **Role:** Platform Super Admin
+- **Behaviour:** Suspending blocks new orders and customer site access with a
+  clear message, while preserving all data and history.
+- **Acceptance:** Given a suspended business, when a customer opens its site they
+  see a "not currently accepting orders" page and cannot order; after
+  unsuspending, ordering works with no data loss.
+- **Priority:** must-have
+
+### FR-004 — Tenant isolation is enforced on the server
+
+- **Role:** All
+- **Behaviour:** Every query for business-owned data is scoped to the caller's
+  business. No request may read or write another tenant's rows.
+- **Acceptance:** Given a signed-in staff member of business A, when they request
+  a record belonging to business B by changing the ID, the server responds 404 and
+  returns no field from B.
+- **Priority:** must-have
+
+**Business signup and marketing (SGN)**
+
+### FR-005 — Public landing page with signup request
+
+- **Role:** Visitor (business owner)
+- **Behaviour:** A public page describes the platform and captures a signup
+  request: business name, contact name, email, phone, business type and venue
+  count. Submission creates a *pending request* visible to super admin. It does
+  not create a live business.
+- **Acceptance:** Given a completed signup form, when submitted, a pending request
+  appears in super admin and no business, user or slug is created.
+- **Priority:** must-have
+
+### FR-006 — Super admin approves or rejects a signup request
+
+- **Role:** Platform Super Admin
+- **Behaviour:** Approving converts a request into a provisioned business (FR-001).
+  Rejecting records a reason and notifies the applicant.
+- **Acceptance:** Given a pending request, when approved, a business is created
+  exactly once and the request marked approved; approving again creates nothing.
+- **Priority:** must-have
+
+**Branding and customer site (BRD)**
+
+### FR-007 — Business controls its customer-facing theme
+
+- **Role:** Business Owner / Manager
+- **Behaviour:** Sets logo, primary and secondary colour, cover image, tagline,
+  about text, opening hours, contact phone and social links. Changes are
+  previewable before publishing.
+- **Acceptance:** Given an unpublished theme change, when a customer loads the
+  site they see the previously published theme; after publishing, the new one.
+- **Priority:** must-have
+
+### FR-008 — Business chooses one of three menu layouts
+
+- **Role:** Business Owner / Manager
+- **Behaviour:** Grid, list or gallery, set at business level with optional
+  per-venue override.
+- **Acceptance:** Given layout = list, when a customer opens the menu, categories
+  render vertically and the choice persists across reloads.
+- **Priority:** must-have
+
+### FR-009 — VHM attribution is present and not removable
+
+- **Role:** Platform
+- **Behaviour:** Every customer-facing page shows a "Powered by Village
+  Headmaster" badge linking to the platform site. No business setting removes it
+  in v1.
+- **Acceptance:** Given any published business site, when rendered, the badge is
+  present in the served HTML and no setting disables it.
+- **Priority:** must-have
+
+**Menu and catalogue (MEN)**
+
+### FR-010 — Manager manages categories and items
+
+- **Role:** Manager
+- **Behaviour:** Create, edit, reorder, hide and archive categories and items. An
+  item has name, description, image, base price, category, preparation station,
+  per-venue availability and an optional stock link.
+- **Acceptance:** Given a hidden item, when a customer loads the menu the item is
+  absent; when unhidden it appears in the correct category and order.
+- **Priority:** must-have
+
+### FR-011 — Items support required variants and optional modifiers
+
+- **Role:** Manager
+- **Behaviour:** An item may have one variant group with exactly one required
+  selection (e.g. Full / Half) and any number of modifier groups with min/max
+  selections and per-option prices (e.g. Extra plantain +₦500).
+- **Acceptance:** Given an item with a required variant group, when a customer
+  adds it without choosing, the add is blocked; the server rejects such an order
+  if submitted.
+- **Priority:** must-have
+
+### FR-012 — Modifier groups are reusable
+
+- **Role:** Manager
+- **Behaviour:** Modifier groups are library objects attachable to many items;
+  editing a shared group updates every attached item after confirmation.
+- **Acceptance:** Given a shared group attached to three items, when the manager
+  adds an option and confirms, all three items expose the new option.
+- **Priority:** must-have
+
+### FR-013 — Per-venue availability and pricing
+
+- **Role:** Manager
+- **Behaviour:** An item may be offered at some venues and not others, and may
+  carry a venue-specific price overriding the business price.
+- **Acceptance:** Given an item available only at the bar, when a customer at a
+  restaurant copies its URL, they cannot order it and it is absent from the
+  restaurant menu.
+- **Priority:** must-have
+
+### FR-014 — Prices are computed server-side
+
+- **Role:** Platform
+- **Behaviour:** Line totals, variant and modifier prices, tax, service charge,
+  discount and commission are all recomputed on the server from the stored
+  catalogue. A client-submitted price is never trusted.
+- **Acceptance:** Given a tampered request submitting ₦1 for a ₦5,000 item, when
+  the order is created the stored price is ₦5,000 and the tampered value ignored.
+- **Priority:** must-have
+
+**Service points, QR and sessions (SES)**
+
+### FR-015 — QR code per service point
+
+- **Role:** Manager
+- **Behaviour:** Each service point has a printable QR code pointing at its
+  ordering URL. Codes can be regenerated (invalidating the old token) and
+  downloaded as a print sheet.
+- **Acceptance:** Given a regenerated QR, when the old printed code is scanned it
+  does not open a working ordering flow.
+- **Priority:** must-have
+
+### FR-016 — Service points are inactive until staff activate them
+
+- **Role:** Waiter / Manager
+- **Behaviour:** Scanning an inactive service point shows the branded menu but
+  offers no way to order. Staff activate the point to open it for ordering.
+- **Acceptance:** Given an inactive table, when a customer scans and attempts to
+  add an item, the platform shows "ask staff to open this table" and the server
+  rejects any order submitted for that point.
+- **Priority:** must-have
+
+### FR-017 — Guest chooses to join or order separately
 
 - **Role:** Customer
-- **Behaviour:** Registration creates an account; login and logout work;
-  password reset uses a one-time expiring token.
-- **Acceptance:** Given a valid reset token, the customer sets a new password
-  once and the token cannot be reused.
+- **Behaviour:** When an active table already has a shared session, a new scan
+  offers *Join this table's bill* or *Order separately*.
+- **Acceptance:** Given Table 7 with an open shared session, when guest B joins,
+  their items appear in the same bill; when guest C orders separately, C's items
+  form a separate order on the same table and the cashier sees both.
 - **Priority:** must-have
 
-<!-- Copy the block above for each requirement. Delete unneeded examples. -->
+### FR-018 — Sessions are closed deliberately
+
+- **Role:** Waiter / Cashier
+- **Behaviour:** A session stays open until staff close it. Closing requires the
+  bill settled, or records an explicit unpaid-closure reason. Closed sessions
+  accept no new orders.
+- **Acceptance:** Given a closed session, when a customer adds an item, the order
+  is rejected and the customer is told the table has been closed.
+- **Priority:** must-have
+
+### FR-019 — Activity is time-bounded
+
+- **Role:** Platform
+- **Behaviour:** A session idle beyond a configured period (default 6 hours) is
+  closed as abandoned.
+- **Acceptance:** Given a session last active 7 hours ago, when the sweep runs it
+  is closed as abandoned and a new scan starts a fresh session.
+- **Priority:** should-have
+
+**Ordering and lifecycle (ORD)**
+
+### FR-020 — Two independent status tracks
+
+- **Role:** Platform
+- **Behaviour:** Every order carries `fulfilment_status` and `payment_status`
+  independently.
+  - Fulfilment: `new → accepted → preparing → ready → served → completed`, plus
+    `rejected`, `cancelled`.
+  - Payment: `unpaid → pending_payment → paid`, plus `refunded`, `partially_refunded`.
+- **Acceptance:** Given an order paid online but not yet prepared, when marked
+  paid, the fulfilment status is unchanged; neither track overwrites the other.
+- **Priority:** must-have
+
+### FR-021 — Only legal transitions are accepted
+
+- **Role:** Platform
+- **Behaviour:** The server validates every transition. Backwards or repeated
+  transitions are rejected.
+- **Acceptance:** Given a completed order, when a request sets it to preparing,
+  the server rejects with a clear message and the stored status is unchanged.
+- **Priority:** must-have
+
+### FR-022 — Guest places an order
+
+- **Role:** Customer (guest)
+- **Behaviour:** On an active service point the customer builds a cart, gives name
+  and phone (email optional), optionally applies a discount code, chooses
+  pay-online or pay-at-counter where the venue allows it, and submits. They
+  receive a reference and a status page.
+- **Acceptance:** Given a valid cart on an active table with name and phone, when
+  submitted, exactly one order is created as `new` (payment `unpaid`, or
+  `pending_payment` if online) and the status page opens by reference without an
+  account.
+- **Priority:** must-have
+
+### FR-023 — Staff take an order on behalf of a guest
+
+- **Role:** Waiter
+- **Behaviour:** Staff select a service point, build the cart through the same
+  catalogue rules, and record whether payment was taken as cash or is pending.
+- **Acceptance:** Given a waiter order recorded as cash, when saved, the order is
+  `accepted`/`paid` with method `cash` and commission ₦0.
+- **Priority:** must-have
+
+### FR-024 — Staff can reject or cancel with a reason
+
+- **Role:** Waiter / Manager
+- **Behaviour:** Rejection and cancellation require a reason from a configured
+  list plus optional free text. Cancelling an online-paid order requires a refund
+  decision.
+- **Acceptance:** Given a paid online order, when cancelled, the platform requires
+  a refund action and the ledger shows the refund.
+- **Priority:** must-have
+
+### FR-025 — Order totals show a full breakdown
+
+- **Role:** Customer, Staff
+- **Behaviour:** Displays subtotal, discount, tax (if enabled), service charge (if
+  enabled), tip (if enabled), total, and for staff the commission line.
+- **Acceptance:** Given an order with a discount and service charge enabled, when
+  displayed, the lines sum exactly to the total to the kobo.
+- **Priority:** must-have
+
+### FR-026 — Duplicate submission creates one order
+
+- **Role:** Platform
+- **Behaviour:** A resubmitted or double-clicked checkout with the same
+  idempotency key produces one order.
+- **Acceptance:** Given the same checkout payload submitted twice within five
+  seconds, only one order exists and both responses return the same reference.
+- **Priority:** must-have
+
+**Payments, wallet, commission and payouts (PAY)**
+
+### FR-027 — Online payment goes through Paystack
+
+- **Role:** Customer
+- **Behaviour:** Choosing pay-online initialises a Paystack transaction for the
+  server-computed amount. Payment is confirmed **only** by a verified webhook,
+  never by the browser return page.
+- **Acceptance:** Given a client landing on the success callback without a valid
+  webhook, when the webhook never arrives, the order stays unpaid and no wallet
+  credit is made.
+- **Priority:** must-have
+
+### FR-028 — Webhooks are verified and idempotent
+
+- **Role:** Platform
+- **Behaviour:** The signature is verified against the secret. A repeated event for
+  the same reference is processed once. A webhook whose amount or currency differs
+  from the order is rejected and flagged.
+- **Acceptance:** Given the same successful webhook delivered three times, the
+  wallet is credited exactly once and one ledger entry exists.
+- **Priority:** must-have
+
+### FR-029 — Every money movement is a ledger entry
+
+- **Role:** Platform
+- **Behaviour:** A business wallet equals the sum of its ledger. Entry types:
+  `order_payment`, `gateway_fee`, `commission`, `refund`, `payout`,
+  `reserve_hold`, `reserve_release`, `adjustment`. Entries are immutable and
+  reference their source order or payout; corrections are new opposite entries.
+- **Acceptance:** Given any wallet, when all entries are summed, the result equals
+  available balance plus held reserve, and no entry can be edited or deleted
+  through the application.
+- **Priority:** must-have
+
+### FR-030 — Commission is tiered and capped
+
+- **Role:** Platform
+- **Behaviour:** Commission on an online payment is 5% of the portion up to
+  ₦20,000 plus 2.5% of the portion above, capped at ₦2,000 per order. Cash is ₦0.
+  The schedule is configurable per business by super admin.
+- **Acceptance:** Given a ₦50,000 online order at the default schedule, commission
+  is ₦2,000 (cap applied, not ₦2,500); given ₦10,000, commission is ₦500.
+- **Priority:** must-have
+
+### FR-031 — Gateway fee is the business's, and visible
+
+- **Role:** Platform
+- **Behaviour:** The Paystack fee is recorded as its own ledger line against the
+  business. Commission is calculated on gross order value, not on
+  gross-minus-gateway.
+- **Acceptance:** Given a ₦10,000 order where Paystack charges ₦250, the ledger
+  shows order_payment +₦10,000, gateway_fee −₦250, commission −₦500, leaving
+  +₦9,250 available.
+- **Priority:** must-have
+
+### FR-032 — Commission is always shown to the business
+
+- **Role:** Business Owner
+- **Behaviour:** Each order detail and the wallet statement show the commission
+  taken, the rate applied and whether the cap applied.
+- **Acceptance:** Given any online order, when the owner opens it, the commission
+  amount, effective rate and cap status are displayed.
+- **Priority:** must-have
+
+### FR-033 — Payouts require settled funds
+
+- **Role:** Business Owner
+- **Behaviour:** A payout may be requested only for available (settled, above
+  reserve, above minimum) balance. Requests below ₦5,000 or above available
+  balance are rejected.
+- **Acceptance:** Given ₦3,000 available, when the owner requests a payout, it is
+  rejected and no transfer is created.
+- **Priority:** must-have
+
+### FR-034 — Reserve is held and released
+
+- **Role:** Platform
+- **Behaviour:** 5% of each online payment is held 7 days as a refund reserve,
+  then released to available balance automatically.
+- **Acceptance:** Given a ₦10,000 payment today, ₦9,250 is available and ₦462.50
+  is held in reserve; after 7 days the reserve is released.
+- **Priority:** must-have
+
+### FR-035 — Payout execution is recorded and reversible on failure
+
+- **Role:** Platform Super Admin
+- **Behaviour:** Approving a payout creates a Paystack transfer, records the
+  reference, and moves it `pending → paid → failed`. A failed transfer returns
+  funds to available balance with an audit entry.
+- **Acceptance:** Given a failed transfer, the wallet returns to its prior
+  available balance and the payout shows `failed` with the provider reason.
+- **Priority:** must-have
+
+### FR-036 — Automatic daily payout is earned, not default
+
+- **Role:** Platform Super Admin
+- **Behaviour:** Auto daily payout may be enabled only after 30 days with no
+  failed payouts and no open disputes. Super admin may revoke it.
+- **Acceptance:** Given a business 5 days old, when the owner enables auto-payout,
+  the setting is refused until eligibility is met.
+- **Priority:** should-have
+
+**Kitchen routing and staff boards (KIT)**
+
+### FR-037 — Orders split into station tickets
+
+- **Role:** Platform
+- **Behaviour:** Each item carries a preparation station. On acceptance the order
+  produces one ticket per station containing only that station's items.
+- **Acceptance:** Given 2 beers and 1 burger at a bar table, when accepted, the bar
+  station sees the beers and the kitchen station the burger, and neither sees the
+  other's items.
+- **Priority:** must-have
+
+### FR-038 — Station boards are real-time
+
+- **Role:** Kitchen / Bar staff
+- **Behaviour:** A board shows new items without manual refresh, using a live
+  subscription or short poll. New tickets are visually distinct until acknowledged.
+- **Acceptance:** Given a board open on a tablet, when a new item is accepted for
+  that station it appears within 5 seconds without interaction.
+- **Priority:** must-have
+
+### FR-039 — New-order alerts reach phones with sound
+
+- **Role:** Staff
+- **Behaviour:** Staff may enable web push for their assigned station; a new
+  ticket sends a push with audible alert where supported, and an in-app sound when
+  the board is open.
+- **Acceptance:** Given a staff member who enabled notifications on Android
+  Chrome, when an item is accepted for their station a notification arrives; the
+  platform documents that iOS requires installing the site to the home screen.
+- **Priority:** should-have
+
+### FR-040 — Board survives a refresh and a reconnect
+
+- **Role:** Kitchen staff
+- **Behaviour:** Reloading or reconnecting restores the current station queue from
+  the server, including tickets acknowledged during the gap.
+- **Acceptance:** Given 4 open tickets, when the device loses network for 60
+  seconds and reconnects, all 4 are shown and none lost.
+- **Priority:** must-have
+
+**Staff, roles and permissions (STF)**
+
+### FR-041 — Custom roles from permission checkboxes
+
+- **Role:** Business Owner / Manager
+- **Behaviour:** A role is a named set of permissions from a fixed list:
+  `orders.accept`, `orders.serve`, `orders.reject`, `payments.mark_paid`,
+  `payments.refund`, `menu.manage`, `staff.manage`, `roles.manage`,
+  `venues.manage`, `reports.view_all`, `reports.view_own_venue`, `tasks.assign`,
+  `tasks.complete`, `wallet.view`, `payout.request`, `bookings.manage`,
+  `inventory.manage`, `business.manage`. Five presets exist and are cloneable.
+- **Acceptance:** Given a role without `payments.refund`, when its member sends a
+  refund request, the server returns 403 and no refund is recorded.
+- **Priority:** must-have
+
+### FR-042 — Staff are assigned to venues
+
+- **Role:** Manager
+- **Behaviour:** A staff member has one or more venue assignments and one role.
+  Their feed and reports are limited to assigned venues unless the role grants
+  business-wide visibility.
+- **Acceptance:** Given a waiter assigned only to the bar, when they open the
+  board they see bar orders and cannot open restaurant orders even by URL.
+- **Priority:** must-have
+
+### FR-043 — Staff invites and deactivation
+
+- **Role:** Manager
+- **Behaviour:** Inviting staff sends a one-time expiring link. Deactivation
+  immediately blocks sign-in, revokes sessions, and preserves historical actions.
+- **Acceptance:** Given a deactivated staff member with an active session, their
+  next request is rejected and they are signed out.
+- **Priority:** must-have
+
+### FR-044 — Shifts define who is on duty
+
+- **Role:** Manager
+- **Behaviour:** A shift assigns staff to a venue for a period. Only staff on an
+  active shift appear in the station board's assignment list.
+- **Acceptance:** Given no staff on shift for the bar station, when an order is
+  accepted for it, the order is still queued and the platform warns nobody is
+  assigned.
+- **Priority:** should-have
+
+**Tasks and shift checklists (TSK)**
+
+### FR-045 — Manager creates checklists
+
+- **Role:** Manager
+- **Behaviour:** A checklist is a named set of tasks scoped to a venue, optionally
+  recurring daily (open/close). Tasks have a title and optional instructions.
+- **Acceptance:** Given a daily checklist, when a new day starts, a fresh instance
+  exists with all tasks unticked and the previous day's record retained.
+- **Priority:** must-have
+
+### FR-046 — Staff complete tasks with timestamps
+
+- **Role:** Staff
+- **Behaviour:** Staff tick tasks; the platform records who and when. A task may
+  carry a note or photo.
+- **Acceptance:** Given a ticked task, when the manager opens the day's checklist,
+  the staff name and exact timestamp are shown and the task cannot be unticked by
+  another staff member.
+- **Priority:** must-have
+
+### FR-047 — Manager can assign a one-off task
+
+- **Role:** Manager
+- **Behaviour:** A single task may be assigned to one staff member with a due
+  time, separate from checklists.
+- **Acceptance:** Given an assigned one-off task, when that staff member signs in
+  it appears in their list and not in others'.
+- **Priority:** should-have
+
+**Inventory (INV)**
+
+### FR-048 — Item stock levels with low-stock alerts
+
+- **Role:** Manager
+- **Behaviour:** An item may be stock-tracked with a quantity and threshold.
+  Selling it decrements stock by the ordered quantity; crossing the threshold
+  raises an alert to manager roles.
+- **Acceptance:** Given stock 3 and threshold 1, when 3 are sold the item shows 0,
+  is marked unavailable, and one low-stock alert is recorded.
+- **Priority:** must-have
+
+### FR-049 — Manual stock adjustments are audited
+
+- **Role:** Manager
+- **Behaviour:** Stock may be adjusted with a reason (delivery, wastage, count
+  correction), recording actor, delta and reason.
+- **Acceptance:** Given a wastage adjustment of −2, the history shows actor,
+  timestamp, delta and reason, and the sales report does not count it as a sale.
+- **Priority:** must-have
+
+### FR-050 — Out-of-stock items cannot be ordered
+
+- **Role:** Platform
+- **Behaviour:** A tracked item at zero is hidden or marked sold out and the server
+  rejects any order containing it.
+- **Acceptance:** Given a zero-stock item, when a customer submits an order with
+  it, the server rejects the line and tells the customer it is unavailable.
+- **Priority:** must-have
+
+**Court and resource bookings (BKG)**
+
+### FR-051 — Bookable resources with time slots
+
+- **Role:** Customer, Manager
+- **Behaviour:** A court has operating hours, slot length and hourly price with
+  optional peak/off-peak. Customers see free slots and book a duration, paying
+  online or at the venue.
+- **Acceptance:** Given Court A booked 18:00–20:00, when another customer views
+  19:00 the slot is unavailable and submission is rejected.
+- **Priority:** must-have
+
+### FR-052 — Double booking is impossible
+
+- **Role:** Platform
+- **Behaviour:** Slot reservation is atomic; two simultaneous bookings for the same
+  slot yield exactly one success.
+- **Acceptance:** Given two concurrent booking requests for one slot, exactly one
+  succeeds and the other receives a clear rejection.
+- **Priority:** must-have
+
+### FR-053 — Bookings appear on staff boards
+
+- **Role:** Front Desk / Manager
+- **Behaviour:** Upcoming bookings list for staff with customer name, phone, slot
+  and payment state.
+- **Acceptance:** Given a booking for today, when front desk opens bookings, it is
+  listed and can be checked in.
+- **Priority:** should-have
+
+**Loyalty and bonuses (LYL)**
+
+### FR-054 — Loyalty points accrue on orders
+
+- **Role:** Platform
+- **Behaviour:** A business defines a points rule (e.g. 1 point per ₦100) and a
+  redemption rate. Points accrue to registered customers after completion.
+- **Acceptance:** Given a ₦10,000 completed order by a registered customer at 1
+  point per ₦100, 100 points are credited exactly once.
+- **Priority:** should-have
+
+### FR-055 — Discount codes with limits
+
+- **Role:** Manager
+- **Behaviour:** A code has type (percentage or fixed), value, minimum spend,
+  validity window, total usage cap, per-customer cap and optional venue scope.
+- **Acceptance:** Given a code capped at 10 uses, when the 11th use is attempted
+  it is rejected and the total unaffected.
+- **Priority:** must-have
+
+### FR-056 — Discounts are validated server-side
+
+- **Role:** Platform
+- **Behaviour:** A code is re-validated at payment time; an expired or exhausted
+  code invalidates the discount and the customer is told before paying.
+- **Acceptance:** Given a code that expires between cart and payment, when the
+  customer pays, the server re-applies the total without the discount and
+  reinitialises payment instead of charging the discounted amount.
+- **Priority:** must-have
+
+**Reporting (RPT)**
+
+### FR-057 — Owner dashboard across venues
+
+- **Role:** Business Owner
+- **Behaviour:** Sales, order counts, average order value, commission paid,
+  payouts, top items and outstanding unpaid orders, filterable by venue and date
+  range, with a consolidated total.
+- **Acceptance:** Given two venues with sales, when the owner views the
+  consolidated report, totals equal the sum of venue sales with no double counting.
+- **Priority:** must-have
+
+### FR-058 — Reports separate cash from online
+
+- **Role:** Business Owner
+- **Behaviour:** Reports distinguish online-paid, cash-paid and unpaid totals so
+  the owner can reconcile the till against the platform.
+- **Acceptance:** Given a day with both cash and online sales, cash, online and
+  unpaid appear as separate totals.
+- **Priority:** must-have
+
+### FR-059 — Staff activity report
+
+- **Role:** Manager
+- **Behaviour:** Orders accepted, tasks completed, refunds issued and cancellations
+  per staff member for a period.
+- **Acceptance:** Given staff activity, each action is attributed to the acting
+  user with a timestamp.
+- **Priority:** should-have
+
+**Super admin (ADM)**
+
+### FR-060 — Platform dashboard
+
+- **Role:** Platform Super Admin
+- **Behaviour:** Total businesses, active/suspended, gross processed volume,
+  commission earned, payouts pending and failed, open signup requests.
+- **Acceptance:** Given several businesses, commission earned equals the sum of
+  commission ledger entries across all businesses.
+- **Priority:** must-have
+
+### FR-061 — Commission overrides per business
+
+- **Role:** Platform Super Admin
+- **Behaviour:** A business-specific commission schedule supersedes the platform
+  default and is recorded with actor and time.
+- **Acceptance:** Given an override of 3%, when that business settles an order 3%
+  is charged while other businesses keep theirs.
+- **Priority:** must-have
+
+### FR-062 — Audit log is immutable
+
+- **Role:** Platform
+- **Behaviour:** Every privileged action (business status, commission change,
+  payout approval, role change, refund) writes an audit record with actor,
+  action, target, before/after and timestamp. Records are not editable or
+  deletable through the application.
+- **Acceptance:** Given a commission change, the audit log shows old and new
+  values and the acting user.
+- **Priority:** must-have
+
+**Notifications (NTF)**
+
+### FR-063 — Customer order status page
+
+- **Role:** Customer
+- **Behaviour:** A reference-based status page shows live order status and works
+  without an account, updating without manual refresh.
+- **Acceptance:** Given an order moved to ready, when the customer has the status
+  page open, the change appears within 10 seconds without interaction.
+- **Priority:** must-have
+
+### FR-064 — Customer web push is best-effort, not guaranteed
+
+- **Role:** Customer
+- **Behaviour:** The customer may opt into web push for "order ready". The
+  platform must not depend on it: the status page is authoritative and the UI
+  must not promise notifications on unsupported browsers.
+- **Acceptance:** Given an iPhone Safari user who has not installed the site, the
+  platform explains notifications are unavailable and the status page remains the
+  source of truth.
+- **Priority:** should-have
+
+**Resilience (RES)**
+
+### FR-065 — Staff actions queue when offline
+
+- **Role:** Staff
+- **Behaviour:** The staff app retries queued actions when connectivity returns,
+  preserving order and resolving conflicts in favour of the server with a visible
+  message.
+- **Acceptance:** Given a waiter who accepts an order offline, when connectivity
+  returns, the acceptance is applied once and any rejected action is reported.
+- **Priority:** should-have
+
+---
 
 ## Non-functional requirements
 
 | ID | Area | Requirement | Measure |
 |---|---|---|---|
-| NFR-001 | Performance | Product listing responds quickly under normal load | p95 < 800 ms |
-| NFR-002 | Security | Permissions enforced server-side on every protected route | 100% of admin routes tested |
-| NFR-003 | Accessibility | Core journeys usable by keyboard and screen reader | no critical axe violations |
-| NFR-004 | Availability | Scheduled maintenance is announced and recoverable | documented window |
+| NFR-001 | Performance | Customer menu and staff board load fast on Nigerian mobile data | p95 TTFB < 1.5 s on Fast 3G; board first paint < 2 s |
+| NFR-002 | Security | Permissions enforced server-side on every protected route | 100% of permission checks covered by automated tests |
+| NFR-003 | Security | Tenant isolation has no bypass | automated cross-tenant suite passes with zero leaks |
+| NFR-004 | Integrity | Money is never floating point | all money stored as integer minor units; no float in any money path |
+| NFR-005 | Integrity | Webhooks verified and idempotent | replay test with 3 identical webhooks credits once |
+| NFR-006 | Accessibility | Customer ordering usable by keyboard and screen reader | no critical axe violations on menu and checkout |
+| NFR-007 | Availability | Ordering does not fail silently | connection loss shows an explicit banner and queues actions |
+| NFR-008 | Compliance | NDPR obligations met | privacy policy published; export and deletion path documented |
+| NFR-009 | Mobile | Customer flow works on iOS Safari and Android Chrome | manual test pass on both, documented |
+| NFR-010 | Observability | Money and auth failures traceable | every ledger entry and failed auth logged with correlation id |
+
+---
 
 ## Workflows and business rules
 
-### Order statuses
+### Fulfilment statuses
 
 ```
-pending ──▶ paid ──▶ fulfilled ──▶ completed
-   │           │
-   └──▶ failed └──▶ refunded
+new ──▶ accepted ──▶ preparing ──▶ ready ──▶ served ──▶ completed
+ │          │            │
+ └──▶ rejected (reason, from new/accepted)
+              └──▶ cancelled (reason, from accepted/preparing/ready)
 ```
 
-State the rules that govern transitions, who may trigger them, and what is
-forbidden.
+### Payment statuses
+
+```
+unpaid ──▶ pending_payment ──▶ paid
+  │              │              └──▶ refunded | partially_refunded
+  └──▶ paid (cash, recorded by staff)
+```
 
 ### Business rules
 
--
--
+1. **The server is the authority** for prices, totals, permissions, stock and
+   payment state. No client-supplied value is trusted.
+2. **Money is integer minor units (kobo).** No floating point in any money path.
+3. **Commission** = 5% of the first ₦20,000 of an online order's commissionable
+   value, plus 2.5% of the remainder, capped at ₦2,000. Cash = ₦0. Configurable
+   per business.
+4. **Gateway fee** is borne by the business and shown as its own ledger line.
+   Commission is computed on gross, not net of fee.
+5. **Commissionable value excludes tax and service charge** and is calculated
+   after discounts — the platform never charges commission on tax.
+6. **Reserve** = 5% of each online payment, held 7 days.
+7. **Payout** requires available balance ≥ ₦5,000, settled (T+1) funds, and no
+   open dispute on the business.
+8. **An order may only be placed on an active service point.**
+9. **A tracked item at zero stock cannot be ordered.**
+10. **Rejecting or cancelling requires a reason.**
+11. **A paid order that is cancelled must produce a refund ledger entry.**
+12. **A business must always retain at least one role with `business.manage`.**
+13. **Sessions auto-close after the configured idle period.**
+14. **VHM attribution cannot be removed by any business.**
+15. **Cash orders never generate commission but must still be recorded.**
+
+---
 
 ## Data and integrations
 
 | Entity / service | Purpose | Owner | Sensitive data |
 |---|---|---|---|
-| customers | identity and account | | yes — personal data |
-| products | catalogue | | no |
-| orders | purchase record | | yes |
-| payments | provider reference and status | | yes — financial |
+| businesses | tenant, branding, commission override | VHM | no |
+| venues | operating unit | business | no |
+| service_points | table / room / court, QR token | business | no |
+| menu_categories, menu_items, variants, modifier_groups | catalogue | business | no |
+| orders, order_items, order_sessions | purchase record | business | yes — customer name/phone |
+| order_tickets | per-station split | business | no |
+| wallets, ledger_entries | money record | VHM + business | yes — financial, immutable |
+| payouts | settlement to business | VHM | yes — financial |
+| staff, roles, permissions, shifts | access control | business | yes — personal data |
+| checklists, checklist_items, tasks | operations | business | no |
+| stock_levels, stock_adjustments | inventory | business | no |
+| resources, bookings | court / room hire | business | yes — customer name/phone |
+| customers, loyalty_points, discount_codes | identity and marketing | business | yes — personal data |
+| users | platform auth | VHM | yes — credentials, personal data |
+| audit_log | accountability | VHM | yes — actor data |
+| signup_requests | onboarding | VHM | yes — business contact data |
 
-**Third-party services:** name each one, what it does, who owns the account, and
-what happens if it is unavailable.
+**Third-party services.**
+
+| Service | Purpose | Owner | If unavailable |
+|---|---|---|---|
+| Paystack | online payment, transfers | VHM (merchant of record) | online payment disabled; cash and staff orders continue with a visible banner |
+| Supabase | Postgres, auth, storage, realtime | VHM | platform unavailable; status page published |
+| Vercel | hosting | VHM | platform unavailable |
+| Email provider (to confirm) | invites, receipts, approvals | VHM | invites and emails queue and retry |
+| Web push service | staff and customer push | VHM | status pages and boards still work by polling |
+
+---
 
 ## Deployment constraints
 
-Be specific — these become hard design constraints.
+- Runtime and exact version: Node.js **24.x LTS**. The machine is on 22.14.0 and
+  must be upgraded first; several current tools require ≥ 22.23.4.
+- Framework and compatible version: **Next.js 15+** App Router, TypeScript strict.
+- Database engine and version: **PostgreSQL 15+** via **Supabase**.
+- Hosting type and web server: **Vercel** serverless; no long-running process.
+- Shell access: no; automation via CI and migrations.
+- Background jobs: no persistent worker on Vercel hobby — use Vercel Cron or a
+  database-scheduled queue.
+- Frontend build location: Vercel build pipeline.
+- Payment callback reachability: webhook endpoint publicly reachable over HTTPS;
+  local development uses a tunnel.
+- Storage and email: Supabase Storage for menu images; transactional email via a
+  provider to be confirmed.
+- Wildcard subdomain routing required for `*.villageheadmaster.com`.
 
-- Runtime and exact version:
-- Framework and compatible version:
-- Database engine and version:
-- Hosting type and web server:
-- Shell access:
-- Background jobs:
-- Frontend build location:
-- Payment callback reachability:
-- Storage and email:
+---
 
 ## Acceptance criteria
 
-Project-level criteria for release. Requirement-level criteria live on each FR.
+### AC-001 — A guest can order and pay online
 
-### AC-001 — Customer can complete a purchase
+- **Given** an active table, a valid cart, name and phone
+- **When** the customer pays through Paystack and the verified webhook arrives
+- **Then** the order becomes `paid` exactly once, the fulfilment track is
+  unaffected, and the wallet ledger contains `order_payment`, `gateway_fee` and
+  `commission` entries that sum correctly.
 
-- **Given** a customer with a valid cart
-- **When** they complete checkout and the provider confirms payment
-- **Then** the order becomes `paid` exactly once, and they can see it in their
-  order history
+### AC-002 — Cross-tenant access is denied
 
-### AC-002 — Unauthorised access is denied
+- **Given** a signed-in manager of business A
+- **When** they request an order, wallet or staff record of business B
+- **Then** the server responds 404 with no fields from B, and the attempt is logged.
 
-- **Given** a signed-in customer
-- **When** they request another customer's order by changing the ID in the URL
-- **Then** access is denied and no private details are exposed
+### AC-003 — Cash order records with zero commission
+
+- **Given** a waiter records a cash order at the bar
+- **When** the order is saved and completed
+- **Then** the order is `paid`/cash, commission is ₦0, the ledger has no
+  commission entry, and the sale appears in the owner's cash report.
+
+### AC-004 — Wallet reconciles
+
+- **Given** any business over any period
+- **When** all ledger entries are summed
+- **Then** the sum equals available balance plus held reserve exactly to the kobo,
+  and no ledger entry has been modified.
+
+### AC-005 — Inactive service point rejects ordering
+
+- **Given** a table staff have not activated
+- **When** a customer submits an order for it
+- **Then** the server rejects the order and the customer sees "ask staff to open
+  this table".
+
+### AC-006 — Station routing splits an order
+
+- **Given** an accepted order containing food and drinks
+- **When** tickets are generated
+- **Then** the kitchen board shows only food and the bar board shows only drinks.
+
+### AC-007 — VHM can provision a business without touching the database
+
+- **Given** an approved signup request
+- **When** super admin provisions it
+- **Then** the business, owner and preset roles exist, and the owner can sign in
+  and place a test order end to end.
+
+---
 
 ## Assumptions
 
-> Things we believe but the client has not confirmed. Do not let these become
-> requirements silently.
-
 | # | Assumption | Impact if wrong | Confirmed? |
 |---|---|---|---|
-| A1 | | | no |
+| A1 | Paystack permits VHM to act as merchant of record and pay businesses out under standard terms | the whole money model is invalid; may require Split Payments or a licence | **no — must confirm** |
+| A2 | Paystack settles to VHM at T+1 | instant payouts become unfunded lending | no |
+| A3 | Nigerian gateway fee ≈ 1.5% + ₦100, capped ₦2,000 | commission margin assumptions change | no |
+| A4 | Staff have Android phones; kitchen may have a cheap tablet | push unreliable on iOS without PWA install | partly |
+| A5 | The first client accepts Paystack's gateway fee coming out of settlement | VHM loses money on orders below ~₦4,000 | no |
+| A6 | Venue internet is adequate most of the time | offline queueing load rises significantly | no |
+| A7 | Tax and service charge are not required at launch | must ship configurable and defaulted off | no |
+| A8 | The first client accepts subdomain branding until custom domains ship | branding objection may block go-live | no |
 
 ## Open questions
 
-> Anything that blocks design must be answered. If it is deliberately parked,
-> add `Deferred: <non-blocking>` in Impact so the gate can tell the difference.
-
 | # | Question | Blocks | Status | Impact |
 |---|---|---|---|---|
-| Q1 | Which payment provider? | payment milestone | open | |
+| Q1 | Does Paystack permit VHM to receive customer funds and pay out to businesses under its standard integration, or is Split Payments / a licence required? | **the entire payment, wallet and payout build** | open | **Blocking design.** The commission + wallet model depends on the answer. Written confirmation from Paystack is required before the payment milestone starts. |
+| Q2 | What VAT and service charge does the first client apply, and are menu prices inclusive or exclusive? | tax feature only | open | Deferred: model as per-venue configuration, defaulted off. Non-blocking — the schema and UI carry the fields; numbers are entered at go-live. |
+| Q3 | What is the platform's legal entity name and registered address for the privacy policy and payment terms? | release documents | open | Deferred: needed for release, not for design. Non-blocking until the release gate. |
+| Q4 | Who at the first client may issue refunds, and up to what amount without owner approval? | refund policy | open | Deferred: default is Manager and above, any amount, every action audited. Non-blocking. |
+| Q5 | Does the first client need printed receipts at the counter? | receipt feature | deferred | Deferred: not in v1. Orders are viewable and emailable. Non-blocking. |
+| Q6 | Should court bookings take online payment in v1, or pay-at-venue only? | bookings | open | Deferred: bookings work either way. Non-blocking — both paths are built. |
+| Q7 | What commission applies to court bookings — same schedule as orders? | bookings / payments | open | Deferred: default is the same schedule applied to the booking value, excluding tax. Non-blocking. |
+| Q8 | Does the first client run more than one legal business (separate companies for bar vs restaurant)? | tenancy shape | open | Deferred: if yes, the compound becomes two businesses and venues are split between them. Non-blocking — the model supports both without schema change. |
 
 ## Risks
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| | | | |
+| Paystack terms do not permit holding third-party funds | medium | **critical** | Confirm in writing before building the wallet; fall back to Split Payments or subscription-only |
+| Payout float: paying out before T+1 settlement | medium | high | Payout only from settled funds; 7-day reserve |
+| Chargeback after payout leaves VHM short | medium | high | 5% rolling reserve; refund requires balance; negative-balance policy documented |
+| Commission below gateway fee on small orders | high | medium | Tiered schedule + business-bears-fee clause in the merchant agreement |
+| iOS web push failure | high | medium | Live status page authoritative; WhatsApp in phase 2 |
+| Tenant data leak via a missed server-side check | low | **critical** | Automated cross-tenant suite as a release blocker |
+| Fake orders by QR sharing | medium | medium | Staff-activated service points |
+| Staff never open the board | medium | high | Push + sound, plus a checklist item "board open" |
+| Vercel has no persistent worker for realtime | medium | medium | Supabase Realtime or short polling; no websocket server dependency |
+| Scope creep into hotel PMS / memberships | high | high | Explicit out-of-scope list; phase 2 backlog |
+
+---
+
+## Phase 2 backlog (deferred, recorded so it is not forgotten)
+
+- Custom domains per business.
+- Recipe / bill-of-materials inventory, wastage analytics.
+- Court / gym memberships with recurring billing.
+- WhatsApp notifications.
+- Native mobile apps.
+- Self-serve signup with billing.
+- Page builder / custom CSS.
+- Delivery dispatch and driver assignment.
+- Accounting integrations.
+- Multi-currency and multi-country tax.
+- Hotel PMS integration (check-in, folio, charge-to-room).
+- Printed thermal kitchen tickets.
