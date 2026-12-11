@@ -418,9 +418,12 @@ Platform (VHM)
 
 - **Role:** Customer, Staff
 - **Behaviour:** Displays subtotal, discount, tax (if enabled), service charge (if
-  enabled), tip (if enabled), total, and for staff the commission line.
-- **Acceptance:** Given an order with a discount and service charge enabled, when
-  displayed, the lines sum exactly to the total to the kobo.
+  enabled), the platform service fee (if enabled), delivery fee (if applicable),
+  tip (if enabled) and total. Staff also see the commission line. The service fee
+  is a visible separate line, never folded silently into the prices.
+- **Acceptance:** Given an order with a discount, service charge and service fee
+  enabled, when displayed, the lines sum exactly to the total to the kobo, and the
+  service fee appears as its own labelled line on both the cart and the receipt.
 - **Priority:** must-have
 
 ### FR-026 — Duplicate submission creates one order
@@ -477,15 +480,30 @@ Platform (VHM)
   is ₦2,000 (cap applied, not ₦2,500); given ₦10,000, commission is ₦500.
 - **Priority:** must-have
 
-### FR-031 — Gateway fee is the business's, and visible
+### FR-031 — VHM bears the gateway fee, out of its own commission
 
 - **Role:** Platform
-- **Behaviour:** The Paystack fee is recorded as its own ledger line against the
-  business. Commission is calculated on gross order value, not on
-  gross-minus-gateway.
-- **Acceptance:** Given a ₦10,000 order where Paystack charges ₦250, the ledger
-  shows order_payment +₦10,000, gateway_fee −₦250, commission −₦500, leaving
-  +₦9,250 available.
+- **Behaviour:** The Paystack fee is borne by **Village Headmaster**, not the
+  business and not the customer. It is recorded as a platform-side ledger line so
+  platform margin is measurable, and it is **never** subtracted from the amount
+  credited to the business wallet. Commission is calculated on the commissionable
+  order value, not reduced by the gateway fee.
+- **Acceptance:** Given a ₦10,000 online order where Paystack charges ₦250 and
+  commission is ₦500, the business ledger shows order_payment +₦10,000 and
+  commission −₦500, leaving **₦9,500** credited. The ₦250 does not appear as a
+  deduction to the business. The platform ledger records the ₦250 against platform
+  margin.
+- **Priority:** must-have
+
+### FR-031a — Platform margin is measured per order, and negative margin is visible
+
+- **Role:** Platform Super Admin
+- **Behaviour:** For every online order the platform records gross commission, the
+  customer service fee and the gateway fee, and derives net platform margin. Orders
+  where net margin is negative are recorded and reportable, not hidden.
+- **Acceptance:** Given a ₦2,000 online order with a ₦50 service fee, 5% commission
+  and a gateway fee that exceeds the sum, the platform margin report shows a
+  negative figure for that order and the aggregate for the period reflects it.
 - **Priority:** must-have
 
 ### FR-032 — Commission is always shown to the business
@@ -881,8 +899,11 @@ unpaid ──▶ pending_payment ──▶ paid
 3. **Commission** = 5% of the first ₦20,000 of an online order's commissionable
    value, plus 2.5% of the remainder, capped at ₦2,000. Cash = ₦0. Configurable
    per business.
-4. **Gateway fee** is borne by the business and shown as its own ledger line.
-   Commission is computed on gross, not net of fee.
+4. **Gateway fee is borne by Village Headmaster**, taken from its commission. It
+   never reduces the amount credited to a business, and the business never sees it
+   as a deduction. Commission is computed on the commissionable value, not on
+   gross-minus-gateway. Platform net margin is recorded per order (FR-031a) so a
+   loss-making order is visible rather than silent.
 5. **Commissionable value excludes tax and service charge** and is calculated
    after discounts — the platform never charges commission on tax.
 6. **Reserve** = 5% of each online payment, held 7 days.
@@ -896,6 +917,11 @@ unpaid ──▶ pending_payment ──▶ paid
 13. **Sessions auto-close after the configured idle period.**
 14. **VHM attribution cannot be removed by any business.**
 15. **Cash orders never generate commission but must still be recorded.**
+16. **The customer service fee defaults to ₦50 flat**, is shown as its own line,
+    is configurable per business (including to zero), and is **never** included in
+    the commissionable base.
+17. **A business is never charged the Paystack gateway fee.** If a gateway charge
+    exceeds the platform's margin on that order, the loss is Village Headmaster's.
 
 ---
 

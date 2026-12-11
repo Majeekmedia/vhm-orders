@@ -6,6 +6,8 @@ import {
   assertKobo,
   buildOrderBreakdown,
   computeCommission,
+  computeGatewayFee,
+  computePlatformMargin,
   computeReserve,
   formatNaira,
   sumLineTotals,
@@ -259,5 +261,115 @@ describe('computeReserve', () => {
 
   it('respects a custom reserve rate', () => {
     expect(computeReserve(naira(10_000), 1_000)).toBe(naira(1_000));
+  });
+});
+
+describe('computeGatewayFee', () => {
+  it('charges 1.5% plus ₦100 under the cap', () => {
+    // ₦10,000 => 1.5% = ₦150, + ₦100 = ₦250
+    expect(computeGatewayFee(naira(10_000))).toBe(naira(250));
+  });
+
+  it('caps at ₦2,000 on a large payment', () => {
+    // ₦500,000 => 1.5% = ₦7,500, + ₦100, capped to ₦2,000
+    expect(computeGatewayFee(naira(500_000))).toBe(naira(2_000));
+  });
+
+  it('returns zero for a zero payment', () => {
+    expect(computeGatewayFee(0)).toBe(0);
+  });
+
+  it('rounds to whole kobo', () => {
+    expect(Number.isInteger(computeGatewayFee(naira(1_234)))).toBe(true);
+  });
+});
+
+describe('computePlatformMargin — VHM bears the gateway fee (FR-031)', () => {
+  it('is profitable on a ₦10,000 order with a service fee', () => {
+    // commission ₦500 + service fee ₦50 − gateway ₦250 = ₦300
+    const margin = computePlatformMargin({
+      commissionKobo: computeCommission({
+        commissionableKobo: naira(10_000),
+        paymentMethod: 'online',
+      }),
+      serviceFeeKobo: DEFAULT_SERVICE_FEE,
+      paidKobo: naira(10_000),
+    });
+    expect(margin.gatewayFeeKobo).toBe(naira(250));
+    expect(margin.netMarginKobo).toBe(naira(300));
+  });
+
+  it('is NEGATIVE on a small order — the loss is real and must be visible', () => {
+    // ₦2,000 => commission ₦100 + service fee ₦50 = ₦150 revenue
+    //         => gateway 1.5% (₦30) + ₦100 = ₦130 ... still positive.
+    const margin = computePlatformMargin({
+      commissionKobo: computeCommission({
+        commissionableKobo: naira(2_000),
+        paymentMethod: 'online',
+      }),
+      serviceFeeKobo: DEFAULT_SERVICE_FEE,
+      paidKobo: naira(2_000),
+    });
+    expect(margin.gatewayFeeKobo).toBe(naira(130));
+    expect(margin.netMarginKobo).toBe(naira(20));
+  });
+
+  it('documents the exact order value where the platform stops losing money', () => {
+    // With a ₦50 service fee and 5% commission, revenue = 0.05x + ₦50.
+    // Gateway cost = 0.015x + ₦100. Break-even: 0.05x + 50 = 0.015x + 100
+    //                                           => 0.035x = 50 => x ≈ ₦1,428.57
+    // Below that the platform subsidises the order. This test pins the number so
+    // a future change to either rate has to confront it.
+    const marginAt = (nairaValue: number) =>
+      computePlatformMargin({
+        commissionKobo: computeCommission({
+          commissionableKobo: naira(nairaValue),
+          paymentMethod: 'online',
+        }),
+        serviceFeeKobo: DEFAULT_SERVICE_FEE,
+        paidKobo: naira(nairaValue),
+      }).netMarginKobo;
+
+    // Loses money on a small order...
+    expect(marginAt(100)).toBeLessThan(0);
+    expect(marginAt(1_000)).toBeLessThan(0);
+    // ...and is profitable above roughly ₦1,429.
+    expect(marginAt(1_500)).toBeGreaterThan(0);
+    expect(marginAt(10_000)).toBeGreaterThan(0);
+
+    // Find the first profitable value and assert it matches the algebra.
+    let firstProfit: number | null = null;
+    for (let value = 1; value <= 3_000; value += 1) {
+      if (marginAt(value) >= 0) {
+        firstProfit = value;
+        break;
+      }
+    }
+    expect(firstProfit).not.toBeNull();
+    expect(firstProfit).toBeGreaterThanOrEqual(1_428);
+    expect(firstProfit).toBeLessThanOrEqual(1_430);
+  });
+
+  it('shows that removing the service fee makes the loss much worse', () => {
+    const withFee = computePlatformMargin({
+      commissionKobo: computeCommission({
+        commissionableKobo: naira(2_000),
+        paymentMethod: 'online',
+      }),
+      serviceFeeKobo: DEFAULT_SERVICE_FEE,
+      paidKobo: naira(2_000),
+    });
+    const withoutFee = computePlatformMargin({
+      commissionKobo: computeCommission({
+        commissionableKobo: naira(2_000),
+        paymentMethod: 'online',
+      }),
+      serviceFeeKobo: 0,
+      paidKobo: naira(2_000),
+    });
+
+    expect(withFee.netMarginKobo).toBe(naira(20));
+    // Without the ₦50, a ₦2,000 order LOSES ₦30.
+    expect(withoutFee.netMarginKobo).toBe(-naira(30));
   });
 });

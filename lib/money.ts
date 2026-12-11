@@ -241,3 +241,75 @@ export function computeReserve(paidKobo: Kobo, reserveBps = 500): Kobo {
   assertKobo(paidKobo, 'paidKobo');
   return applyBps(paidKobo, reserveBps);
 }
+
+/**
+ * Paystack's Nigerian gateway fee, modelled so platform margin can be measured.
+ *
+ * Rate: 1.5% plus ₦100, capped at ₦2,000. This is the published schedule; it is
+ * configuration, not a constant of nature — if Paystack changes it, this object
+ * changes and the margin reports change with it.
+ */
+export interface GatewayFeeSchedule {
+  readonly rateBps: number;
+  readonly flatKobo: Kobo;
+  readonly capKobo: Kobo;
+}
+
+export const DEFAULT_GATEWAY_FEE: GatewayFeeSchedule = {
+  rateBps: 150, // 1.5%
+  flatKobo: 10_000, // ₦100
+  capKobo: 200_000, // ₦2,000
+};
+
+/** Compute the gateway fee charged by the payment provider on an online payment. */
+export function computeGatewayFee(
+  paidKobo: Kobo,
+  schedule: GatewayFeeSchedule = DEFAULT_GATEWAY_FEE,
+): Kobo {
+  assertKobo(paidKobo, 'paidKobo');
+  if (paidKobo === 0) return 0;
+  const percentage = applyBps(paidKobo, schedule.rateBps);
+  return Math.min(percentage + schedule.flatKobo, schedule.capKobo);
+}
+
+/**
+ * Platform margin on one online order.
+ *
+ * VHM bears the gateway fee out of its own revenue (FR-031), so margin is:
+ *
+ *   commission + customer service fee − gateway fee
+ *
+ * This function exists because that sum can be **negative**. On a small order the
+ * ₦100 flat component of the gateway fee can exceed 5% commission plus a ₦50
+ * service fee, and the platform pays to process it. That is a commercial choice,
+ * not a bug — but it must be visible, never silent (FR-031a).
+ *
+ * Cash orders never reach this path: there is no gateway fee and no commission.
+ */
+export interface MarginInput {
+  readonly commissionKobo: Kobo;
+  readonly serviceFeeKobo: Kobo;
+  readonly paidKobo: Kobo;
+  readonly gatewaySchedule?: GatewayFeeSchedule;
+}
+
+export interface MarginResult {
+  readonly commissionKobo: Kobo;
+  readonly serviceFeeKobo: Kobo;
+  readonly gatewayFeeKobo: Kobo;
+  /** Can be negative. That is the point of measuring it. */
+  readonly netMarginKobo: number;
+}
+
+export function computePlatformMargin(input: MarginInput): MarginResult {
+  const commissionKobo = assertKobo(input.commissionKobo, 'commissionKobo');
+  const serviceFeeKobo = assertKobo(input.serviceFeeKobo, 'serviceFeeKobo');
+  const gatewayFeeKobo = computeGatewayFee(input.paidKobo, input.gatewaySchedule);
+
+  return {
+    commissionKobo,
+    serviceFeeKobo,
+    gatewayFeeKobo,
+    netMarginKobo: commissionKobo + serviceFeeKobo - gatewayFeeKobo,
+  };
+}
