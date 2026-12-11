@@ -46,7 +46,7 @@ go-live. That does not block building M8.
   `lib/money.ts` function returns integers (no float drift on 0.1+0.2 style cases);
   build fails when a required env name is absent.
 - **Review:** human confirms Node is on 24.x and no secret is committed.
-- **Evidence:** `.aidev/evidence/M1-verification.md`
+- **Evidence:** .aidev/evidence/M1-verification.md
 - **Acceptance:** `npm run build` succeeds, `/api/health` returns 200, and the
   money unit tests pass.
 - **Risk:** high — the runtime floor blocks everything.
@@ -64,7 +64,7 @@ go-live. That does not block building M8.
   read by id returns 404 with no fields.
 - **Review:** human reviews the tenant-resolution code path and confirms no
   fallback tenant exists.
-- **Evidence:** `.aidev/evidence/M2-verification.md`
+- **Evidence:** .aidev/evidence/M2-verification.md
 - **Acceptance:** two businesses exist side by side, each with its own brand and
   subdomain, and neither can see the other.
 - **Risk:** high — this is the boundary that is expensive to change later.
@@ -80,7 +80,7 @@ go-live. That does not block building M8.
   variant cannot be skipped; zero-stock item is refused server-side even if the
   client posts it; every stock adjustment writes an audit row with an actor.
 - **Review:** human reviews money arithmetic and the availability rules.
-- **Evidence:** `.aidev/evidence/M3-verification.md`
+- **Evidence:** .aidev/evidence/M3-verification.md
 - **Acceptance:** the same item is sellable in the bar at a different price and
   unavailable in the hotel, proven in the browser.
 - **Risk:** medium.
@@ -96,7 +96,7 @@ go-live. That does not block building M8.
   direct URL; a role cannot be saved with a permission the actor lacks; a business
   cannot be left without `business.manage`; permission × route matrix test.
 - **Review:** human signs off the role and permission matrix.
-- **Evidence:** `.aidev/evidence/M4-verification.md`
+- **Evidence:** .aidev/evidence/M4-verification.md
 - **Acceptance:** a bar-only waiter cannot reach restaurant data by URL, and a
   manager can assign a task that the staff member completes with a timestamp.
 - **Risk:** high — authorisation is the control that prevents every other breach.
@@ -115,7 +115,7 @@ go-live. That does not block building M8.
   the client tampers with a price; a mixed order splits into bar and kitchen
   tickets (AC-006).
 - **Review:** human reviews the state machine table and the snapshot fields.
-- **Evidence:** `.aidev/evidence/M5-verification.md`
+- **Evidence:** .aidev/evidence/M5-verification.md
 - **Acceptance:** a guest scans a table QR, orders, and the order lands with
   correct totals and correct station tickets, on both a phone and a desktop.
 - **Risk:** high — the core of the product.
@@ -134,7 +134,7 @@ go-live. That does not block building M8.
   limitation rather than a broken feature.
 - **Review:** human tests a real device on a real network and confirms the
   reconnect banner appears.
-- **Evidence:** `.aidev/evidence/M6-verification.md`
+- **Evidence:** .aidev/evidence/M6-verification.md
 - **Acceptance:** staff process a full order from board to served without touching
   the database, and a deliberate network drop does not lose an action.
 - **Risk:** medium-high — offline and realtime are where "works on my machine"
@@ -151,7 +151,7 @@ go-live. That does not block building M8.
   expired or exhausted code is rejected; a discount cannot exceed the subtotal;
   loyalty credits once per order and not on refunded orders.
 - **Review:** human reviews the pricing rules with the client.
-- **Evidence:** `.aidev/evidence/M7-verification.md`
+- **Evidence:** .aidev/evidence/M7-verification.md
 - **Acceptance:** a court slot cannot be double sold under a concurrent test.
 - **Risk:** medium.
 
@@ -175,7 +175,7 @@ go-live. That does not block building M8.
   the kobo (AC-004); a cash order produces no commission entry (AC-003); payout
   refused below threshold or with held funds; failed transfer releases the hold.
 - **Review:** **human must approve** every change to money logic before merge.
-- **Evidence:** `.aidev/evidence/M8-verification.md`
+- **Evidence:** .aidev/evidence/M8-verification.md
 - **Acceptance:** a sandbox payment produces correct ledger entries, the wallet
   reconciles exactly, and a payout can be executed and traced.
 - **Risk:** **highest** — money bugs are unrecoverable trust damage.
@@ -194,7 +194,7 @@ go-live. That does not block building M8.
   approval → provisioning journey (FR-006, AC-007); restore of a database backup
   tested and dated.
 - **Review:** **human signs the release checklist and approves.**
-- **Evidence:** `.aidev/evidence/M9-verification.md`,
+- **Evidence:** .aidev/evidence/M9-verification.md,
   `.aidev/evidence/security-review.md`, `.aidev/evidence/release-checklist.md`
 - **Acceptance:** a second business is provisioned end to end without touching the
   database, and the live smoke tests pass.
