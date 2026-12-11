@@ -263,7 +263,10 @@ payments(id, order_id→orders, provider, provider_ref UNIQUE, amount_kobo,
          currency, status, verified_at, gateway_fee_kobo NULL)
 webhook_events(id, provider, event_id UNIQUE, payload_hash,
                received_at, processed_at)
-wallets(id, business_id UNIQUE, currency)
+wallets(id, business_id UNIQUE, currency, cached_balance_kobo BIGINT DEFAULT 0)
+  -- cached_balance_kobo is a CACHE for fast reads. Never the authority.
+  -- lib/ledger.ts recomputes SUM(ledger_entries.amount_kobo) on demand and a
+  -- nightly job asserts the cache matches. See "Decided: append-only ledger".
 ledger_entries(id, wallet_id→wallets, business_id, order_id NULL, payout_id NULL,
                type ENUM(order_payment,gateway_fee,commission,reserve_hold,
                          reserve_release,refund,payout,payout_reversal,adjustment),
@@ -321,10 +324,12 @@ push_subscriptions(id, user_id, endpoint UNIQUE, keys JSONB, station NULL,
 - **`ledger_entries` is append-only.** RLS denies `UPDATE` and `DELETE` to all
   roles including the service role; corrections are new compensating entries.
   AC-004 depends on this.
-- **Wallet balance is derived, not stored as truth.** `wallets` holds identity
-  only. Balance is the sum of ledger entries; reserve held is the sum of
-  `reserve_hold` entries not yet released. `balance_after_kobo` exists for audit
-  readability and a nightly job asserts it equals the derived sum.
+- **Wallet balance is derived, not stored as truth.** `wallets` holds identity and
+  `cached_balance_kobo` for fast reads only. Balance is the sum of ledger entries;
+  reserve held is the sum of `reserve_hold` entries not yet released.
+  `lib/ledger.ts` recomputes the sum on demand, and a nightly job asserts the cache
+  matches the derived value and rebuilds it if not. **If the cache and the ledger
+  ever disagree, the ledger wins** — always, without discussion.
 - **`orders.idempotency_key` and `webhook_events.event_id` are the duplicate
   guards** (FR-026, FR-028), enforced by the database rather than by application
   logic.
@@ -649,20 +654,47 @@ receiver alone does not.
   viable; without one, the business must absorb it or VHM loses money on small
   orders.
 
+### Decided: append-only ledger, confirmed by the client on 2026-12-11
+
+This was put to the client as a choice between matching the proven
+`community.vhm.ng` pattern (store `wallets.balance`, overwrite it on each event,
+append `wallet_transactions` alongside) and deriving the balance from an
+append-only ledger. **The ledger was chosen deliberately.**
+
+Why, stated plainly: the existing pattern needs *two* writes per money event
+(`UPDATE wallets.balance` plus `INSERT wallet_transactions`). If the second fails,
+the balance and the history disagree, and nothing can prove which is right. The
+existing withdraw route already carries a hand-written `// Revert wallet balance`
+block for exactly this reason — a compensating write that can itself fail. With a
+ledger there is one write, so there is no second thing to disagree with.
+
+This matters more here than in the property platform because VHM holds money
+belonging to many separate businesses and pays it out later. When an owner disputes
+a figure, a derived balance lets us point at the individual rows that sum to it.
+It also makes AC-004 ("ledger sum equals available plus reserve, to the kobo") a
+test that can actually fail, rather than a tautology.
+
+**The cost we accept, explicitly:** reading a balance is `SUM(entries)` rather than
+a column lookup, and the code is unfamiliar relative to the existing platform.
+That cost is contained by two things — an index on `(business_id, created_at)`, and
+`wallets.cached_balance_kobo`, a cache refreshed in the same transaction that writes
+the ledger entry. The cache is never the authority; `lib/ledger.ts` recomputes the
+sum on demand and a nightly job asserts the cache matches it. If the nightly check
+ever fires, the ledger wins and the cache is rebuilt.
+
 ### Rejected: storing no ledger and mutating a balance directly
 
-**Why rejected, with an honest comparison:** the existing platform deducts the
+**Why rejected (client decision, 2026-12-11):** the existing platform deducts the
 wallet balance immediately on withdrawal request and refunds it on failure, keeping
 `wallet_transactions` as a history table. That works, but the balance is the
 authority and the history is a side-effect, so a partial failure that misses one
 write leaves no way to prove what the balance should have been.
 
-VHM Orders keeps the append-only ledger from this design: the balance is **derived**,
-and reconciliation is a test (AC-004) rather than a manual investigation. This is the
-one place where the new platform deliberately diverges from the proven one, and the
-reason is auditability of every kobo across multiple tenants. The risk of divergence
-is real and is contained by unit-testing the ledger maths against the same scenarios
-the existing platform already handles.
+VHM Orders keeps the append-only ledger: the balance is **derived**, and
+reconciliation is a test (AC-004) rather than a manual investigation. The risk of
+diverging from proven code is contained by unit-testing the ledger maths against
+the same scenarios the existing platform already handles, and by migrating the
+tested pure fee functions from `packages/core` rather than reinventing them.
 
 ## Open technical questions
 

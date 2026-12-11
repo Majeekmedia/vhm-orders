@@ -263,10 +263,20 @@
 - **Status:** todo
 - **Requirements:** FR-029, FR-031, FR-032
 - **Depends:** T-024
-- **Files:** `lib/ledger.ts`, migrations
-- **Verify:** the ledger sum equals available plus reserve to the kobo (AC-004); `UPDATE` and `DELETE` on `ledger_entries` are denied at the database level; commission appears on the order for the business to see
+- **Files:** `lib/ledger.ts`, `lib/ledger.test.ts`, migrations
+- **Verify:** the ledger sum equals available plus reserve to the kobo (AC-004); `UPDATE` and `DELETE` on `ledger_entries` are denied at the database level; commission appears on the order for the business to see; a counter-entry corrects a mistake without editing history
 - **Evidence:**
 - **Risk:** **highest**
+
+### T-026 — Ledger reconciliation job
+
+- **Status:** todo
+- **Requirements:** FR-029, FR-032
+- **Depends:** T-025
+- **Files:** `lib/reconciliation.ts`, `app/api/cron/reconcile-ledger/route.ts`
+- **Verify:** seeded with a deliberately corrupted `cached_balance_kobo`, the job detects the mismatch, logs it, and rebuilds the cache from the ledger; with a correct cache it reports zero drift and changes nothing
+- **Evidence:**
+- **Risk:** medium — this is what makes the cached balance safe to trust
 
 ### T-026 — Tiered commission and cash orders
 
