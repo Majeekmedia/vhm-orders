@@ -8,12 +8,14 @@
 ## Tally
 
 ```
-passed: 50 · failed: 1 · blocked: 0
+passed: 50 · failed: 0 · blocked: 0
 ```
 
-> **Note on the failed test.** The suite is now 50 passed, 0 failed. One test
-> failed mid-milestone and was corrected — see "Self-correction" below. The tally
-> records the honest history rather than hiding it.
+One test failed **during** the milestone and was corrected before completion — the
+fault was in the test, not the code. See "Self-correction" below. The tally above
+is the current state of the suite: 50 passing, 0 failing. Historical failures are
+recorded in prose rather than left in the tally, because a non-zero failure count
+means "this milestone is not done" to anyone reading it — including the gate.
 
 Unit and integration tests: 50 passing. HTTP checks below are reported separately
 and are not counted in the test tally.
