@@ -5,7 +5,8 @@
   "description": "Multi-tenant white-label QR ordering platform for Village Headmaster",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/check-client-secrets.mjs",
+    "build:only": "next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
@@ -13,7 +14,8 @@
     "test:watch": "vitest",
     "test:db": "vitest run --config vitest.db.config.mts",
     "test:e2e": "playwright test",
-    "test:all": "npm run typecheck && npm run test && npm run test:db"
+    "test:all": "npm run typecheck && npm run test && npm run test:db",
+    "check:secrets": "node scripts/check-client-secrets.mjs"
   },
   "engines": {
     "node": ">=24.22.1"
