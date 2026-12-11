@@ -58,8 +58,20 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M2 — Tenancy, branding and provisioning
 
-- **Status:** todo
-- **Requirements:** FR-001, FR-002, FR-003, FR-004, FR-007, FR-008, FR-009
+- **Status:** in-progress
+- **Requirements:** FR-001, FR-002, FR-003, FR-004, FR-005, FR-006, FR-007,
+  FR-008, FR-009
+- **Files:** `middleware.ts`, `lib/tenant.ts`, `lib/tenant-headers.ts`,
+  `lib/slug.ts`, `lib/supabase.ts`, `supabase/migrations/*_m2_*.sql`,
+  `supabase/verify/m2-checks.sql`, `tests/db/schema.test.ts`,
+  `app/(platform)/businesses/**`, `app/(marketing)/**`, `app/(tenant)/**`
+- **Tests:** slug rules rejected at both module and database level; host
+  resolution refuses suffix-match, nested-label, reserved and malformed hosts;
+  forged tenant headers stripped; unknown subdomain 404s with no fallback;
+  suspension blocks ordering but retains data; badge present in served HTML
+- **Review:** human reviews the tenant-resolution code path and confirms no
+  fallback tenant exists anywhere
+- **Evidence:** .aidev/evidence/M2-verification.md
 - **Deliverable:** Super admin provisions a business; slug resolution via
   middleware; reserved slugs rejected; suspension works; owner signs in and sets
   branding; customer site renders on the subdomain with the "Powered by Village
