@@ -61,9 +61,22 @@ describe('resolveHost — tenant resolution', () => {
   });
 
   it('resolves marketing hosts', () => {
-    expect(resolveHost('vhm.ng', opts).kind).toBe('marketing');
-    expect(resolveHost('www.vhm.ng', opts).kind).toBe('marketing');
     expect(resolveHost('villageheadmaster.ng', opts).kind).toBe('marketing');
+    expect(resolveHost('www.villageheadmaster.ng', opts).kind).toBe('marketing');
+  });
+
+  it('resolves the orders namespace root as marketing, not as unknown', () => {
+    // `order.vhm.ng` is this platform's own landing page.
+    expect(resolveHost('order.vhm.ng', opts).kind).toBe('marketing');
+    expect(resolveHost('www.order.vhm.ng', opts).kind).toBe('marketing');
+  });
+
+  it('does NOT claim the company apex domain', () => {
+    // `vhm.ng` and `www.vhm.ng` belong to the company landing page, which is live
+    // on a different deployment. This app must not serve them, and must not treat
+    // them as tenants either.
+    expect(resolveHost('vhm.ng', opts).kind).toBe('unknown');
+    expect(resolveHost('www.vhm.ng', opts).kind).toBe('unknown');
   });
 
   it('resolves localhost as marketing so the app is usable without DNS', () => {
@@ -74,7 +87,13 @@ describe('resolveHost — tenant resolution', () => {
 
 describe('resolveHost — the attacks that must fail', () => {
   it('does NOT resolve a bare base domain to a tenant', () => {
-    expect(resolveHost('order.vhm.ng', opts).kind).toBe('unknown');
+    // `order.vhm.ng` is the platform's own landing page, so it is marketing. The
+    // security property under test is that it is never a *tenant* — an empty slug
+    // must not resolve to a business.
+    const result = resolveHost('order.vhm.ng', opts);
+    expect(result.kind).not.toBe('tenant');
+    expect(result.slug).toBeUndefined();
+    expect(result.kind).toBe('marketing');
   });
 
   it('does NOT resolve an unrelated domain', () => {
@@ -96,11 +115,19 @@ describe('resolveHost — the attacks that must fail', () => {
   });
 
   it('does NOT resolve a reserved infrastructure label as a tenant', () => {
-    expect(resolveHost('www.order.vhm.ng', opts).kind).toBe('unknown');
-    expect(resolveHost('api.order.vhm.ng', opts).kind).toBe('unknown');
-    expect(resolveHost('mail.order.vhm.ng', opts).kind).toBe('unknown');
-    expect(resolveHost('community.order.vhm.ng', opts).kind).toBe('unknown');
-    expect(resolveHost('vhm.order.vhm.ng', opts).kind).toBe('unknown');
+    // Each of these must never be a tenant. `www.order.vhm.ng` is the marketing
+    // host's own alias; the rest are unknown. Asserting "not a tenant" rather
+    // than a specific kind keeps the test about the security property instead of
+    // an implementation detail.
+    const hosts = [
+      'www.order.vhm.ng', 'api.order.vhm.ng', 'mail.order.vhm.ng',
+      'community.order.vhm.ng', 'vhm.order.vhm.ng',
+    ];
+    for (const h of hosts) {
+      const result = resolveHost(h, opts);
+      expect(result.kind, `${h} must not be a tenant`).not.toBe('tenant');
+      expect(result.slug, `${h} must not yield a slug`).toBeUndefined();
+    }
   });
 
   it('does NOT resolve a structurally invalid slug', () => {

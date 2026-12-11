@@ -16,7 +16,7 @@ can follow them. Step 8 is verification.
 4. **Do not change Build Command.** `vercel.json` sets it to
    `npm run build`, which runs `next build` and then the client-secret guard.
 5. Leave Root Directory empty (the repo root *is* the app)
-5. Click **Deploy**.
+6. Click **Deploy**.
 
 > **What actually happens on that first deploy.** The build will very likely
 > **succeed**, because `lib/env.ts` treats the Supabase variables as optional until
@@ -50,12 +50,29 @@ Not yet needed (M8): `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`,
 
 ## 3. Add the domains (you)
 
-Vercel → project → **Settings → Domains**:
+Vercel → **orders project** → **Settings → Domains**:
 
 | Domain to add | Purpose |
 |---|---|
-| `vhm.ng` | marketing / apex |
-| `*.order.vhm.ng` | every tenant site (`zema.order.vhm.ng`) |
+| `order.vhm.ng` | This platform's own landing page |
+| `*.order.vhm.ng` | Every tenant site (`zema.order.vhm.ng`) |
+
+**Add only these two.** Do **not** add `vhm.ng` or `www.vhm.ng` here.
+
+### Which host serves what — the whole picture
+
+| Host | Served by | Purpose |
+|---|---|---|
+| `vhm.ng`, `www.vhm.ng` | **existing Vercel project — leave alone** | Company landing page promoting Village Headmaster as a whole |
+| `community.vhm.ng` | **existing Vercel project — leave alone** | Property management platform |
+| `order.vhm.ng` | orders project | This platform's landing page |
+| `admin.order.vhm.ng` | orders project | Super admin console |
+| `*.order.vhm.ng` | orders project | Tenant ordering sites |
+
+The orders platform owns **only its own namespace**. `vhm.ng` is the company's
+front door and already serves a marketing site; claiming it here would silently
+replace that page with an ordering-platform shell. The middleware enforces the same
+rule — `vhm.ng` resolves to `unknown` in this app and is never a tenant.
 
 Vercel will show the DNS records it wants. **Do not add them in Cloudflare yet** —
 step 4 covers that, and adding them out of order leaves every subdomain pointing at
@@ -67,21 +84,33 @@ Cloudflare → `vhm.ng` → **DNS → Records → Add record**.
 
 | Type | Name | Content | Proxy |
 |---|---|---|---|
+| `CNAME` | `order` | `cname.vercel-dns.com` | see note |
 | `CNAME` | `*` | `cname.vercel-dns.com` | see note |
 
-**Note on the proxy (orange cloud):** your existing `vhm.ng` and `community.vhm.ng`
-records are proxied and working, so proxy is proven for this setup. But a proxied
-**wildcard** is a different case — Cloudflare's proxy can interfere with Vercel's
-per-hostname certificate issuance. Do this:
+**Two records, and neither touches an existing one.**
 
-1. Add the `*` record with proxy **ON** (orange), matching your existing setup.
-2. Wait for Vercel to show **Valid Configuration** on `*.order.vhm.ng`.
-3. If it stays invalid or the certificate fails, switch **that one record** to
+- `order` → the platform's landing page. A specific record, so it always wins over
+  the wildcard.
+- `*` → the catch-all for tenants (`zema.order.vhm.ng`).
+
+**Leave every existing record exactly as it is** — the apex `vhm.ng`, `www`,
+`community`, and anything else already there. A wildcard is matched *last*:
+Cloudflare resolves the most specific record first, so `community.vhm.ng` keeps
+going to the property platform.
+
+> **Why `*` alone is not enough.** A wildcard does not match the bare apex or a
+> second-level name unless a record exists. That is why `order` needs its own
+> record rather than relying on `*`.
+
+**Note on the proxy (orange cloud):** your existing records are proxied and working,
+so proxy is proven for this setup. But a proxied **wildcard** is a different case —
+Cloudflare's proxy can interfere with Vercel's per-hostname certificate issuance. Do
+this:
+
+1. Add both records with proxy **ON** (orange), matching your existing setup.
+2. Wait for Vercel to show **Valid Configuration** on both domains.
+3. If a certificate fails or it stays invalid, switch **that one record** to
    **DNS only** (grey) and re-check.
-
-Either way, leave `community.vhm.ng` exactly as it is. A wildcard is a catch-all —
-Cloudflare matches the most specific record first, so the property platform keeps
-its own record and is unaffected.
 
 **Do not touch the existing `community` record.** It must keep resolving to the
 property platform.
@@ -109,7 +138,7 @@ curl.exe -s https://<project>.vercel.app/api/health
 # Tenant resolution on the real domain
 curl.exe -sI https://zema.order.vhm.ng
 curl.exe -sI https://admin.order.vhm.ng
-curl.exe -sI https://vhm.ng
+curl.exe -sI https://order.vhm.ng
 
 # These must all be 404
 curl.exe -sI https://evilorder.vhm.ng
@@ -117,18 +146,22 @@ curl.exe -sI https://www.order.vhm.ng
 curl.exe -sI https://community.order.vhm.ng
 ```
 
-Expected: first three 200, last three 404. If a reserved host returns 200, tenant
-isolation is broken and the deploy must be rolled back.
+Expected: first three **200**, last three **404**. If a reserved host returns 200,
+tenant isolation is broken and the deploy must be rolled back.
 
-## 7. Confirm the property platform is untouched
+## 7. Confirm nothing else was disturbed
 
 ```powershell
+# Company landing page — must still be the property-management marketing site
+curl.exe -sI https://vhm.ng
+
+# Property platform — must still return 200
 curl.exe -sI https://community.vhm.ng
 ```
 
-Must still return 200 from the property platform. If this breaks, the wildcard has
-captured a specific record — remove the `*` record immediately and re-add it after
-checking for a conflicting entry.
+Both must still return 200 **and still serve their original content**. If either
+changed, a domain was claimed by the wrong project — remove it from the orders
+project immediately and restore the record before doing anything else.
 
 ## 8. Rollback
 

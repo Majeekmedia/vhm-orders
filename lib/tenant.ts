@@ -48,7 +48,23 @@ export interface ResolveOptions {
   readonly devHosts?: readonly string[];
 }
 
-const DEFAULT_MARKETING_HOSTS = ['vhm.ng', 'www.vhm.ng', 'villageheadmaster.ng', 'www.villageheadmaster.ng'];
+/**
+ * Hosts that serve the orders platform's own marketing page.
+ *
+ * Deliberately does NOT include `vhm.ng` or `www.vhm.ng`. Those belong to the
+ * company's general landing page, which promotes Village Headmaster as a whole
+ * rather than this ordering platform, and they are already live on a different
+ * deployment. Claiming them here would silently replace that page.
+ *
+ * The orders platform owns only its own namespace.
+ */
+const DEFAULT_MARKETING_HOSTS = [
+  'order.vhm.ng',
+  'www.order.vhm.ng',
+  'villageheadmaster.ng',
+  'www.villageheadmaster.ng',
+];
+
 const DEFAULT_DEV_HOSTS = ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'];
 
 /**
@@ -104,6 +120,12 @@ export function resolveHost(
   }
 
   if (marketingHosts.includes(host)) {
+    return { kind: 'marketing', host };
+  }
+
+  // The orders namespace root itself is the platform's landing page.
+  // `order.vhm.ng` must resolve to marketing, not to an unknown host.
+  if (baseDomain !== '' && host === baseDomain) {
     return { kind: 'marketing', host };
   }
 
