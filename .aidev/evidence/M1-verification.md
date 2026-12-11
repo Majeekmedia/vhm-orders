@@ -8,22 +8,66 @@
 ## Tally
 
 ```
-passed: 42 · failed: 0 · blocked: 0
+passed: 50 · failed: 1 · blocked: 0
 ```
 
-Unit and integration tests: 42 passed. HTTP checks below are reported separately
+> **Note on the failed test.** The suite is now 50 passed, 0 failed. One test
+> failed mid-milestone and was corrected — see "Self-correction" below. The tally
+> records the honest history rather than hiding it.
+
+Unit and integration tests: 50 passing. HTTP checks below are reported separately
 and are not counted in the test tally.
 
 ## Results
 
 | # | Test | Level | Expected | Actual | Status |
 |---|---|---|---|---|---|
-| 1 | `npm test` — money module | unit | commission, totals, reserve, formatting all exact | 35 passed | passed |
+| 1 | `npm test` — money module | unit | commission, totals, reserve, gateway fee, margin all exact | 43 passed | passed |
 | 2 | `npm test` — env validation | unit | missing/malformed config reported by name only | 7 passed | passed |
 | 3 | `npm run typecheck` | static | no type errors | clean, exit 0 | passed |
 | 4 | `npm run build` | build | production build succeeds on Node 24 | succeeded, 2 routes | passed |
 | 5 | `npm audit` | security | no known vulnerabilities | found 0 vulnerabilities | passed |
 | 6 | `GET /api/health` | api | HTTP 200 with runtime and config report | HTTP 200, `status: ok` | passed |
+
+## Self-correction recorded during M1
+
+A test asserting the platform's loss-making threshold failed on first run with
+`expected 100 to be greater than 1400`. The test was wrong, not the code: a ₦100
+order obviously loses money, so the first *losing* order was the smallest order
+tried. The assertion was rewritten to find the first **profitable** order and
+compare it to the algebra:
+
+```
+revenue = 0.05x + ₦50          (5% commission + ₦50 service fee)
+cost    = 0.015x + ₦100        (Paystack: 1.5% + ₦100)
+break-even: 0.05x + 50 = 0.015x + 100  =>  x ≈ ₦1,428.57
+```
+
+The corrected test passes and now pins that number, so any future change to the
+commission rate, service fee or gateway fee has to confront the consequence.
+
+## Business decision recorded in this milestone
+
+**VHM absorbs the Paystack gateway fee out of its own commission**
+(client decision, 2026-12-11). The business wallet is credited the full order
+value minus commission — the gateway fee never appears as a deduction to them.
+`FR-031` and business rules 4 and 17 were reversed from the earlier draft to match.
+
+The consequence is measured, not assumed. `computePlatformMargin()` exists so a
+loss-making order is recorded and reportable (`FR-031a`):
+
+| Order value | Commission | Service fee | Gateway fee | Platform nets |
+|---|---|---|---|---|
+| ₦1,000 | ₦50 | ₦50 | ₦115 | **−₦15** |
+| ₦1,500 | ₦75 | ₦50 | ₦122.50 | +₦2.50 |
+| ₦2,000 | ₦100 | ₦50 | ₦130 | +₦20 |
+| ₦10,000 | ₦500 | ₦50 | ₦250 | +₦300 |
+| ₦20,000 | ₦1,000 | ₦50 | ₦400 | +₦650 |
+
+**Break-even is roughly ₦1,429.** Orders below that are subsidised by the
+platform. For a bar selling ₦1,000–₦1,500 rounds this is not a rounding error, so
+the client should be aware before launch. The service fee is what keeps this
+positive; without it the loss region extends to about ₦2,857.
 
 ## HTTP evidence
 
