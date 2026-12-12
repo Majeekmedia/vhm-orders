@@ -22,6 +22,7 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
 import { applyTenantHeaders } from '@/lib/tenant-headers';
 import { resolveHost, resolvePath } from '@/lib/tenant';
 
@@ -36,7 +37,63 @@ function notFound(): NextResponse {
   });
 }
 
-export function proxy(request: NextRequest): NextResponse {
+/**
+ * Refresh the Supabase session and carry any rotated cookies onto the response.
+ *
+ * This must happen in the proxy because a Server Component cannot write cookies.
+ * If a refresh rotates the token and the new cookie is not returned, the user is
+ * silently signed out at the next request — the classic "logged out after 5 minutes"
+ * bug that is very hard to trace back to this missing step.
+ *
+ * Failure is not fatal: an unauthenticated visitor simply proceeds without a
+ * session, and page-level auth decides what they may see.
+ */
+async function refreshSession(request: NextRequest, response: NextResponse): Promise<NextResponse> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Without configuration there is nothing to refresh; do not break the request.
+  if (!url || !anonKey) return response;
+
+  try {
+    const supabase = createServerClient(url, anonKey, {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          for (const { name, value, options } of cookiesToSet) {
+            response.cookies.set(name, value, options);
+          }
+        },
+      },
+    });
+
+    await supabase.auth.getUser();
+  } catch (error) {
+    // Never fail the request because a refresh failed. Log a code, not the token.
+    console.error('[proxy] session refresh failed', {
+      reason: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+
+  return response;
+}
+
+export async function proxy(request: NextRequest): Promise<NextResponse> {
+  const response = await resolveAndRoute(request);
+
+  // Every routed response passes through the session refresh, including 404s and
+  // rewrites. Skipping it on any branch would silently break session rotation for
+  // whatever fell down that branch.
+  return refreshSession(request, response);
+}
+
+/**
+ * Resolve the surface and build the response.
+ *
+ * Split from `proxy()` so the refresh step cannot be forgotten on a new branch.
+ */
+async function resolveAndRoute(request: NextRequest): Promise<NextResponse> {
   const host = request.headers.get('host');
 
   // 1. Host takes priority: a hostname attached to this project is an explicit
@@ -96,6 +153,12 @@ export function proxy(request: NextRequest): NextResponse {
   if (byPath.kind === 'platform') {
     return NextResponse.next({
       request: { headers: applyTenantHeaders(request.headers, { surface: 'platform' }) },
+    });
+  }
+
+  if (byPath.kind === 'auth') {
+    return NextResponse.next({
+      request: { headers: applyTenantHeaders(request.headers, { surface: 'auth' }) },
     });
   }
 

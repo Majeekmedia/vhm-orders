@@ -1,0 +1,115 @@
+/**
+ * Platform console — authenticated (NFR-002, FR-060).
+ *
+ * The guard runs **before** anything renders and returns 404 to a signed-out
+ * visitor. Not a redirect to `/login`, because an unknown path and an unauthenticated
+ * path should be indistinguishable from the outside: a redirect tells an attacker
+ * that `/admin` exists and is worth attacking.
+ *
+ * Being a platform admin requires a row in `platform_admins`. There is no "first
+ * user becomes admin" shortcut, because that is a privilege-escalation bug in every
+ * codebase that has ever shipped it.
+ */
+
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getPlatformActor, getSignedInUser } from '@/lib/auth';
+import { getServiceClient } from '@/lib/supabase';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Platform Console — Village Headmaster Orders',
+  robots: { index: false, follow: false },
+};
+
+interface BusinessRow {
+  id: string;
+  slug: string;
+  name: string;
+  status: 'pending' | 'active' | 'suspended';
+  created_at: string;
+}
+
+export default async function PlatformConsolePage() {
+  // Two-step guard: no session, or a session without the admin grant, is a 404.
+  const user = await getSignedInUser();
+  if (!user) notFound();
+
+  const actor = await getPlatformActor();
+  if (!actor) notFound();
+
+  const supabase = getServiceClient();
+  const { data, error } = await supabase
+    .from('businesses')
+    .select('id, slug, name, status, created_at')
+    .order('created_at', { ascending: false })
+    .returns<BusinessRow[]>();
+
+  if (error) {
+    // Report the failure without leaking the database message to the browser.
+    console.error('[console] business list failed', { code: error.code });
+  }
+
+  const businesses = data ?? [];
+
+  return (
+    <main
+      style={{
+        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+        padding: '2rem',
+        maxWidth: '60rem',
+        margin: '0 auto',
+      }}
+    >
+      <header style={{ marginBottom: '2rem' }}>
+        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Platform Console</h1>
+        <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+          Signed in as {user.email ?? 'unknown'}
+        </p>
+      </header>
+
+      <section>
+        <h2 style={{ fontSize: '1.125rem', marginBottom: '0.75rem' }}>
+          Businesses ({businesses.length})
+        </h2>
+
+        {businesses.length === 0 ? (
+          <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
+            No businesses yet. Provisioning UI arrives next; the script
+            <code style={{ margin: '0 0.25rem' }}>scripts/provision-business.mjs</code>
+            works today.
+          </p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+            <thead>
+              <tr style={{ textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                <th style={{ padding: '0.5rem 0.25rem' }}>Name</th>
+                <th style={{ padding: '0.5rem 0.25rem' }}>URL</th>
+                <th style={{ padding: '0.5rem 0.25rem' }}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {businesses.map((business) => (
+                <tr key={business.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '0.5rem 0.25rem' }}>{business.name}</td>
+                  <td style={{ padding: '0.5rem 0.25rem' }}>
+                    <Link href={`/${business.slug}`} style={{ color: '#1d4ed8' }}>
+                      /{business.slug}
+                    </Link>
+                  </td>
+                  <td style={{ padding: '0.5rem 0.25rem' }}>
+                    {/* Text, not colour alone, so the state is readable without
+                        relying on colour perception. */}
+                    {business.status}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </main>
+  );
+}

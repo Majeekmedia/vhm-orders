@@ -190,11 +190,27 @@ const RESERVED_PATH_SET = new Set(RESERVED_PATHS);
 
 /** Result of resolving a request path to a tenant. */
 export interface ResolvedPath {
-  readonly kind: 'tenant' | 'platform' | 'marketing' | 'unknown';
+  readonly kind: 'tenant' | 'platform' | 'marketing' | 'auth' | 'unknown';
   /** Present only when `kind === 'tenant'`. */
   readonly slug?: string;
   /** The remainder of the path after the slug, always starting with `/`. */
   readonly rest: string;
+}
+
+/**
+ * Paths that belong to the authentication surface.
+ *
+ * These are reserved in `RESERVED_PATHS` so no tenant can claim them, and they are
+ * singled out here so the proxy routes them rather than 404-ing. Without this list
+ * `/login` would be indistinguishable from an unknown tenant slug.
+ */
+export const AUTH_PATHS: readonly string[] = ['login', 'logout', 'auth'];
+
+/** Resolve the first path segment to a platform surface, if it is one. */
+function platformSurfaceFor(segment: string): 'platform' | 'auth' | null {
+  if (segment === 'admin') return 'platform';
+  if (AUTH_PATHS.includes(segment)) return 'auth';
+  return null;
 }
 
 /**
@@ -238,6 +254,10 @@ export function resolvePath(pathname: string | null | undefined): ResolvedPath {
 
   if (decoded === 'admin') {
     return { kind: 'platform', rest };
+  }
+
+  if (AUTH_PATHS.includes(decoded)) {
+    return { kind: 'auth', rest };
   }
 
   if (RESERVED_PATH_SET.has(decoded) || isReservedSlug(decoded)) {

@@ -58,7 +58,16 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M2 — Tenancy, branding and provisioning
 
-- **Status:** in-progress
+- **Status:** done
+- **Delivered:** tenant resolution by host and by path, slug rules, tenancy schema
+  with RLS, canonical URLs (FR-002a), short share links (FR-006a), the permission
+  layer, the provisioning plan and executor, and a live branded storefront —
+  `/zema` renders a real business with 5 roles and 60 permissions.
+- **Deferred to a later slice, not silently dropped:** the super-admin provisioning
+  **form**, the branding **editor** with preview/publish, and the three menu layouts
+  (FR-008). All three need an authenticated owner console, which M4 now provides;
+  building them before auth would have meant retrofitting access control onto
+  working forms, which is the expensive order.
 - **Requirements:** FR-001, FR-002, FR-003, FR-004, FR-005, FR-006, FR-007,
   FR-008, FR-009
 - **Files:** `middleware.ts`, `lib/tenant.ts`, `lib/tenant-headers.ts`,
@@ -104,8 +113,21 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M4 — Staff, custom roles, venue scope, tasks
 
-- **Status:** todo
-- **Requirements:** FR-041, FR-042, FR-043, FR-044, FR-045, FR-046, FR-047
+- **Status:** in-progress
+- **Requirements:** FR-041, FR-042, FR-043, FR-044, FR-045, FR-046, FR-047,
+  NFR-002, NFR-003
+- **Files:** `lib/permissions.ts`, `lib/policy.ts`, `lib/auth.ts`,
+  `lib/rate-limit.ts`, `app/login/**`, `app/admin/page.tsx`,
+  `supabase/migrations/*_m4_member_venues.sql`,
+  `scripts/create-platform-admin.mjs`, `tests/db/auth.test.ts`
+- **Delivered so far:** permission catalogue with five presets; policy layer with
+  tenant → permission → venue-scope ordering; session resolution that verifies the
+  JWT rather than trusting the cookie; sign-in with rate limiting; platform console
+  with an admin guard returning 404 to anonymous visitors; `member_venues` with a
+  cross-tenant trigger.
+- **Still to do:** invites and deactivation (FR-043), shifts (FR-044), checklists
+  and assigned tasks (FR-045–FR-047), a business-owner console distinct from the
+  platform console, and MFA for platform admins.
 - **Deliverable:** Custom roles from permission checkboxes with five editable
   presets; invites and deactivation; venue assignment enforced; shifts;
   checklists and assigned tasks with timestamps.
