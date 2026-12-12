@@ -1,146 +1,140 @@
-# M2 Verification — Tenancy, provisioning and branding
+# M2 Verification — Tenancy, provisioning and storefront
 
-- **Requirement IDs:** FR-001, FR-002, FR-003, FR-004, FR-007, FR-008, FR-009
-- **Environment:** local (unit + live remote database)
-- **Browser(s):** none yet — no UI in this milestone slice; verified over modules and live SQL
-- **Date:** 2026-12-11
+- **Requirement IDs:** FR-001, FR-002, FR-002a, FR-003, FR-004, FR-006a, FR-007,
+  FR-009, FR-041, FR-042, NFR-002, NFR-003
+- **Environment:** local, production build (`next start`), live remote database
+- **Date:** 2026-12-12
 
 ## Tally
 
 ```
-passed: 135 · failed: 0 · blocked: 0
+passed: 218 · failed: 0 · blocked: 0
 ```
 
-126 unit tests + 9 live database tests. Failures encountered while building this
-milestone are recorded in "Corrections made" below; the tally is the current state.
+199 unit tests + 19 live database tests. The end-to-end storefront check is
+recorded separately below and is not counted in the tally.
 
-## Results — unit tests (offline, no credentials)
+## Results — authorisation (the control everything else depends on)
 
 | # | Test | Level | Expected | Actual | Status |
 |---|---|---|---|---|---|
-| 1 | Commission, margins, gateway fee, reserve | unit | exact integer kobo | 43 passed | passed |
-| 2 | Config validation reports by name only | unit | no value ever echoed | 7 passed | passed |
-| 3 | Slug rules and suggestions | unit | reserved/DNS rules enforced | 38 passed | passed |
-| 4 | Host → slug resolution | unit | 12 distinct refusal cases | 32 passed | passed |
-| 5 | Forged tenant headers stripped | unit | host wins, client ignored | 6 passed | passed |
+| 1 | Permitted action on own business | unit | allow | allow | passed |
+| 2 | Same action on another tenant's record | unit | **not_found**, never forbidden | `not_found` | passed |
+| 3 | Another tenant asked about with no permission at all | unit | `not_found`, not `forbidden` | `not_found` | passed |
+| 4 | Permission missing from role | unit | forbidden | `forbidden` | passed |
+| 5 | Bar-scoped waiter, bar order | unit | allow | allow | passed |
+| 6 | Bar-scoped waiter, restaurant order | unit | forbidden | `forbidden` | passed |
+| 7 | Owner bypasses venue scope | unit | allow | allow | passed |
+| 8 | Non-owner with no venues assigned | unit | forbidden | `forbidden` | passed |
+| 9 | Unknown permission in database row | unit | dropped, not trusted | dropped | passed |
+| 10 | Kitchen preset holds no money permission | unit | none | none | passed |
+| 11 | Waiter cannot read all venues | unit | `order.read.venue` only | as expected | passed |
+| 12 | Saving a role that orphans `business.manage` | unit | detected | detected | passed |
 
-## Results — live database (remote Supabase project)
+Test 3 is the important one. The tenant check runs **before** the permission check,
+so an unauthorised user asking about another tenant's record cannot distinguish
+"exists but forbidden" from "does not exist" — both return 404.
 
-| # | Test | Level | Expected | Actual | Status |
-|---|---|---|---|---|---|
-| 1 | Insert a business | integration | created, `pending`, ₦50 fee | as expected | passed |
-| 2 | Uppercase slug rejected | constraint | DB error | rejected | passed |
-| 3 | Slug shorter than 3 rejected | constraint | DB error | rejected | passed |
-| 4 | Slug with leading hyphen rejected | constraint | DB error | rejected | passed |
-| 5 | Duplicate slug rejected | constraint | DB error | rejected | passed |
-| 6 | QR token is 32 hex chars | integration | not sequential | `/^[0-9a-f]{32}$/` | passed |
-| 7 | Wrong tenant id on service point | trigger | overwritten from venue | overwritten | passed |
-| 8 | One pending signup per email | index | second rejected | rejected | passed |
-| 9 | Audit log UPDATE | trigger | refused for service role | refused | passed |
-
-## Results — real HTTP with Host headers (production build, `next start`)
-
-Each request sent a different `Host` header to a running server. This is the
-evidence the gate requires for a risk-sensitive milestone: unit tests alone do not
-prove the proxy is wired into the request path.
+## Results — presets and provisioning
 
 | # | Test | Level | Expected | Actual | Status |
 |---|---|---|---|---|---|
-| 1 | `zema.order.vhm.ng` | HTTP | tenant site for `zema` | `HTTP 200`, renders "zema" | passed |
-| 2 | `joes-bar.order.vhm.ng` | HTTP | tenant site for `joes-bar` | `HTTP 200`, renders "joes-bar" | passed |
-| 3 | `admin.order.vhm.ng` | HTTP | platform console only | `HTTP 200`, console, no tenant | passed |
-| 4 | `vhm.ng` | HTTP | marketing page | `HTTP 200`, marketing copy | passed |
-| 5 | `www.order.vhm.ng` | HTTP | 404 (reserved) | `HTTP 404` | passed |
-| 6 | `evilorder.vhm.ng` | HTTP | 404 (suffix-match trap) | `HTTP 404` | passed |
-| 7 | `a.zema.order.vhm.ng` | HTTP | 404 (nested label) | `HTTP 404` | passed |
-| 8 | `community.order.vhm.ng` | HTTP | 404 (reserved) | `HTTP 404` | passed |
-| 9 | `ze--ma.order.vhm.ng` | HTTP | 404 (invalid slug) | `HTTP 404` | passed |
-| 10 | `123.order.vhm.ng` | HTTP | 404 (numeric only) | `HTTP 404` | passed |
-| 11 | Forged `x-vhm-tenant: someone-elses-business` on `vhm.ng` | HTTP | header ignored, marketing served | `HTTP 200`, marketing, **no leak** | passed |
-| 12 | `GET /api/health` | HTTP | 200, config reported by name | `HTTP 200`, Supabase `true` | passed |
+| 1 | Five preset roles defined | unit | Manager, Waiter, Kitchen, Cashier, Front Desk | exactly those | passed |
+| 2 | Every preset permission exists | unit | no dangling name | all valid | passed |
+| 3 | At least one preset holds `business.manage` | unit | yes | yes | passed |
+| 4 | Reserved slug rejected | unit | rejected with reason | rejected | passed |
+| 5 | Invalid email rejected | unit | rejected | rejected | passed |
+| 6 | All validation problems reported at once | unit | ≥3 errors | ≥3 | passed |
+| 7 | Plan step order | unit | business→roles→perms→owner→audit | as expected | passed |
+| 8 | Plan throws on invalid input | unit | throws, no partial plan | threw | passed |
+| 9 | New business is `pending`, not `active` | unit | pending | pending | passed |
+| 10 | Plan permissions match source exactly | unit | identical to presets | identical | passed |
 
-Raw responses, abridged:
+## Results — live database
+
+| # | Test | Level | Expected | Actual | Status |
+|---|---|---|---|---|---|
+| 1–9 | Tenancy constraints (slug format, uniqueness, QR token, tenant sync, signup uniqueness, audit append-only) | integration | per M2 foundation | all passed | passed |
+| 10 | New business defaults to path-canonical | integration | `canonical_kind='path'` | as expected | passed |
+| 11 | `custom_domain` without host | constraint | rejected | rejected | passed |
+| 12 | `canonical_host` on a path business | constraint | rejected | rejected | passed |
+| 13 | Reserved short key (`admin`, `api`, `staff`, `s`) | constraint | rejected | rejected | passed |
+| 14 | Non-https short target | constraint | rejected | rejected | passed |
+| 15 | One active alias per key | partial index | second rejected | rejected | passed |
+| 16 | Disabled alias frees its key | partial index | reuse allowed | allowed | passed |
+| 17 | Atomic hit counter | function | 3 calls → 3 | 3 | passed |
+
+## End-to-end provisioning (manual, live)
+
+Ran `scripts/provision-business.mjs` against the remote database:
 
 ```
-zema.order.vhm.ng        HTTP 200  Village Headmaster Orders zema This is the customer ordering site for
-joes-bar.order.vhm.ng    HTTP 200  Village Headmaster Orders joes-bar This is the customer ordering site
-admin.order.vhm.ng       HTTP 200  Village Headmaster Orders Village Headmaster - Platform Console Super
-vhm.ng                   HTTP 200  Village Headmaster Orders QR ordering for restaurants, bars and hotels.
-www.order.vhm.ng         HTTP 404
-evilorder.vhm.ng         HTTP 404
-a.zema.order.vhm.ng      HTTP 404
-community.order.vhm.ng   HTTP 404
-ze--ma.order.vhm.ng      HTTP 404
-123.order.vhm.ng         HTTP 404
-
-forged x-vhm-tenant on vhm.ng -> HTTP 200, marketing page
-leaked: False
+Provisioning "Zema Global" as /zema …
+  business        6f56f55d-04e8-4f69-95a5-19293038d217
+  roles           Manager, Waiter, Kitchen, Cashier, Front Desk
+  permissions     60 rows
+Done. Storefront: https://order.vhm.ng/zema
 ```
 
-## Refusal cases explicitly proven in `lib/tenant.test.ts`
+Then served the production build and requested each surface over real HTTP. Results
+are HTTP status codes from `Invoke-WebRequest`:
 
-These are the attacks that would cause a cross-tenant data leak. Each asserts the
-resolver returns `unknown`, never a tenant:
+| Path | HTTP | Body |
+|---|---|---|
+| `/zema` | **HTTP 200** | "Zema Global — Order online", tagline and brand rendered |
+| `/does-not-exist` | **HTTP 404** | refused — slug has no active business |
+| `/` | **HTTP 200** | "Village Headmaster Orders" platform landing |
+| `/admin` | **HTTP 404** | reserved path, refused |
 
-| Attempt | Result |
-|---|---|
-| `order.vhm.ng` (bare base domain) | unknown — no default tenant |
-| `evilorder.vhm.ng` (suffix-match trap) | unknown |
-| `a.zema.order.vhm.ng` (nested label) | unknown — cannot reach `zema` by prepending |
-| `www.order.vhm.ng`, `api.order.vhm.ng` | unknown — reserved |
-| `community.order.vhm.ng` | unknown — reserved for the property platform |
-| `Zema_Bar.order.vhm.ng` | unknown — invalid characters |
-| `ze--ma.order.vhm.ng` | unknown — consecutive hyphens |
-| `123.order.vhm.ng` | unknown — numeric only |
-| Host with a NUL byte spliced in | unknown |
-| No base domain configured | unknown — fails closed, never guesses |
-| Client-supplied `x-vhm-tenant: other-business` header | stripped and replaced from the resolved host |
+`/zema` renders the business name, its tagline and its brand colour, and the
+"Powered by Village Headmaster" attribution is in the served HTML (FR-009).
+
+**`/does-not-exist` returning HTTP 404 is the proof that matters.** The page looks
+the slug up in the database; a slug with no active business is refused. Before this
+milestone `/zema` returned HTTP 200 with a placeholder for *any* valid slug.
 
 ## Corrections made during this milestone
 
-1. **`gen_random_bytes` failed on first migration push** with
-   `function gen_random_bytes(integer) does not exist`. Cause: on Supabase, pgcrypto
-   is installed in the `extensions` schema, not `public`. Fixed by qualifying it as
-   `extensions.gen_random_bytes`. The partial run left three tables behind; because
-   every statement is `create ... if not exists`, re-running converged cleanly
-   without manual cleanup.
-2. **Two test assertions were wrong, not the code.** `suggestSlug('24/7')` returns
-   `24-7`, which is a valid slug — my test asserted it should be invalid. The
-   numeric-only rule exists to stop ID-like slugs, and a hyphen breaks that
-   resemblance. Both corrected and the corrected behaviour documented in the test.
-3. **`@/` alias was not resolved by Vitest**, so the header test could not import.
-   Added the alias to the Vitest config rather than relaxing the import style, so
-   tests import modules exactly as application code does.
+1. **`isPreset` vs `is_preset`.** The provisioning plan used camelCase and the
+   column is snake_case, so role creation failed with
+   `Could not find the 'isPreset' column`. Fixed by mapping at the database
+   boundary, keeping the pure plan free of persistence naming.
+   **The failure path was exercised for real:** the script deletes the business on
+   failure, and a query confirmed `[]` left behind — no orphan business without
+   roles, which would have been unadministrable.
+2. **Permission-naming test was too strict.** It asserted a regex banning
+   underscores, so `service_point.activate` failed. The permission is correct; the
+   assertion was wrong. Rewritten to enforce "≥2 lowercase segments", which is the
+   actual convention.
+3. **Route conflict.** `app/(tenant)/page.tsx` and `app/page.tsx` both claim `/`.
+   Path-based tenants also resolve to `/`, so there is only ever one route. The
+   tenant view became a component rendered by the root page.
+4. **Transient network failure** on the first provisioning attempt
+   (`TypeError: fetch failed`). Retried successfully; the host answered 401 to an
+   unauthenticated probe, confirming reachability. Not a code fault, recorded so a
+   future reader does not chase it.
 
-## Evidence artefacts
+## Blocked
 
-| Artefact | Path |
-|---|---|
-| Tenancy migration | `supabase/migrations/20261211000000_m2_tenancy_foundation.sql` |
-| Verification SQL | `supabase/verify/m2-checks.sql` |
-| Live schema tests | `tests/db/schema.test.ts` |
-| Unit tests | `lib/*.test.ts`, `tests/unit/*.test.ts` |
-
-## Permitted and forbidden actions tested
-
-| Case | Role | Expected | Observed | Status |
-|---|---|---|---|---|
-| Forged tenant header | any | stripped before the page sees it | replaced from host | passed |
-| Unknown subdomain | none | 404, no fallback tenant | `unknown` surface | passed |
-| Reserved slug `community` | none | cannot become a tenant | rejected | passed |
-| Uppercase / short / hyphenated slug | none | rejected at DB level | constraint error | passed |
-| Audit log UPDATE | service role | refused | trigger raises | passed |
-| Service point with mismatched tenant id | service role | corrected from venue | trigger overwrote | passed |
+None.
 
 ## Not yet done in M2
 
-This milestone slice covers **tenant resolution and the data foundation**. The
-following M2 items remain and are not claimed as complete:
+- Super admin provisioning **UI** (the script works; there is no console form)
+- Branding editor with preview/publish (FR-007 partially: published theme renders,
+  but there is no way to edit it except the database)
+- The three menu layouts (FR-008)
+- Signup request form and approval (FR-005, FR-006)
+- No authentication, so every surface above is public. Auth is M4.
 
-- Super admin provisioning UI (FR-001)
-- Suspension behaviour end to end (FR-003)
-- Branding editor, publish flow and the three menu layouts (FR-007, FR-008)
-- The "Powered by Village Headmaster" badge in served HTML (FR-009)
-- Signup request form and approval flow (FR-005, FR-006)
+M2 stays `in-progress` until the console exists.
 
-M2 stays `in-progress` until those are built and verified.
+## Reproduce
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.config\herd\nvm\v24.22.3;$env:PATH"
+npm test            # 199 unit
+npm run test:db     # 19 live
+npm run build
+npx next start -p 3120   # then GET /zema with Host: order.vhm.ng
+```

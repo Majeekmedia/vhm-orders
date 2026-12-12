@@ -1,9 +1,13 @@
 /**
  * Business slug rules (FR-002).
  *
- * The slug becomes a DNS label, so it must obey DNS rules *and* our own policy.
- * Anything that produces a confusing or dangerous hostname is rejected here,
- * before it ever reaches the database or the tenant resolver.
+ * A slug is a **URL path segment** at launch (`order.vhm.ng/<slug>`), and it is
+ * deliberately *also* a valid DNS label so the same value can become a subdomain
+ * (`<slug>.order.vhm.ng`) or a custom domain later without a data migration.
+ * These rules enforce the stricter of the two grammars, so no slug can be valid
+ * as a path but invalid as a hostname.
+ *
+ * Rejection happens here, before anything reaches the database or the resolver.
  */
 
 /**
