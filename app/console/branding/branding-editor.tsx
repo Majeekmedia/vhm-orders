@@ -201,10 +201,18 @@ export function BrandingEditor({
           hint="An https:// link to a square image, or leave blank for no logo."
           error={state.errors['logoUrl']}
         >
+          {/*
+            `type="text"`, not `type="url"`. The server accepts a root-relative path
+            such as `/logo.png` as well as an https URL, and `type="url"` makes the
+            browser reject the relative form before it is ever submitted — a field
+            that refuses a value the server allows is a bug that only shows up in a
+            browser, never in a test.
+          */}
           <input
             id="logoUrl"
             name="logoUrl"
-            type="url"
+            type="text"
+            inputMode="url"
             value={draft.logoUrl ?? ''}
             placeholder="https://example.com/logo.png"
             onChange={(event) => update('logoUrl', event.target.value === '' ? null : event.target.value)}
