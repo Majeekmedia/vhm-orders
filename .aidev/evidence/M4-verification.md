@@ -7,10 +7,42 @@
 ## Tally
 
 ```
-passed: 234 · failed: 0 · blocked: 0
+passed: 245 · failed: 0 · blocked: 0
 ```
 
-207 unit tests + 27 live database tests. HTTP checks recorded separately.
+213 unit tests + 32 live database tests. HTTP checks recorded separately.
+
+## Results — MFA enforcement for platform admins
+
+The requirements mark MFA as **required** for platform admins. A compromised super
+admin is a platform-wide breach, so the requirement is enforced in **three** places,
+not one:
+
+| # | Test | Level | Expected | Actual | Status |
+|---|---|---|---|---|---|
+| 1 | Password-only session reports `aal1` | integration | `session_is_aal2()` false | false | passed |
+| 2 | `aal1` session cannot read the audit log | integration | zero rows or error | zero rows | passed |
+| 3 | `aal1` admin **can** read their own row to bootstrap enrolment | integration | own row only | own row returned | passed |
+| 4 | `aal1` admin cannot read **another** admin's row | integration | only self visible | only self | passed |
+| 5 | Observation view lists admins and enrolment state | integration | boolean per admin | boolean | passed |
+
+**Test 3 exists because of a real trap.** The restrictive RLS policy on
+`platform_admins` requires `aal2`. But the enrolment page needs to confirm "you are
+an admin" *before* the admin has any factor — so a naive `aal2`-only policy locks an
+un-enrolled admin out permanently, unable to reach the page that would fix it. The
+policy carries a narrow exception: own row, SELECT only, and only while no verified
+factor exists.
+
+### The bug this caught, which review did not
+
+The first version of the policy queried `auth.mfa_factors` directly inside the policy
+and inside the view. That table is not readable by the `authenticated` role, so both
+failed closed with `permission denied for table mfa_factors` — blocking the very
+bootstrap read they were meant to allow.
+
+The policy **looked correct**. The live test failed. Fixed with a `SECURITY DEFINER`
+function that answers one narrow question (`user_has_verified_factor`) and returns a
+boolean, so the caller sees no rows, no factor ids and no secrets.
 
 ## Results — session and authorisation
 

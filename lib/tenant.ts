@@ -206,13 +206,6 @@ export interface ResolvedPath {
  */
 export const AUTH_PATHS: readonly string[] = ['login', 'logout', 'auth'];
 
-/** Resolve the first path segment to a platform surface, if it is one. */
-function platformSurfaceFor(segment: string): 'platform' | 'auth' | null {
-  if (segment === 'admin') return 'platform';
-  if (AUTH_PATHS.includes(segment)) return 'auth';
-  return null;
-}
-
 /**
  * Resolve a URL path to a tenant.
  *

@@ -13,8 +13,9 @@
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
+import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,23 @@ export default async function PlatformConsolePage() {
 
   const actor = await getPlatformActor();
   if (!actor) notFound();
+
+  /*
+   * MFA gate. Order matters:
+   *
+   *   - No factor enrolled  → send them to enrol. Without this they can never
+   *                           reach aal2, and would be locked out forever.
+   *   - Factor but aal1     → send them to the challenge.
+   *   - aal2               → allow.
+   *
+   * A redirect here (not a 403) is correct per Supabase's own guidance: an aal1
+   * session is usually a closed tab or a lost phone, not an attacker. The console
+   * content is not rendered until aal2, so nothing sensitive leaks in the meantime.
+   */
+  const assurance = await getAssuranceState();
+
+  if (assurance.needsEnrolment) redirect('/admin/mfa/enrol');
+  if (!satisfiesAal2(assurance)) redirect('/admin/mfa/challenge');
 
   const supabase = getServiceClient();
   const { data, error } = await supabase

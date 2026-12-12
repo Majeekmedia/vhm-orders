@@ -21,6 +21,15 @@ coverage/
 playwright-report/
 test-results/
 
+# database backups — NEVER commit these.
+# A dump contains customer names, phone numbers and business financial data.
+# Deliberately does NOT use a bare `*.sql`: the schema migrations in
+# supabase/migrations/ are SQL and MUST be committed. Only the backups directory
+# and dump archives are ignored.
+backups/
+*.dump
+*.sql.gz
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -4,6 +4,36 @@
 > asking for every harmless edit. It never means irreversible, financial,
 > security-sensitive or production actions happen unsupervised.
 
+## ⚠️ DATA SAFETY — the rule that overrides everything in this file
+
+**The client has lost data to an agent before. This is the highest-priority rule in
+the project.**
+
+1. **Never delete, drop, truncate, or overwrite database data without explicit
+   permission for that specific action.** Silence is not permission. An earlier
+   approval is not permission for a later action.
+2. **Always back up before any schema change.** Use `npm run db:push`, which takes a
+   verified backup first and **aborts the migration if the backup fails**. Do not run
+   `supabase db push` directly.
+3. **Before any DELETE or DROP, state exactly what will be destroyed, whether a
+   backup exists, and how it would be recovered — then wait for a yes.**
+4. **Destructive SQL against the live database requires the client's explicit
+   consent in writing**, even when the row looks like test data.
+5. **Backups contain customer personal data.** `backups/` is git-ignored and must
+   stay that way. Never commit, paste, or print the contents of a dump.
+6. **Never type a database password on a command line.** It lands in shell history
+   and in the transcript. Scripts read `.env.local`.
+
+The commands this covers, all of which must ask first:
+
+```
+supabase db reset          -- drops and recreates the entire database
+DROP TABLE / DROP SCHEMA / TRUNCATE / DELETE without a precise WHERE
+delete from ...            -- even with a WHERE, if it removes real rows
+refresh / re-seed          -- when it overwrites existing rows
+pg_restore into production -- without a fresh backup of the current state
+```
+
 ## Autonomy setting for this project
 
 - **Mode:** supervised during M1–M5, then accept-file-changes once the tenancy and
