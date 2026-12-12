@@ -15,11 +15,49 @@ passed: 11 · failed: 0 · blocked: 0
 
 | Script | Purpose |
 |---|---|
-| `scripts/backup-database.mjs` | Full `pg_dump` in custom format, read-only, verified by `pg_restore --list` |
+| `scripts/backup-database.mjs` | `pg_dump` of **public + auth identity**, read-only, both archives verified |
 | `scripts/verify-backup-restore.mjs` | Restores into a **scratch** database and compares row counts |
-| `scripts/db-push-with-backup.mjs` | Runs the backup first and **aborts the migration if it fails** |
+| `scripts/full-restore-drill.mjs` | Full cycle: dump → restore identity → restore data → hash compare → prove usable |
+| `scripts/prune-backups.mjs` | Retention with a no-delete floor and protected labels |
+| `scripts/db-push-with-backup.mjs` | Backup first; **aborts the migration if the backup fails** |
 
-Available as `npm run db:backup`, `npm run db:verify-restore`, `npm run db:push`.
+Available as `npm run db:backup`, `db:verify-restore`, `db:drill`, `db:prune`, `db:push`.
+
+## Correction — auth IS backupable
+
+An earlier version of this document said `auth.users` was outside the dump and that a
+full recovery had a gap. **That was wrong, and it was my assumption rather than a
+tested fact.**
+
+Verified directly against the live database:
+
+```
+select count(*) from auth.users;       -> 1        (readable)
+select count(*) from auth.identities;  -> 1        (readable)
+pg_dump --schema=auth --table=auth.users --table=auth.identities
+  -> exit 0, 17 KB, 2 TABLE DATA entries
+```
+
+Backups are now **two archives per run**, and the drill restores both.
+
+### What is included, and what is deliberately not
+
+| Included | Why |
+|---|---|
+| `public.*` | all tenant and platform data |
+| `auth.users` | password hashes, emails, confirmation state — without these nobody can sign in after a restore |
+| `auth.identities` | provider identities |
+
+| Excluded | Why |
+|---|---|
+| `auth.sessions` | live session material — a stolen backup could hijack a session |
+| `auth.refresh_tokens` | same |
+| `auth.one_time_tokens` | same |
+| `auth.mfa_challenges` | same |
+| `auth.mfa_amr_claims` | same |
+
+Users can always sign in again. A hijacked live session is a breach, so session
+material is excluded on purpose, not by oversight.
 
 ## Results
 
@@ -135,30 +173,41 @@ Rules, in priority order, each tested:
 
 ## Production restore drill
 
-`npm run db:drill` — the check that a scratch restore of a fresh dump cannot make:
-**does the backup contain the data you would actually lose?**
+`npm run db:drill` — the check a scratch restore of a fresh dump cannot make:
+**does the backup restore into something usable?**
 
-It fingerprints the **live** database (read-only), restores the archive into a
-scratch database, fingerprints the restored copy, and compares **content hashes**,
-not just row counts.
+It restores identity **first**, then application data so foreign keys resolve, then
+compares content hashes, then proves the result works.
 
 ```
-Table                 live  restored  match
-businesses              1         1  yes
-roles                   5         5  yes
-role_permissions       60        60  yes
-business_members        0         0  yes
-venues                  0         0  yes
-service_points          0         0  yes
-short_links             0         0  yes
-platform_admins         1         1  yes
-signup_requests         0         0  yes
-audit_log              16        16  yes
-DRILL PASSED: the backup restores to byte-identical data.
+Table                    live  restored  match
+public.businesses           1         1  yes
+public.roles                5         5  yes
+public.role_permissions    60        60  yes
+public.business_members     1         1  yes
+public.platform_admins      1         1  yes
+public.audit_log           18        18  yes
+auth.users                  1         1  yes
+auth.identities             1         1  yes
+
+business_members with no matching auth user: 0
+users with a usable password hash: 1 of 1 live
+FULL DRILL PASSED
 ```
 
-Each drill appends a dated entry to `.aidev/evidence/restore-drill-log.md`, so the
-history of proven restores is a file rather than a memory.
+Each drill appends a dated entry to `.aidev/evidence/restore-drill-log.md`.
+
+### The assertion that would have caught the original gap
+
+The drill checks that every `business_members.user_id` resolves to a restored auth
+user. With a `public`-only backup that count is non-zero — proven by simulating it:
+
+```
+orphans detected in a public-only restore: 1
+```
+
+So the drill does not merely pass; it is **sensitive to the exact failure** this
+milestone fixed.
 
 ### Why hashes and not counts
 
@@ -174,7 +223,8 @@ physical row order cannot produce a false mismatch.
 
 - **No scheduled backups.** Backups happen before migrations and on request. The
   client has deferred this deliberately.
-- **`auth.users` is outside the dump**, so a full disaster recovery has a gap that is
-  documented above but not yet automated.
 - The drill has been exercised repeatedly against the live dataset, but not during an
   actual outage.
+- Restoring `auth` requires the `authenticated` role's rows to be recreated first.
+  The drill does this explicitly; a real recovery runbook must do the same, and that
+  runbook is not written yet.
