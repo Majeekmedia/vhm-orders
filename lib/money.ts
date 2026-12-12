@@ -122,8 +122,11 @@ export function formatNaira(kobo: Kobo, options: { symbol?: boolean } = {}): str
  * `amountKobo * bps / 10_000` in floating point can land a hair below an exact
  * integer boundary and round the wrong way. For money, "almost certainly fine"
  * is not good enough.
+ *
+ * Exported because tax and service charge are also basis-point rates, and a second
+ * implementation of this rounding is a second place for it to be wrong.
  */
-function applyBps(amountKobo: Kobo, bps: number): Kobo {
+export function applyBps(amountKobo: Kobo, bps: number): Kobo {
   assertKobo(amountKobo, 'amountKobo');
   if (!Number.isInteger(bps) || bps < 0) {
     throw new RangeError(`bps must be a non-negative integer, received ${bps}`);

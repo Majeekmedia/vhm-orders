@@ -266,6 +266,18 @@ export async function provisionBusiness(request: ProvisionRequest): Promise<Prov
     };
   }
 
+  // ── Preparation stations (M3) ────────────────────────────────────────────
+  // Seeded here rather than lazily by the menu screen, so a business is never in a
+  // state where it has items but nowhere to route them. Failure is logged but does
+  // not roll back: an item without a station is still sellable, and the menu screen
+  // warns about the gap explicitly.
+  const { error: stationsError } = await supabase.rpc('seed_default_stations', {
+    target_business: business.id,
+  });
+  if (stationsError) {
+    console.error('[provision] station seed failed', { code: stationsError.code });
+  }
+
   // ── Audit ────────────────────────────────────────────────────────────────
   // Written last, and a failure here does not roll back: the business exists and is
   // usable. Losing the audit line is bad; destroying a valid business to protect it

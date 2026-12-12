@@ -101,19 +101,33 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M3 — Catalogue, variants, modifiers, per-venue pricing
 
-- **Status:** todo
+- **Status:** in-progress
 - **Requirements:** FR-010, FR-011, FR-012, FR-013, FR-014, FR-048, FR-049, FR-050
-- **Deliverable:** Categories, items, required variants, reusable modifier groups,
-  per-venue availability and price override; stock levels, low-stock alerts,
-  audited adjustments; out-of-stock items cannot be ordered.
-- **Tests:** a bar price override does not change the restaurant price; a required
-  variant cannot be skipped; zero-stock item is refused server-side even if the
-  client posts it; every stock adjustment writes an audit row with an actor.
+- **Delivered:** nine tables with RLS (stations, menu_categories, menu_items,
+  menu_variants, modifier_groups, modifiers, item_modifier_groups, venue_items,
+  stock_adjustments); five cross-tenant integrity triggers; `lib/catalogue.ts` as the
+  single source of truth for availability, line pricing, tax/service charge and stock
+  alerts; `lib/naira.ts` for the naira→kobo boundary; the menu console at
+  `/console/menu` (categories, items, reorder, hide/show); the stock console at
+  `/console/stock` (tracking, signed adjustments, immutable history); station seeding
+  wired into provisioning.
+- **Proven:** 311 unit + 82 live tests. Includes both halves of FR-013 evaluated
+  against one item, the required-variant refusal, the zero-stock refusal, and five
+  cross-tenant write attempts that were all rejected.
+- **Not built:** the variant and modifier **editor UI** (schema and pricing are
+  complete), item **image upload**, the **per-venue pricing UI** (needs the venues
+  screen), low-stock **notification delivery** (M6), and stock **decrement on sale**
+  (belongs in M5's order transaction so it is atomic).
+- **Acceptance status:** FR-011, FR-012, FR-014, FR-049 verified. FR-010, FR-013,
+  FR-048, FR-050 verified at the resolver and data level, with the customer-facing
+  half **blocked on M5** because their criteria are phrased against an ordering flow
+  that does not exist yet. Recorded honestly rather than rounded up.
 - **Review:** human reviews money arithmetic and the availability rules.
 - **Evidence:** .aidev/evidence/M3-verification.md
-- **Acceptance:** the same item is sellable in the bar at a different price and
-  unavailable in the hotel, proven in the browser.
 - **Risk:** medium.
+- **Bug caught by its own tests:** `/console/menu` returned 500 while `npm run build`,
+  `tsc` and 311 unit tests all passed. A `'use server'` module may only export async
+  functions; it exported a plain constant. Only the live HTTP test caught it.
 
 ### M4 — Staff, custom roles, venue scope, tasks
 

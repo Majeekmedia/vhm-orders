@@ -79,6 +79,7 @@ export default async function ConsoleOverviewPage() {
   if (!allows(actor, 'report.sales')) notFound();
 
   const canEditMenu = allows(actor, 'menu.edit');
+  const canAdjustStock = allows(actor, 'stock.adjust');
   const canManageStaff = allows(actor, 'staff.manage');
   const canViewWallet = allows(actor, 'wallet.view');
   const canManageVenues = allows(actor, 'venue.manage');
@@ -155,6 +156,13 @@ export default async function ConsoleOverviewPage() {
               href="/console/menu"
               title="Menu"
               body="Categories, items, variants and modifiers."
+            />
+          )}
+          {canAdjustStock && (
+            <ConsoleCard
+              href="/console/stock"
+              title="Stock"
+              body="Levels, adjustments and the full audit history."
             />
           )}
           {canManageVenues && (
