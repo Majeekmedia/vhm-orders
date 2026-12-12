@@ -48,16 +48,19 @@ Not yet needed (M8): `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`,
 > chat. Rotate them in Supabase before you paste the new values here, and use the
 > **new** ones in Vercel.
 
-## 3. Add the domains (you)
+## 3. Add the domain (you)
 
 Vercel → **orders project** → **Settings → Domains**:
 
 | Domain to add | Purpose |
 |---|---|
 | `order.vhm.ng` | This platform's own landing page |
-| `*.order.vhm.ng` | Every tenant site (`zema.order.vhm.ng`) |
 
-**Add only these two.** Do **not** add `vhm.ng` or `www.vhm.ng` here.
+**At launch, add only `order.vhm.ng`.** Tenant subdomains (`zema.order.vhm.ng`) are
+added individually as each business is provisioned — it is a single CNAME and a single
+Vercel domain entry per tenant. See step 4 for why the wildcard is deferred.
+
+Do **not** add `vhm.ng` or `www.vhm.ng` here.
 
 ### Which host serves what — the whole picture
 
@@ -67,16 +70,14 @@ Vercel → **orders project** → **Settings → Domains**:
 | `community.vhm.ng` | **existing Vercel project — leave alone** | Property management platform |
 | `order.vhm.ng` | orders project | This platform's landing page |
 | `admin.order.vhm.ng` | orders project | Super admin console |
-| `*.order.vhm.ng` | orders project | Tenant ordering sites |
+| `<slug>.order.vhm.ng` | orders project | Tenant sites — one domain entry each |
 
 The orders platform owns **only its own namespace**. `vhm.ng` is the company's
 front door and already serves a marketing site; claiming it here would silently
 replace that page with an ordering-platform shell. The middleware enforces the same
 rule — `vhm.ng` resolves to `unknown` in this app and is never a tenant.
 
-Vercel will show the DNS records it wants. **Do not add them in Cloudflare yet** —
-step 4 covers that, and adding them out of order leaves every subdomain pointing at
-nothing.
+Vercel will show the DNS record it wants. Add it in Cloudflare as described in step 4.
 
 ## 4. Cloudflare DNS (you) — add AFTER step 3
 
@@ -101,87 +102,70 @@ Vercel. Unless every record is recreated there first, the moment the change
 propagates, **both of those live products stop resolving.** That is an outage of
 two working sites to deploy a third.
 
-### Why the wildcard shows no CNAME option
+### Why the wildcard is deferred — and what to do instead at launch
 
-This is a documented Vercel limitation, not a mistake in this runbook. From Vercel's
-domain docs:
+**Do not add `*.order.vhm.ng` for launch.** Ship with per-tenant subdomains instead.
 
-> *"Vercel needs access to DNS challenges to issue and renew wildcard certificates.
-> Use the nameservers method, or delegate certificate validation if you can't change
-> your domain's nameservers."*
+A wildcard certificate needs a **DNS-01 challenge** that Vercel must write. Cloudflare
+owns the zone, so Vercel cannot write it, and therefore offers no CNAME option — only
+a full nameserver migration (which would move the entire `vhm.ng` zone and take the
+company landing page and `community.vhm.ng` down).
 
-A wildcard certificate requires a **DNS-01 challenge**: Vercel must write a
-`_acme-challenge` TXT record. Cloudflare owns the zone, so Vercel cannot write it.
-A plain CNAME would route traffic but the certificate could never be issued — which
-is why Vercel does not offer it.
+Vercel's documented workaround is delegating `_acme-challenge.order.vhm.ng` to Vercel's
+nameservers. It works, but it introduces a record set that silently breaks certificate
+renewal if anyone ever tidies it away — and renewal failures surface weeks later as
+expired-certificate errors on live tenant sites.
 
-**The supported path that keeps Cloudflare** is *delegating certificate validation*:
-give Vercel control of one small subdomain and nothing else.
+**The wildcard is a scale optimisation, not a launch requirement.** With one client and
+a handful of venues, adding each tenant hostname individually is simpler, uses the
+pattern already proven on this domain, and has nothing to break later.
 
-### Step 4a — enable Vercel DNS management (in Vercel, not Cloudflare)
+#### What to do instead — one CNAME per tenant
 
-1. Vercel team **Domains** page → select `vhm.ng` → **DNS Records** tab →
-   **Set up Vercel DNS**.
-2. **Keep your nameservers at Cloudflare.** This step only lets Vercel manage the
-   delegated challenge zone; it does not move the domain.
-
-### Step 4b — the records to add in Cloudflare
-
-> **Names are relative to the `vhm.ng` zone.** The wildcard is `*.order.vhm.ng`, so
-> the challenge is delegated one level deeper than Vercel's own example (which
-> assumes `*.acme.com` at the apex).
+For each business, add its hostname in Cloudflare:
 
 | Type | Name | Value | Proxy |
 |---|---|---|---|
-| `NS` | `_acme-challenge.order` | `ns1.vercel-dns.com.` | n/a (NS is never proxied) |
-| `NS` | `_acme-challenge.order` | `ns2.vercel-dns.com.` | n/a |
-| `CNAME` | `*` | `e69b0dd0b30b5e11.vercel-dns-017.com` | **DNS only (grey)** |
+| `CNAME` | `zema.order` | `e69b0dd0b30b5e11.vercel-dns-017.com` | Orange or grey |
+| `CNAME` | `grand-hotel.order` | `e69b0dd0b30b5e11.vercel-dns-017.com` | Orange or grey |
 
-If Cloudflare rejects the short name, use the full name
-`_acme-challenge.order.vhm.ng`. Keep the trailing dots on the NS values.
+Then add the same hostname in Vercel → **Settings → Domains** as a normal subdomain.
 
-**Use your own project's CNAME target**, not the string above — it is the value
-already proven working for `order.vhm.ng` in your dashboard.
+**Why this works:** it is exactly how `community.vhm.ng` already runs on this domain —
+a single subdomain CNAME to Vercel, certificate issued normally, Cloudflare proxy
+enabled, in production. Nothing new is being invented.
 
-**What these do:**
+**Scale limit:** 50 custom domains per project on the Hobby plan. That is 50 tenants
+before the wildcard becomes necessary.
 
-- The two `NS` records delegate **certificate validation only**. They do not route
-  tenant traffic.
-- The `*` **CNAME** routes all tenant traffic to Vercel.
-- `order.vhm.ng` keeps its own existing CNAME, which always wins over the wildcard.
+**When to revisit:** once you have enough tenants that adding a record each time is
+genuinely painful (roughly 20+), switch to the wildcard with `_acme-challenge`
+delegation. Documented below for that day, not for now.
 
-### Why DNS-only (grey cloud) on the `*` record
+#### Wildcard method (phase 2 — read only when you need it)
 
-The wildcard certificate is validated through the delegated `_acme-challenge` zone.
-Cloudflare's proxy sits in front of the `*` record and can interfere with validation
-and with Vercel's TLS termination. Grey cloud removes that interference.
+> **Cloudflare stays authoritative. Do not migrate nameservers.**
 
-Your existing records stay proxied — proxy is fine for single hostnames with
-already-issued certificates. It is specifically the new wildcard that must be grey
-until its certificate exists. Once Vercel reports **Valid Configuration** and
-`https://test.order.vhm.ng` serves over HTTPS, you may re-enable proxy and retest
-immediately.
+1. Vercel team **Domains** → `vhm.ng` → **DNS Records** tab → **Set up Vercel DNS**.
+   **Keep nameservers at Cloudflare.** If Vercel shows a *"Prepare records — copy any
+   existing DNS records to Vercel"* screen, that is the **full migration wizard** and is
+   **not** the step you want; back out of it. It prepares the zone for a nameserver move.
+2. Add in **Cloudflare only** (never in Vercel's DNS editor — those records are inert
+   while Cloudflare is authoritative):
 
-### ⚠️ Maintenance note — do not delete these records later
+   | Type | Name | Value | Proxy |
+   |---|---|---|---|
+   | `NS` | `_acme-challenge.order` | `ns1.vercel-dns.com.` | n/a |
+   | `NS` | `_acme-challenge.order` | `ns2.vercel-dns.com.` | n/a |
+   | `CNAME` | `*` | `<project>.vercel-dns-017.com` | **DNS only (grey)** |
 
-While `_acme-challenge.order.vhm.ng` is delegated to Vercel, no other provider can
-issue a wildcard certificate for that name. That is acceptable here because only
-this project serves `*.order.vhm.ng`.
-
-The real risk is future tidying: if someone removes those NS records believing they
-are stray, certificates stop renewing silently and tenant sites break **at expiry**,
-weeks later, with no obvious cause. Vercel's docs warn about exactly this. If you
-ever need to move off this method, migrate to full subdomain delegation
-(`NS order → ns1/ns2.vercel-dns.com`) rather than simply deleting the records.
+3. Never delete the two `NS` records. They validate certs only and do not route
+   traffic, but removing them stops renewals silently.
 
 **Leave every existing record exactly as it is** — the apex `vhm.ng`, `www`,
 `community`, and anything else already there. A wildcard is matched *last*:
 Cloudflare resolves the most specific record first, so `community.vhm.ng` keeps
 going to the property platform.
-
-> **Why `*` alone is not enough for the landing page.** A wildcard does not match a
-> second-level name unless a specific record exists. That is why `order` needs its
-> own record rather than relying on `*`.
 
 **Do not touch the existing `community` record.** It must keep resolving to the
 property platform.
@@ -215,24 +199,31 @@ curl.exe -s https://<project>.vercel.app/api/health
 curl.exe -sI https://order.vhm.ng
 curl.exe -sI https://admin.order.vhm.ng
 
-# Wildcard: proves tenant resolution AND that the certificate covers the wildcard
-curl.exe -sI https://test.order.vhm.ng
-
-# These must all be 404
+# These must all be 404 — the app refuses hosts it does not own
 curl.exe -sI https://evilorder.vhm.ng
 curl.exe -sI https://www.order.vhm.ng
 curl.exe -sI https://community.order.vhm.ng
 ```
 
-Expected: first four **200**, last three **404**. If a reserved host returns 200,
+Expected: first three **200**, last three **404**. If a reserved host returns 200,
 tenant isolation is broken and the deploy must be rolled back.
 
-**Certificate check** — the wildcard cert must cover the tenant host:
+**Certificate check** — `order.vhm.ng` must serve valid TLS:
 
 ```powershell
-# Should report the certificate subject/SAN covering *.order.vhm.ng, not an error
-curl.exe -svI https://test.order.vhm.ng 2>&1 | Select-String "subject|issuer|SSL"
+curl.exe -svI https://order.vhm.ng 2>&1 | Select-String "subject|issuer|SSL"
 ```
+
+**When you add the first tenant**, verify its hostname the same way before sharing
+the QR code:
+
+```powershell
+curl.exe -sI https://zema.order.vhm.ng
+curl.exe -svI https://zema.order.vhm.ng 2>&1 | Select-String "subject|issuer"
+```
+
+Both must return 200 with a valid certificate. Do not print QR codes until this
+passes — a QR code pointing at a broken site is a printed apology.
 
 ## 7. Confirm nothing else was disturbed
 
