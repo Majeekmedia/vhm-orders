@@ -8,7 +8,7 @@
 ## Tally
 
 ```
-passed: 7 · failed: 0 · blocked: 0
+passed: 11 · failed: 0 · blocked: 0
 ```
 
 ## What was built
@@ -32,6 +32,10 @@ Available as `npm run db:backup`, `npm run db:verify-restore`, `npm run db:push`
 | 5 | Row counts match live data | identical | see below | passed |
 | 6 | Scratch database removed | gone | dropped | passed |
 | 7 | **Migration aborts when backup fails** | no schema change | `MIGRATION ABORTED`, exit 1, database untouched | passed |
+| 8 | Prune defaults to dry run | nothing deleted | `DRY RUN` printed | passed |
+| 9 | Prune never deletes the only backup | kept | `Nothing to delete` | passed |
+| 10 | Prune never deletes a protected label | kept | 12/12 survived at 90 days | passed |
+| 11 | **Production drill fingerprint detects a changed value** | hash differs, count same | differed | passed |
 
 ### Restore row-count comparison
 
@@ -110,15 +114,67 @@ schema migrations themselves.
 | Restore verified | yes, row counts match |
 | Backups git-ignored | yes, verified with `git check-ignore` |
 | Migration gate proven failing | yes |
-| Scheduled/automatic backups | **not yet** — manual and pre-migration only |
+| Retention policy | yes, with a no-delete safety floor |
+| Production restore drill | **passed** — 10 tables matched by count and content hash |
+| Scheduled/automatic backups | **not yet** — manual and pre-migration only (client deferred) |
+
+## Retention policy
+
+`npm run db:prune` — dry run by default; deleting requires `--apply`.
+
+Rules, in priority order, each tested:
+
+| Rule | Why | Test result |
+|---|---|---|
+| Dry run unless `--apply` | Deleting backups is irreversible | prints `DRY RUN — nothing will be deleted` |
+| Never delete the newest N (`--keep`, default 10) | The most recent backup is the one you reach for | with 16 dumps, 6 deleted, 10 kept |
+| Never delete the only backup | A retention bug must not empty the folder | `--keep 1 --days 1` on a single dump: `Nothing to delete` |
+| Never delete a protected label (`pre-migration`, `manual`, `pre-release`) | A labelled dump is a deliberate checkpoint | 12 dumps at 90 days old all survived |
+| Only files matching our own naming pattern | A broad glob could match migrations | regex is `vhm-orders_<date>_<time>_<label>.dump` |
+| Assert the newest is not in the delete set | The whole script exists to protect backups | would abort with exit 1 if it ever happened |
+
+## Production restore drill
+
+`npm run db:drill` — the check that a scratch restore of a fresh dump cannot make:
+**does the backup contain the data you would actually lose?**
+
+It fingerprints the **live** database (read-only), restores the archive into a
+scratch database, fingerprints the restored copy, and compares **content hashes**,
+not just row counts.
+
+```
+Table                 live  restored  match
+businesses              1         1  yes
+roles                   5         5  yes
+role_permissions       60        60  yes
+business_members        0         0  yes
+venues                  0         0  yes
+service_points          0         0  yes
+short_links             0         0  yes
+platform_admins         1         1  yes
+signup_requests         0         0  yes
+audit_log              16        16  yes
+DRILL PASSED: the backup restores to byte-identical data.
+```
+
+Each drill appends a dated entry to `.aidev/evidence/restore-drill-log.md`, so the
+history of proven restores is a file rather than a memory.
+
+### Why hashes and not counts
+
+A count-only comparison passes when the wrong rows are present in the right number.
+`tests/db/drill-sensitivity.test.ts` proves the fingerprint is sensitive: it renames
+one business, then asserts the **row count is unchanged** while the **hash differs**.
+Without that test the drill's "match" column would be decoration.
+
+The fingerprint sorts rows before hashing (`string_agg(h, '' order by h)`) so
+physical row order cannot produce a false mismatch.
 
 ## Not yet done
 
-- **No scheduled backups.** Backups happen before migrations and on request. A daily
-  automatic backup to Supabase Storage or off-site is not built.
-- **No retention policy.** Old dumps are never pruned, so `backups/` grows without
-  limit.
+- **No scheduled backups.** Backups happen before migrations and on request. The
+  client has deferred this deliberately.
 - **`auth.users` is outside the dump**, so a full disaster recovery has a gap that is
   documented above but not yet automated.
-- Restore has been verified into a scratch database, **not** exercised against
-  production as a drill.
+- The drill has been exercised repeatedly against the live dataset, but not during an
+  actual outage.

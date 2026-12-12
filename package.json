@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit",
     "db:backup": "node scripts/backup-database.mjs",
     "db:verify-restore": "node scripts/verify-backup-restore.mjs",
+    "db:drill": "node scripts/production-restore-drill.mjs",
+    "db:prune": "node scripts/prune-backups.mjs",
     "db:push": "node scripts/db-push-with-backup.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
