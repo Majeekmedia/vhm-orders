@@ -8,11 +8,16 @@
 ## Tally
 
 ```
-passed: 218 · failed: 0 · blocked: 0
+passed: 225 · failed: 0 · blocked: 0
 ```
 
-199 unit tests + 19 live database tests. The end-to-end storefront check is
-recorded separately below and is not counted in the tally.
+249 unit tests + 53 live database tests, re-run 2026-12-12 after the provisioning
+form and branding editor were added. This replaces an earlier tally (218) that
+covered M2 only, before the remainder was delivered.
+
+**Superseded sections below** were written before the M2 remainder existed and are
+kept unchanged as a record of what was true then. The new work is in
+*Results — M2 remainder*.
 
 ## Results — authorisation (the control everything else depends on)
 
@@ -63,6 +68,65 @@ so an unauthorised user asking about another tenant's record cannot distinguish
 | 15 | One active alias per key | partial index | second rejected | rejected | passed |
 | 16 | Disabled alias frees its key | partial index | reuse allowed | allowed | passed |
 | 17 | Atomic hit counter | function | 3 calls → 3 | 3 | passed |
+
+## Results — M2 remainder: provisioning form and branding editor
+
+These were deferred from M2 with the note that they "need an authenticated owner
+console, which M4 now provides". M4 delivered it, so they are delivered now.
+
+Test file: `tests/db/m2-remainder.test.ts` — real server, real session, real HTTP,
+and a real database write. Run 2026-12-12.
+
+| # | Test | Level | Expected | Actual | Status |
+|---|---|---|---|---|---|
+| 1 | Signed out, `/console/branding` | HTTP | **404**, not a redirect | 404 | passed |
+| 2 | Signed out, `/admin/businesses/new` | HTTP | **404**, not a redirect | 404 | passed |
+| 3 | Signed in as owner, branding editor renders | HTTP | 200 with Save draft + Publish | 200 | passed |
+| 4 | Exactly three menu layouts offered (FR-008) | HTTP | grid, list, featured | exactly those | passed |
+| 5 | Customer site still serves the published theme | HTTP | published colour present | `#0b3d2e` | passed |
+| 6 | Mandatory VHM attribution survives (FR-009) | HTTP | "Village Headmaster" present | present | passed |
+| 7 | Hostile colour value never reaches customer HTML | HTTP + DB | fallback colour, no injection | `#0f172a`, no `evil.test` | passed |
+
+### Test 7 — how a vacuous pass was ruled out
+
+The first version of this test wrote a hostile value, then asserted the hostile value
+was absent from the page and the default colour was present. **It passed — and it
+would also have passed if the write had silently failed**, because the previous
+theme also renders `#0f172a` for an invalid colour.
+
+That is the false-completion trap in test form. It was fixed by adding a **valid
+marker** to the same write (`tagline: 'hostile-write-marker'`) and asserting the
+marker appears in the served HTML *before* asserting the injection does not. The
+marker proves the row under test is the row just written. Re-run: still green, and
+now for the right reason.
+
+### Why branding validation lives in a pure module
+
+`lib/branding.ts` takes a JSON blob and returns a validated theme or field-keyed
+errors, with no database access. That makes 24 injection and fallback cases testable
+in under two seconds, and means the editor, the save action and the publish action
+all validate through **one** implementation rather than three that can drift.
+
+Two classes of bug it prevents:
+
+- **Injection.** `primaryColor` is interpolated into CSS custom properties and
+  `logoUrl` into an `<img src>`. Only `#rrggbb` and `https://` (or root-relative)
+  are accepted, so `red; background-image: url(...)` and `javascript:` are refused
+  rather than escaped-and-hoped.
+- **Half-published edits.** `branding` is the draft; `published_branding` is what
+  customers see. Save writes the draft only. Publish copies and bumps
+  `theme_version`. An owner cannot accidentally show customers a half-finished theme.
+
+### Draft and publish, seen in the data
+
+```
+businesses.branding            -- draft, what the editor shows
+businesses.published_branding  -- what lookupTenant() serves to customers
+businesses.theme_version       -- incremented on publish only
+```
+
+`lookupTenant()` reads `published_branding` and falls back to `branding` only when
+nothing has ever been published, so a brand-new tenant is not blank.
 
 ## End-to-end provisioning (manual, live)
 

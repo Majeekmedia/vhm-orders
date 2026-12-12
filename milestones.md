@@ -61,13 +61,17 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 - **Status:** done
 - **Delivered:** tenant resolution by host and by path, slug rules, tenancy schema
   with RLS, canonical URLs (FR-002a), short share links (FR-006a), the permission
-  layer, the provisioning plan and executor, and a live branded storefront —
-  `/zema` renders a real business with 5 roles and 60 permissions.
-- **Deferred to a later slice, not silently dropped:** the super-admin provisioning
-  **form**, the branding **editor** with preview/publish, and the three menu layouts
-  (FR-008). All three need an authenticated owner console, which M4 now provides;
-  building them before auth would have meant retrofitting access control onto
-  working forms, which is the expensive order.
+  layer, the provisioning plan and executor, a live branded storefront, the
+  super-admin provisioning **form** at `/admin/businesses/new`, and the branding
+  **editor** with draft/publish at `/console/branding` including all three menu
+  layouts (FR-008).
+- **Delivered later, same milestone:** the provisioning form and branding editor
+  were deferred on the grounds that they "need an authenticated owner console, which
+  M4 now provides." That was correct: both were built once `/console` existed, and
+  both are proven by `tests/db/m2-remainder.test.ts` against a real session.
+- **Not built, and said so:** an image upload widget for the logo. The editor takes
+  an `https://` URL. Uploading needs storage credentials and a signed-URL flow,
+  which is its own task rather than a hidden gap.
 - **Requirements:** FR-001, FR-002, FR-003, FR-004, FR-005, FR-006, FR-007,
   FR-008, FR-009
 - **Files:** `middleware.ts`, `lib/tenant.ts`, `lib/tenant-headers.ts`,

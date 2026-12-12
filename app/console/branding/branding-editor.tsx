@@ -1,0 +1,525 @@
+'use client';
+
+/**
+ * Branding editor (FR-007, FR-008).
+ *
+ * Three deliberate choices:
+ *
+ * 1. **Live preview.** Colours are hard to judge as hex codes. The preview updates
+ *    as the owner types, so they choose by looking rather than by imagining.
+ *
+ * 2. **Errors are inline and linked.** Per the UX rules: each invalid field gets a
+ *    message below it connected by `aria-describedby`, and a summary at the top takes
+ *    focus after a failed submit so a keyboard or screen-reader user is not left
+ *    hunting for what went wrong.
+ *
+ * 3. **Save and publish are separate buttons with separate promises.** Save says
+ *    "customers still see the published version". Publish says "customers now see
+ *    this". Conflating them would make the risky action the default one.
+ */
+
+import { useActionState, useMemo, useState } from 'react';
+import {
+  DEFAULT_BRANDING,
+  LAYOUT_LABELS,
+  MENU_LAYOUTS,
+  contrastRatio,
+  type BrandingDraft,
+  type MenuLayout,
+} from '@/lib/branding';
+import { publishAction, saveDraftAction, type BrandingFormState } from './actions';
+
+const initialState: BrandingFormState = { status: 'idle', message: null, errors: {} };
+
+interface BrandingEditorProps {
+  readonly businessName: string;
+  readonly businessSlug: string;
+  readonly initialDraft: BrandingDraft;
+  /** Null when nothing has ever been published. */
+  readonly published: BrandingDraft | null;
+  readonly themeVersion: number;
+}
+
+export function BrandingEditor({
+  businessName,
+  businessSlug,
+  initialDraft,
+  published,
+  themeVersion,
+}: BrandingEditorProps) {
+  const [saveState, save, saving] = useActionState(saveDraftAction, initialState);
+  const [publishState, publish, publishing] = useActionState(publishAction, initialState);
+
+  const [draft, setDraft] = useState<BrandingDraft>(initialDraft);
+
+  const update = <K extends keyof BrandingDraft>(key: K, value: BrandingDraft[K]) =>
+    setDraft((previous) => ({ ...previous, [key]: value }));
+
+  // Client-side contrast warning so the owner sees the problem while choosing,
+  // not after submitting. The server check is still the authority.
+  const contrast = useMemo(
+    () => contrastRatio(draft.secondaryColor, draft.primaryColor),
+    [draft.secondaryColor, draft.primaryColor],
+  );
+  const contrastWarning = draft.tagline !== '' && contrast < 3;
+
+  // The most recent action result wins. Both actions write to the same fields, so
+  // showing a stale "saved" under a fresh error would be misleading.
+  const state = publishState.status !== 'idle' ? publishState : saveState;
+  const hasErrors = Object.keys(state.errors).length > 0;
+
+  const changedFromPublished =
+    published !== null &&
+    (published.primaryColor !== draft.primaryColor ||
+      published.secondaryColor !== draft.secondaryColor ||
+      published.tagline !== draft.tagline ||
+      published.logoUrl !== draft.logoUrl ||
+      published.menuLayout !== draft.menuLayout);
+
+  return (
+    <div style={{ display: 'grid', gap: '2rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <Preview draft={draft} businessName={businessName} />
+
+      {hasErrors && (
+        // Focusable so a failed submit can move focus here; each item links to its
+        // field. Visual-only summaries strand screen-reader users.
+        <div
+          role="alert"
+          tabIndex={-1}
+          id="error-summary"
+          style={{
+            padding: '0.875rem 1rem',
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            borderRadius: 8,
+            color: '#991b1b',
+            fontSize: '0.875rem',
+          }}
+        >
+          <strong style={{ display: 'block', marginBottom: '0.375rem' }}>
+            There is a problem
+          </strong>
+          <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
+            {Object.entries(state.errors).map(([field, message]) => (
+              <li key={field}>
+                <a href={`#${field}`} style={{ color: '#991b1b' }}>
+                  {message}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <form action={save} style={{ display: 'grid', gap: '1.25rem' }}>
+        <Field
+          id="primaryColor"
+          label="Primary colour"
+          hint="The header background on your customer site."
+          error={state.errors['primaryColor']}
+        >
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <input
+              type="color"
+              aria-label="Pick primary colour"
+              value={draft.primaryColor}
+              onChange={(event) => update('primaryColor', event.target.value)}
+              style={{ width: 44, height: 40, padding: 2, border: '1px solid #cbd5e1', borderRadius: 6 }}
+            />
+            <input
+              id="primaryColor"
+              name="primaryColor"
+              value={draft.primaryColor}
+              onChange={(event) => update('primaryColor', event.target.value)}
+              aria-describedby={
+                state.errors['primaryColor'] ? 'primaryColor-error' : 'primaryColor-hint'
+              }
+              aria-invalid={state.errors['primaryColor'] ? true : undefined}
+              style={inputStyle(Boolean(state.errors['primaryColor']))}
+            />
+          </div>
+        </Field>
+
+        <Field
+          id="secondaryColor"
+          label="Secondary colour"
+          hint="Used for text on the header, including your tagline."
+          error={state.errors['secondaryColor']}
+        >
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <input
+              type="color"
+              aria-label="Pick secondary colour"
+              value={draft.secondaryColor}
+              onChange={(event) => update('secondaryColor', event.target.value)}
+              style={{ width: 44, height: 40, padding: 2, border: '1px solid #cbd5e1', borderRadius: 6 }}
+            />
+            <input
+              id="secondaryColor"
+              name="secondaryColor"
+              value={draft.secondaryColor}
+              onChange={(event) => update('secondaryColor', event.target.value)}
+              aria-describedby={
+                state.errors['secondaryColor'] ? 'secondaryColor-error' : 'secondaryColor-hint'
+              }
+              aria-invalid={state.errors['secondaryColor'] ? true : undefined}
+              style={inputStyle(Boolean(state.errors['secondaryColor']))}
+            />
+          </div>
+          {contrastWarning && !state.errors['secondaryColor'] && (
+            <p style={{ margin: '0.375rem 0 0', fontSize: '0.8125rem', color: '#b45309' }}>
+              Contrast is {contrast.toFixed(1)}:1. Your tagline may be hard to read.
+            </p>
+          )}
+        </Field>
+
+        <Field
+          id="tagline"
+          label="Tagline"
+          hint="Optional. One short line under your business name."
+          error={state.errors['tagline']}
+        >
+          <input
+            id="tagline"
+            name="tagline"
+            value={draft.tagline}
+            maxLength={120}
+            placeholder="Fresh from the grill, every day"
+            onChange={(event) => update('tagline', event.target.value)}
+            aria-describedby={state.errors['tagline'] ? 'tagline-error' : 'tagline-hint'}
+            aria-invalid={state.errors['tagline'] ? true : undefined}
+            style={inputStyle(Boolean(state.errors['tagline']))}
+          />
+          <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+            {draft.tagline.length}/120
+          </p>
+        </Field>
+
+        <Field
+          id="logoUrl"
+          label="Logo address"
+          hint="An https:// link to a square image, or leave blank for no logo."
+          error={state.errors['logoUrl']}
+        >
+          <input
+            id="logoUrl"
+            name="logoUrl"
+            type="url"
+            value={draft.logoUrl ?? ''}
+            placeholder="https://example.com/logo.png"
+            onChange={(event) => update('logoUrl', event.target.value === '' ? null : event.target.value)}
+            aria-describedby={state.errors['logoUrl'] ? 'logoUrl-error' : 'logoUrl-hint'}
+            aria-invalid={state.errors['logoUrl'] ? true : undefined}
+            style={inputStyle(Boolean(state.errors['logoUrl']))}
+          />
+        </Field>
+
+        <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
+          <legend style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+            Menu layout
+          </legend>
+          <div style={{ display: 'grid', gap: '0.5rem' }}>
+            {MENU_LAYOUTS.map((layout) => (
+              <label
+                key={layout}
+                style={{
+                  display: 'flex',
+                  gap: '0.625rem',
+                  alignItems: 'flex-start',
+                  padding: '0.625rem 0.75rem',
+                  border: `1px solid ${draft.menuLayout === layout ? '#2563eb' : '#e2e8f0'}`,
+                  borderRadius: 8,
+                  background: draft.menuLayout === layout ? '#eff6ff' : '#ffffff',
+                  cursor: 'pointer',
+                  fontSize: '0.875rem',
+                }}
+              >
+                <input
+                  type="radio"
+                  name="menuLayout"
+                  value={layout}
+                  checked={draft.menuLayout === layout}
+                  onChange={() => update('menuLayout', layout as MenuLayout)}
+                  style={{ marginTop: 2 }}
+                />
+                <span>{LAYOUT_LABELS[layout]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <SubmitButton pending={saving} variant="secondary">
+            {saving ? 'Saving…' : 'Save draft'}
+          </SubmitButton>
+          <SubmitButton pending={publishing} variant="primary" formAction={publish}>
+            {publishing ? 'Publishing…' : 'Publish'}
+          </SubmitButton>
+        </div>
+
+        {state.message !== null && (
+          <p
+            role="status"
+            style={{
+              margin: 0,
+              padding: '0.75rem 1rem',
+              borderRadius: 8,
+              fontSize: '0.875rem',
+              background:
+                state.status === 'error'
+                  ? '#fef2f2'
+                  : state.status === 'published'
+                    ? '#f0fdf4'
+                    : '#eff6ff',
+              border: `1px solid ${
+                state.status === 'error'
+                  ? '#fecaca'
+                  : state.status === 'published'
+                    ? '#bbf7d0'
+                    : '#bfdbfe'
+              }`,
+              color:
+                state.status === 'error'
+                  ? '#991b1b'
+                  : state.status === 'published'
+                    ? '#166534'
+                    : '#1e40af',
+            }}
+          >
+            {state.message}
+          </p>
+        )}
+      </form>
+
+      <section style={{ fontSize: '0.8125rem', color: '#475569' }}>
+        <h2 style={{ fontSize: '0.9375rem', color: '#0f172a', margin: '0 0 0.5rem' }}>
+          What customers see right now
+        </h2>
+        {published === null ? (
+          <p style={{ margin: 0 }}>
+            Nothing has been published yet, so customers see the default VHM theme.
+          </p>
+        ) : (
+          <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
+            <li>
+              Colours{' '}
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: 12,
+                  height: 12,
+                  borderRadius: 3,
+                  background: published.primaryColor,
+                  border: '1px solid #cbd5e1',
+                  verticalAlign: 'middle',
+                }}
+              />{' '}
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: 12,
+                  height: 12,
+                  borderRadius: 3,
+                  background: published.secondaryColor,
+                  border: '1px solid #cbd5e1',
+                  verticalAlign: 'middle',
+                }}
+              />
+            </li>
+            <li>Tagline: {published.tagline === '' ? '(none)' : published.tagline}</li>
+            <li>Layout: {published.menuLayout}</li>
+            <li>Theme version: {themeVersion}</li>
+          </ul>
+        )}
+        {changedFromPublished && (
+          <p style={{ margin: '0.625rem 0 0', color: '#b45309', fontWeight: 600 }}>
+            You have unpublished changes. Customers still see the version above.
+          </p>
+        )}
+        <p style={{ margin: '0.625rem 0 0' }}>
+          Customer site:{' '}
+          <a href={`/${businessSlug}`} style={{ color: '#1d4ed8' }}>
+            /{businessSlug}
+          </a>
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function inputStyle(invalid: boolean): React.CSSProperties {
+  return {
+    padding: '0.625rem 0.75rem',
+    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    borderRadius: 6,
+    fontSize: '0.9375rem',
+    width: '100%',
+    fontFamily: 'inherit',
+  };
+}
+
+interface FieldProps {
+  readonly id: string;
+  readonly label: string;
+  readonly hint: string;
+  readonly error: string | undefined;
+  readonly children: React.ReactNode;
+}
+
+function Field({ id, label, hint, error, children }: FieldProps) {
+  return (
+    <div style={{ display: 'grid', gap: '0.375rem' }}>
+      <label htmlFor={id} style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+        {label}
+      </label>
+      {children}
+      {/* The hint and the error are separate nodes so a screen reader reads the
+          hint while typing and the error after a failed submit, never both at once. */}
+      {error === undefined ? (
+        <p id={`${id}-hint`} style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+          {hint}
+        </p>
+      ) : (
+        <p id={`${id}-error`} style={{ margin: 0, fontSize: '0.8125rem', color: '#dc2626' }}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function SubmitButton({
+  children,
+  variant,
+  formAction,
+  pending,
+}: {
+  children: React.ReactNode;
+  variant: 'primary' | 'secondary';
+  formAction?: (formData: FormData) => void;
+  pending: boolean;
+}) {
+  return (
+    <button
+      type="submit"
+      formAction={formAction}
+      disabled={pending}
+      style={{
+        padding: '0.6875rem 1.125rem',
+        borderRadius: 6,
+        fontSize: '0.9375rem',
+        fontWeight: 600,
+        cursor: pending ? 'not-allowed' : 'pointer',
+        border: variant === 'primary' ? 'none' : '1px solid #cbd5e1',
+        background: variant === 'primary' ? '#2563eb' : '#ffffff',
+        color: variant === 'primary' ? '#ffffff' : '#0f172a',
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * The live preview.
+ *
+ * Rendered with inline styles computed from the draft, which mirrors how the real
+ * storefront applies the theme. It is deliberately not an iframe: an iframe of the
+ * real site would be blocked by the auth cookie and would show the *published*
+ * theme, which is the wrong thing to preview.
+ */
+function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: string }) {
+  return (
+    <section aria-label="Preview of your customer site">
+      <p style={{ margin: '0 0 0.5rem', fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        Preview
+      </p>
+      <div
+        style={{
+          border: '1px solid #e2e8f0',
+          borderRadius: 10,
+          overflow: 'hidden',
+          background: '#f8fafc',
+        }}
+      >
+        <div
+          style={{
+            background: draft.primaryColor,
+            color: '#ffffff',
+            padding: '1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.875rem',
+          }}
+        >
+          {draft.logoUrl !== null && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={draft.logoUrl}
+              alt=""
+              width={44}
+              height={44}
+              style={{ borderRadius: 8, objectFit: 'cover', background: '#ffffff' }}
+            />
+          )}
+          <div>
+            <p style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700 }}>{businessName}</p>
+            {draft.tagline !== '' && (
+              <p style={{ margin: '0.1875rem 0 0', fontSize: '0.875rem', color: draft.secondaryColor }}>
+                {draft.tagline}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div style={{ padding: '1rem' }}>
+          <div
+            style={{
+              display: 'grid',
+              gap: '0.5rem',
+              gridTemplateColumns: draft.menuLayout === 'list' ? '1fr' : 'repeat(3, 1fr)',
+            }}
+          >
+            {Array.from({ length: draft.menuLayout === 'list' ? 3 : 6 }).map((_, index) => (
+              <div
+                key={index}
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: 8,
+                  padding: draft.menuLayout === 'list' ? '0.625rem 0.75rem' : '0.75rem',
+                  height: draft.menuLayout === 'featured' && index === 0 ? 92 : undefined,
+                  gridColumn:
+                    draft.menuLayout === 'featured' && index === 0 ? 'span 3' : undefined,
+                }}
+              >
+                <div
+                  style={{
+                    background: draft.primaryColor,
+                    opacity: 0.15,
+                    borderRadius: 4,
+                    height: draft.menuLayout === 'list' ? 8 : 34,
+                    width: draft.menuLayout === 'list' ? '60%' : '100%',
+                    marginBottom: draft.menuLayout === 'list' ? 0 : 8,
+                  }}
+                />
+                <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '80%' }} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '0.875rem 1.25rem',
+            borderTop: '1px solid #e2e8f0',
+            fontSize: '0.75rem',
+            color: draft.secondaryColor,
+          }}
+        >
+          Powered by <strong>Village Headmaster</strong>
+        </div>
+      </div>
+    </section>
+  );
+}

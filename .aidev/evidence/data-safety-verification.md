@@ -59,6 +59,39 @@ Backups are now **two archives per run**, and the drill restores both.
 Users can always sign in again. A hijacked live session is a breach, so session
 material is excluded on purpose, not by oversight.
 
+## Known gap — no off-site copy (OPEN)
+
+**Decision 2026-12-12:** the owner deferred this. Recorded here so it does not
+quietly disappear.
+
+Every backup currently exists in exactly one place: `backups/` on this laptop.
+
+| Protects against | Does NOT protect against |
+|---|---|
+| a bad migration | disk failure |
+| an accidental `DELETE` | theft |
+| a wrong `pg_dump` flag | fire, flood |
+| a coding mistake by an agent | ransomware |
+
+The backup system as built answers "I broke the data". It does not answer "I lost
+the machine". Those are different failures and only the first one is covered.
+
+Size is not the obstacle: a full backup pair is **~0.08 MB**. Cost is effectively
+zero on any provider.
+
+Options assessed:
+
+| Destination | Cost | Setup | Verdict |
+|---|---|---|---|
+| OneDrive (already installed, 5.8 MB used) | free | none | viable now; personal account holding customer password hashes |
+| Private S3 / Cloudflare R2 | ~free at this size | install rclone, create bucket + keys | correct long-term |
+| External drive | one-off | none | protects against disk failure only; requires being plugged in |
+
+Nothing was uploaded. The DB currently holds demo data, but the moment a real
+business is provisioned its data inherits this gap.
+
+**Do not consider data safety complete until this is closed.**
+
 ## Results
 
 | # | Test | Expected | Actual | Status |

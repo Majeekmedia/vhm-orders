@@ -89,15 +89,35 @@ export default async function PlatformConsolePage() {
       </header>
 
       <section>
-        <h2 style={{ fontSize: '1.125rem', marginBottom: '0.75rem' }}>
-          Businesses ({businesses.length})
-        </h2>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            marginBottom: '0.75rem',
+          }}
+        >
+          <h2 style={{ fontSize: '1.125rem', margin: 0 }}>Businesses ({businesses.length})</h2>
+          <Link
+            href="/admin/businesses/new"
+            style={{
+              padding: '0.5rem 0.875rem',
+              background: '#2563eb',
+              color: '#ffffff',
+              borderRadius: 6,
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            New business
+          </Link>
+        </div>
 
         {businesses.length === 0 ? (
           <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
-            No businesses yet. Provisioning UI arrives next; the script
-            <code style={{ margin: '0 0.25rem' }}>scripts/provision-business.mjs</code>
-            works today.
+            No businesses yet. Use <strong>New business</strong> to create the first one.
           </p>
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
