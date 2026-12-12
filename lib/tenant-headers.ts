@@ -16,7 +16,7 @@ export const TENANT_HEADER = 'x-vhm-tenant';
 /** Header carrying the resolved surface kind. */
 export const SURFACE_HEADER = 'x-vhm-surface';
 
-export type Surface = 'tenant' | 'platform' | 'marketing' | 'auth' | 'unknown';
+export type Surface = 'tenant' | 'platform' | 'console' | 'marketing' | 'auth' | 'api' | 'unknown';
 
 /**
  * Build forwarded request headers, dropping any client-supplied tenant headers

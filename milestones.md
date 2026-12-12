@@ -117,17 +117,23 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 - **Requirements:** FR-041, FR-042, FR-043, FR-044, FR-045, FR-046, FR-047,
   NFR-002, NFR-003
 - **Files:** `lib/permissions.ts`, `lib/policy.ts`, `lib/auth.ts`,
-  `lib/rate-limit.ts`, `app/login/**`, `app/admin/page.tsx`,
-  `supabase/migrations/*_m4_member_venues.sql`,
-  `scripts/create-platform-admin.mjs`, `tests/db/auth.test.ts`
+  `lib/rate-limit.ts`, `lib/mfa.ts`, `lib/console-context.ts`,
+  `app/login/**`, `app/admin/**`, `app/console/**`, `proxy.ts`,
+  `supabase/migrations/*_m4_*.sql`, `scripts/create-platform-admin.mjs`,
+  `tests/db/auth.test.ts`, `tests/db/console-signed-in.test.ts`
 - **Delivered so far:** permission catalogue with five presets; policy layer with
   tenant → permission → venue-scope ordering; session resolution that verifies the
   JWT rather than trusting the cookie; sign-in with rate limiting; platform console
-  with an admin guard returning 404 to anonymous visitors; `member_venues` with a
-  cross-tenant trigger.
-- **Still to do:** invites and deactivation (FR-043), shifts (FR-044), checklists
-  and assigned tasks (FR-045–FR-047), a business-owner console distinct from the
-  platform console, and MFA for platform admins.
+  with an admin guard returning 404 to anonymous visitors; MFA enforced for platform
+  admins at the database, not just in the UI; `member_venues` with a cross-tenant
+  trigger; **an owner console at `/console`** that resolves the business from the
+  member's membership row and validates every business switch against that list.
+- **Still to do:** invites and deactivation (FR-043), the role editor UI, shifts
+  (FR-044), checklists and assigned tasks (FR-045–FR-047).
+- **Proven:** 225 unit + 46 live tests, including a real signed-in session asserting
+  that `/console` returns 200 with the member's actual business, and that a forged
+  business-switch request changes nothing. See
+  `.aidev/evidence/M4-verification.md`.
 - **Deliverable:** Custom roles from permission checkboxes with five editable
   presets; invites and deactivation; venue assignment enforced; shifts;
   checklists and assigned tasks with timestamps.

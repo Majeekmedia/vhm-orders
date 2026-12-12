@@ -24,7 +24,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { applyTenantHeaders } from '@/lib/tenant-headers';
-import { resolveHost, resolvePath } from '@/lib/tenant';
+import { CONSOLE_LEGACY_PATHS, resolveHost, resolvePath } from '@/lib/tenant';
 
 const BASE_DOMAIN = process.env.PLATFORM_BASE_DOMAIN ?? 'order.vhm.ng';
 
@@ -122,7 +122,23 @@ async function resolveAndRoute(request: NextRequest): Promise<NextResponse> {
   }
 
   // 2. Marketing host: the tenant may still come from the path.
-  const byPath = resolvePath(request.nextUrl.pathname);
+  const pathname = request.nextUrl.pathname;
+
+  /*
+   * Legacy console paths, handled before path resolution.
+   *
+   * `/dashboard` and `/manage` are reserved, so `resolvePath` would return
+   * `unknown` and 404 them. They are what a user would reasonably try first, so
+   * they redirect instead of dead-ending. Handled here because routing already
+   * lives in the proxy, and a second routing mechanism is a second place to get it
+   * wrong.
+   */
+  const firstSegment = pathname.split('/').filter((part) => part.length > 0)[0] ?? '';
+  if (CONSOLE_LEGACY_PATHS.includes(firstSegment)) {
+    return NextResponse.redirect(new URL('/console', request.url), 308);
+  }
+
+  const byPath = resolvePath(pathname);
 
   if (byPath.kind === 'unknown') {
     return notFound();
@@ -153,6 +169,25 @@ async function resolveAndRoute(request: NextRequest): Promise<NextResponse> {
   if (byPath.kind === 'platform') {
     return NextResponse.next({
       request: { headers: applyTenantHeaders(request.headers, { surface: 'platform' }) },
+    });
+  }
+
+  /*
+   * API routes pass through unchanged.
+   *
+   * No tenant is resolved from the path: an API handler that needs a business reads
+   * it from the session, because a caller could otherwise choose their own tenant by
+   * choosing a URL.
+   */
+  if (byPath.kind === 'api') {
+    return NextResponse.next({
+      request: { headers: applyTenantHeaders(request.headers, { surface: 'api' }) },
+    });
+  }
+
+  if (byPath.kind === 'console') {
+    return NextResponse.next({
+      request: { headers: applyTenantHeaders(request.headers, { surface: 'console' }) },
     });
   }
 

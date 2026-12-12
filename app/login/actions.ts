@@ -17,7 +17,7 @@
 
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
-import { getServerClient } from '@/lib/supabase';
+import { getServerClient, getServiceClient } from '@/lib/supabase';
 import { recordFailedAttempt, clearAttempts, isRateLimited } from '@/lib/rate-limit';
 
 export interface SignInState {
@@ -68,8 +68,50 @@ export async function signInAction(
 
   await clearAttempts(email, ip);
 
-  // Staff land on the console; a tenant-scoped user is redirected by the console
-  // itself once their membership is known. `redirect` throws, so nothing after it
-  // runs — that is intended.
-  redirect('/admin');
+  /*
+   * Where to send them.
+   *
+   * A platform admin belongs at `/admin`; a business owner or manager belongs at
+   * `/console`. The decision is made here, from the database, so the user is not
+   * bounced through a page that 404s at them first.
+   *
+   * Order matters: platform admin is checked first because a VHM staff member may
+   * also hold a business membership, and the platform console is the higher-privilege
+   * surface they signed in for.
+   *
+   * `redirect` throws, so nothing after it runs — that is intended.
+   */
+  const destination = await resolveLandingPage();
+  redirect(destination);
+}
+
+/**
+ * Decide where a freshly signed-in user should land.
+ *
+ * Platform admin is checked first, because a VHM staff member may also hold a
+ * business membership and the platform console is the higher-privilege surface they
+ * signed in for.
+ *
+ * Everyone else goes to `/console`. That page distinguishes "signed in but no
+ * business yet" from "not signed in", so a new staff member sees an explanation
+ * rather than a 404.
+ */
+async function resolveLandingPage(): Promise<string> {
+  const supabase = await getServerClient();
+
+  const { data: auth } = await supabase.auth.getUser();
+  const userId = auth.user?.id;
+  // Should be unreachable: sign-in succeeded a moment ago.
+  if (!userId) return '/login';
+
+  // Service client: RLS would hide the row needed to make this decision.
+  const admin = getServiceClient();
+
+  const { data: platformAdmin } = await admin
+    .from('platform_admins')
+    .select('user_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  return platformAdmin ? '/admin' : '/console';
 }

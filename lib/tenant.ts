@@ -179,7 +179,7 @@ export function resolveHost(
  * at request time, so a row created before a route existed still cannot shadow it.
  */
 export const RESERVED_PATHS: readonly string[] = [
-  'api', 'admin', 'staff', 'manage', 'dashboard', 'account', 'login', 'logout',
+  'api', 'admin', 'console', 'staff', 'manage', 'dashboard', 'account', 'login', 'logout',
   'register', 'signup', 'signin', 'auth', 'callback', 'webhooks', 'cron',
   'health', 'status', 'assets', 'static', 'images', 'favicon.ico', 'robots.txt',
   'sitemap.xml', '_next', 't', 's', 'book', 'bookings', 'order', 'receipt',
@@ -190,12 +190,39 @@ const RESERVED_PATH_SET = new Set(RESERVED_PATHS);
 
 /** Result of resolving a request path to a tenant. */
 export interface ResolvedPath {
-  readonly kind: 'tenant' | 'platform' | 'marketing' | 'auth' | 'unknown';
-  /** Present only when `kind === 'tenant'`. */
+  readonly kind: 'tenant' | 'platform' | 'console' | 'marketing' | 'auth' | 'api' | 'unknown';
+  /**
+   * Present only when `kind === 'tenant'`.
+   *
+   * Absent for `api` deliberately: an API route is not scoped to a business by the
+   * URL. Handlers that need a tenant read it from the session.
+   */
   readonly slug?: string;
   /** The remainder of the path after the slug, always starting with `/`. */
   readonly rest: string;
 }
+
+/**
+ * The business owner / manager console.
+ *
+ * Deliberately a **separate surface from `/admin`**. `/admin` is the *platform*
+ * console for VHM staff, who are cross-tenant by design. Sharing one URL would put
+ * cross-tenant power and single-tenant authority behind the same route, and the
+ * natural next bug is a guard that permits the wrong one.
+ *
+ * The console is tenant-scoped: the business comes from the signed-in user's
+ * membership, never from the URL.
+ */
+export const CONSOLE_PATHS: readonly string[] = ['console'];
+
+/**
+ * Legacy console paths that redirect into the console.
+ *
+ * `/dashboard` and `/manage` are what a user would reasonably try first. They are
+ * reserved so no tenant can claim them, and the proxy redirects them to `/console`
+ * rather than 404-ing. A redirect is friendlier than a dead end and costs nothing.
+ */
+export const CONSOLE_LEGACY_PATHS: readonly string[] = ['dashboard', 'manage'];
 
 /**
  * Paths that belong to the authentication surface.
@@ -247,6 +274,22 @@ export function resolvePath(pathname: string | null | undefined): ResolvedPath {
 
   if (decoded === 'admin') {
     return { kind: 'platform', rest };
+  }
+
+  /*
+   * API routes are a surface of their own.
+   *
+   * `api` is reserved so no tenant can claim it, which means path resolution would
+   * otherwise return `unknown` and 404 every handler — including `/api/health` and,
+   * later, the Paystack webhook. A webhook that 404s is a payment that never
+   * confirms, so this must not be a security-only decision.
+   */
+  if (decoded === 'api') {
+    return { kind: 'api', rest };
+  }
+
+  if (CONSOLE_PATHS.includes(decoded)) {
+    return { kind: 'console', rest };
   }
 
   if (AUTH_PATHS.includes(decoded)) {

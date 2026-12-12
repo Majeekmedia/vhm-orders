@@ -7,10 +7,12 @@
 ## Tally
 
 ```
-passed: 245 · failed: 0 · blocked: 0
+passed: 271 · failed: 0 · blocked: 0
 ```
 
-213 unit tests + 32 live database tests. HTTP checks recorded separately.
+225 unit tests + 46 live database tests, re-run 2026-12-12 after the owner console
+was added. This tally replaces an earlier one (245) that predated the console work;
+the earlier figure was accurate for what existed then and is not counted twice.
 
 ## Results — MFA enforcement for platform admins
 
@@ -128,9 +130,69 @@ businesses: [{"slug":"zema","name":"Zema Global","status":"active"}]
 bootstrap. Both are privilege-escalation bugs. Creating the first admin requires
 shell access and the service-role key.
 
+## Results — owner console with a real session
+
+Every other check in this file tests a module or the database directly. These six
+test the console the way a person uses it: a **real Supabase sign-in**, a **real
+session cookie**, a **real `next start` server** and a **real HTTP request**. Auth is
+not mocked, because a mock would only prove the mock agrees with itself.
+
+Test file: `tests/db/console-signed-in.test.ts`
+
+| # | Test | Level | Expected | Actual | Status |
+|---|---|---|---|---|---|
+| 1 | Signed-out request to `/console` | HTTP | **HTTP 404** | 404 | passed |
+| 2 | Signed-in member requests `/console` | HTTP | **HTTP 200** | 200 | passed |
+| 3 | Console names the member's **actual** business | HTTP + DB | name read from `business_members` appears in HTML | matched | passed |
+| 4 | Business owner requests `/admin` | HTTP | not 200 with console content | 307 → MFA challenge | passed |
+| 5 | **Forged business switch** with a foreign business id | HTTP | cookie unchanged, console still shows original business | unchanged | passed |
+| 6 | Legacy `/dashboard` | HTTP | 308 → `/console` | 308 | passed |
+
+### Test 3 — the name is read independently
+
+The test does not ask the console what business it thinks it is showing. It queries
+`business_members` with the service key to learn the name, then asserts that name is
+present in the served HTML. A console that rendered a hardcoded or default business
+would fail this.
+
+### Test 5 — the one that makes the cookie a preference, not a permission
+
+The switch endpoint accepts a business id from the request body. The test posts
+`00000000-0000-0000-0000-000000000999` — a business the signed-in user has no
+membership in — and asserts two things: no `Set-Cookie` carries that id, and the
+console afterwards still shows the original business.
+
+If the cookie were trusted directly, a user could read another tenant's console by
+editing a cookie. It is instead validated against the membership list on every
+switch, and `getConsoleContext()` re-derives the business from the membership row on
+every render. This is why a stale or forged cookie degrades to "no business" rather
+than the wrong business.
+
+## Results — api surface routing
+
+| # | Test | Level | Expected | Actual | Status |
+|---|---|---|---|---|---|
+| 1 | `/api/health` resolves to the `api` surface | unit | `kind: 'api'` | `api` | passed |
+| 2 | Sub-path preserved | unit | `/webhooks/paystack` | as expected | passed |
+| 3 | `/api/zema` does **not** resolve a tenant | unit | no slug | none | passed |
+| 4 | `/apiary-bar` still resolves as a tenant | unit | slug `apiary-bar` | as expected | passed |
+| 5 | Bare `/api` resolves | unit | `kind: 'api'` | `api` | passed |
+
+**This was a live bug, not a hypothetical one.** `/api/health` returned **404** in
+the production build because `api` was a reserved slug with no surface kind, so
+`resolvePath` fell through to `unknown` and the proxy refused it. It was found by
+the console test above, which waits for `/api/health` before proceeding.
+
+The consequence would have been worse later: the Paystack webhook will live under
+`/api/`. A webhook that 404s is a payment that never confirms, and by then the
+customer's money has already left their account.
+
 ## Corrections made during this milestone
 
-1. **`/login` was 404-ing.** The proxy reserved `login` as a slug but had no surface
+1. **`/api/health` returned 404.** Reserved slug with no surface. Added an `api`
+   surface kind, a passthrough branch in `proxy.ts`, and five tests. Caught by the
+   console test, not by review.
+2. **`/login` was 404-ing.** The proxy reserved `login` as a slug but had no surface
    for it, so it fell through to `unknown`. Added an `auth` surface kind and
    `AUTH_PATHS`; the reserved list still prevents any tenant claiming those names.
 2. **Session refresh would have been skipped on some branches.** The proxy returned
@@ -148,23 +210,49 @@ None.
 
 ## Not yet done
 
-- **No session-based redirect after sign-in to a tenant console.** `signInAction`
-  redirects to `/admin`; a business owner without a platform grant gets a 404 there
-  and has no console of their own yet.
+Still outstanding in M4 proper:
+
+- **Invites and deactivation (FR-043).** Adding a staff member currently requires
+  the service key. There is no invite email, no acceptance flow, no deactivate
+  button.
+- **Shifts (FR-044)**, **checklists and assigned tasks (FR-045–FR-047).**
+- **Role editor UI.** `lib/permissions.ts` and `lib/policy.ts` are complete and
+  tested, but no screen lets an owner build a custom role from checkboxes.
 - Password reset flow beyond Supabase's own recovery link.
-- MFA, which the requirements mark as **required** for platform admins.
-- The provisioning form, branding editor and menu (M2 remainder).
+
+Outside M4:
+
+- The provisioning form, branding editor and menu layouts (M2 remainder). The
+  console delivered here is the prerequisite those three were waiting on.
 
 G7 (security review) stays blocked until the payment surface exists to review.
+
+**This milestone is not `done`.** It is substantially delivered and its delivered
+parts are proven, but FR-043 through FR-047 are unbuilt. Marking it `done` would be
+the false-completion failure the process exists to prevent.
 
 ## Reproduce
 
 ```powershell
 $env:PATH = "$env:USERPROFILE\.config\herd\nvm\v24.22.3;$env:PATH"
-npm test            # 207 unit
-npm run test:db     # 27 live
+npm test            # 225 unit, ~6 s
+npm run test:db     # 46 live, ~170 s (spawns a real server + real session)
 npm run build
 npx next start -p 3130
-# GET /admin  -> HTTP 404 anonymous
-# GET /login  -> HTTP 200
+# GET /admin    -> HTTP 404 anonymous
+# GET /console  -> HTTP 404 anonymous
+# GET /login    -> HTTP 200
+# GET /api/health -> HTTP 200
 ```
+
+### Notes for whoever runs this next
+
+- `test:db` takes about **170 seconds**. It is not hung. It starts a real Next
+  server on port 3155, signs in to real Supabase, and waits for `/api/health`
+  before running. Cancelling it early yields no information.
+- `admin@vhm.ng` holds **both** a platform grant and ownership of `zema`. Test 4
+  accepts either 404 or a redirect to MFA for that reason, and asserts only that no
+  console content is served.
+- The console test's password is set out-of-band for testing. It is not a secret
+  that grants production access — the account still needs an MFA factor to reach
+  `/admin`.
