@@ -219,12 +219,41 @@ Without that test the drill's "match" column would be decoration.
 The fingerprint sorts rows before hashing (`string_agg(h, '' order by h)`) so
 physical row order cannot produce a false mismatch.
 
+## Recovery runbook — every command executed, not just written
+
+`docs/recovery-runbook.md` is the procedure for an actual outage. A runbook with
+untested commands is worse than none, because it is trusted. So each step was run:
+
+| # | Runbook step | Verified how | Result |
+|---|---|---|---|
+| 1 | Find a restore point | listed `backups/` and matched archive pairs | 3 pairs present |
+| 2 | Confirm archives readable | `pg_restore --list` on both | auth shows exactly `TABLE DATA auth users` + `identities` |
+| 4 | Prepare target scaffolding | ran the `extensions`/`auth`/`auth.uid()` SQL | succeeds |
+| 5 | TOC filter command | ran the exact PowerShell from the doc | 1 schema line commented, **11 data entries intact** |
+| 6 | Verification SQL | ran all four queries against live | orphaned members 0 · usable credentials 2 · MFA view 1 · audit 20 |
+| 5–6 | **Credentials survive restore** | `tests/db/recovery-runbook.test.ts` | restored `encrypted_password` **matches the original byte for byte** |
+
+That last row is the one that matters. A restore producing correct row counts but
+broken password hashes is a failed recovery — everyone would be locked out. The test
+creates a user with a known password, backs up, restores, and asserts the hash is
+identical.
+
+### The discovery that changed the runbook
+
+Listing the archives before writing the procedure showed that **all three existing
+backups had no `.auth.dump`** — they predated the fix. A runbook written against them
+would have described a full recovery that could not actually be performed.
+
+The runbook now states this explicitly at step 0: *if there is no `.auth.dump` for the
+pair you want, that backup is incomplete — do not use it for a full recovery.*
+
 ## Not yet done
 
 - **No scheduled backups.** Backups happen before migrations and on request. The
   client has deferred this deliberately.
-- The drill has been exercised repeatedly against the live dataset, but not during an
-  actual outage.
-- Restoring `auth` requires the `authenticated` role's rows to be recreated first.
-  The drill does this explicitly; a real recovery runbook must do the same, and that
-  runbook is not written yet.
+- The drill and the runbook have been exercised repeatedly against the live dataset,
+  but not during an actual outage, and not yet by a second person following the
+  runbook cold.
+- **No off-site copy.** The archives live only on this machine. Losing the machine
+  loses the backups — which defeats the purpose. Copying `backups/` elsewhere is a
+  manual step today and is called out in the runbook's gaps table.
