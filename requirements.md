@@ -177,10 +177,34 @@ Platform (VHM)
 ### FR-002 — Business slugs are unique and validated
 
 - **Role:** Platform Super Admin
-- **Behaviour:** Slugs are lowercase `a-z0-9-`, 3–40 characters, and reserved
-  words (admin, api, www, app, mail, support, status, billing) are rejected.
-- **Acceptance:** Given the slug `admin`, when submitted, the request is rejected
-  with a reason and nothing is created.
+- **Behaviour:** The slug is a **URL path segment** on the platform domain
+  (`order.vhm.ng/<slug>`) and also remains a valid DNS label so it can later become
+  a subdomain or a custom domain. Slugs are lowercase `a-z0-9-`, 3–40 characters,
+  contain at least one letter, and may not start or end with a hyphen or contain
+  two consecutive hyphens. Reserved words are rejected: infrastructure names
+  (`admin`, `api`, `www`, `app`, `mail`, `smtp`, `cdn`, `static`, `status`),
+  commercial names (`billing`, `payments`, `support`, `help`, `docs`, `legal`),
+  existing VHM services (`community`, `villageheadmaster`, `vhm`, `orders`),
+  platform routes (`t`, `s`, `bookings`, `webhooks`, `cron`), and role surfaces
+  (`staff`, `manage`, `dashboard`, `login`, `register`, `account`).
+- **Acceptance:** Given the slug `admin` or `s`, when submitted, the request is
+  rejected with a reason and nothing is created. Given `Zema`, the request is
+  rejected because uppercase is not silently lowercased.
+- **Priority:** must-have
+
+### FR-002a — Every tenant has one canonical URL
+
+- **Role:** Platform
+- **Behaviour:** A business has exactly one **canonical** public URL. At launch this
+  is `order.vhm.ng/<slug>`. Any other URL that reaches the same business
+  (a subdomain, or a custom domain once enabled) **301-redirects to the canonical
+  URL**, so search engines and shared links do not split across aliases and a
+  printed QR code never silently changes meaning. Super admin can set the canonical
+  URL to a custom domain per business.
+- **Acceptance:** Given a business whose canonical URL is `order.vhm.ng/zema`, when
+  a visitor reaches `zema.order.vhm.ng`, the server responds 301 to
+  `order.vhm.ng/zema` — not 200 with duplicated content. After super admin sets the
+  canonical URL to `order.zemasbar.com`, the previous path 301s to the custom domain.
 - **Priority:** must-have
 
 ### FR-003 — Business can be suspended
@@ -226,6 +250,25 @@ Platform (VHM)
 - **Priority:** must-have
 
 **Branding and customer site (BRD)**
+
+### FR-006a — Short share links for businesses
+
+- **Role:** Business Owner / Manager
+- **Behaviour:** Each business has an optional short share link (for example
+  `vhm.ng/zema`) that 301-redirects to its canonical URL, for use in WhatsApp,
+  social posts and printed marketing. Super admin may create additional aliases and
+  disable an alias without breaking the canonical URL. Aliases are unique platform
+  wide, validated with the same rules as slugs, and may not shadow a reserved word.
+- **Acceptance:** Given an active alias `vhm.ng/zema`, when visited, the server
+  returns 301 to the business's canonical URL. Given a disabled alias, when visited,
+  the server returns 404 while the canonical URL still returns 200. Given two
+  businesses attempting the same alias, the second is rejected.
+- **Priority:** should-have (v1)
+
+> **Rule that must not be broken:** a printed QR code always encodes the
+> **canonical URL**, never a short link. A redirect is an extra hop and an extra
+> failure point between a guest scanning and seeing a menu, and retiring or moving
+> a short-link domain would turn every sticker on every table into a dead link.
 
 ### FR-007 — Business controls its customer-facing theme
 
@@ -960,9 +1003,11 @@ unpaid ──▶ pending_payment ──▶ paid
 
 ## Deployment constraints
 
-- Runtime and exact version: Node.js **24.x LTS**. The machine is on 22.14.0 and
-  must be upgraded first; several current tools require ≥ 22.23.4.
-- Framework and compatible version: **Next.js 15+** App Router, TypeScript strict.
+- Runtime and exact version: Node.js **24.x LTS** declared, but Vercel currently
+  builds on **26.15.0** because `engines: ">=24.22.1"` permits it. Nothing depends
+  on 24 specifically; pin to `24.x` if a dependency ever requires it.
+- Framework and compatible version: **Next.js 16** App Router (note: 16 renamed
+  `middleware.ts` to `proxy.ts`), TypeScript strict.
 - Database engine and version: **PostgreSQL 15+** via **Supabase**.
 - Hosting type and web server: **Vercel** serverless; no long-running process.
 - Shell access: no; automation via CI and migrations.
@@ -973,10 +1018,20 @@ unpaid ──▶ pending_payment ──▶ paid
   local development uses a tunnel.
 - Storage and email: Supabase Storage for menu images; transactional email via a
   provider to be confirmed.
-- Wildcard subdomain routing required for `*.order.vhm.ng`. `vhm.ng` and
-  `villageheadmaster.ng` are live and `community.vhm.ng` already runs the property
-  platform, so tenant sites live under the `order.` namespace and cannot collide
-  with it.
+- **Tenant URLs are path-based at launch:** `order.vhm.ng/<slug>`. This requires no
+  DNS work per tenant and has no practical tenant ceiling, which matters because
+  onboarding a business must not depend on an engineer editing DNS.
+- **Host-based resolution is retained** in the resolver so that a subdomain
+  (`<slug>.order.vhm.ng`) or a custom domain (`order.zemasbar.com`) can be enabled
+  per business later without rewriting routing. Whichever URL is canonical, the
+  others 301-redirect to it (FR-002a).
+- **Vercel rejects unknown hostnames at its edge** before the request reaches the
+  application, so host-based resolution can only be exercised once a hostname is
+  attached to the project. This is why isolation tests run over the path form
+  locally and over real hosts only after a domain is attached.
+- `vhm.ng` and `www.vhm.ng` belong to the company landing page, and
+  `community.vhm.ng` to the property platform. The orders platform must never claim
+  them; the resolver returns `unknown` for those hosts.
 
 ---
 

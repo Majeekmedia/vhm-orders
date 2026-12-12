@@ -24,10 +24,15 @@ export default async function RootPage() {
     return (
       <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: '40rem' }}>
         <h1>{slug}</h1>
-        <p>This is the customer ordering site for <strong>{slug}</strong>.</p>
-        <p style={{ fontSize: '0.75rem', color: '#666' }}>
-          Powered by Village Headmaster
+        <p>
+          This is the customer ordering site for <strong>{slug}</strong>.
         </p>
+        <p style={{ fontSize: '0.875rem', color: '#555' }}>
+          Menu and ordering arrive with the catalogue milestone.
+        </p>
+        <footer style={{ marginTop: '3rem', fontSize: '0.75rem', color: '#666' }}>
+          Powered by Village Headmaster
+        </footer>
       </main>
     );
   }
@@ -46,6 +51,9 @@ export default async function RootPage() {
       <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: '40rem' }}>
         <h1>Village Headmaster Orders</h1>
         <p>QR ordering for restaurants, bars and hotels.</p>
+        <p style={{ fontSize: '0.875rem', color: '#555' }}>
+          Each business has its own page at <code>order.vhm.ng/&lt;business&gt;</code>.
+        </p>
       </main>
     );
   }

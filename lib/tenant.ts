@@ -1,32 +1,38 @@
 /**
- * Tenant resolution from the request host.
+ * Tenant resolution.
  *
- * This is the most security-sensitive function in the application. Every
+ * This is the most security-sensitive module in the application. Every
  * authorisation decision downstream trusts the `businessId` produced here, so a
  * mistake in this file is a cross-tenant data breach, not a cosmetic bug.
  *
+ * Two resolution strategies are supported, and both are active:
+ *
+ * **Host-based** (`resolveHost`) — `<slug>.order.vhm.ng`, or a custom domain later.
+ * **Path-based** (`resolvePath`) — `order.vhm.ng/<slug>`, the canonical form at
+ * launch, because it needs zero DNS work per tenant.
+ *
  * Design rules encoded below:
  *
- * 1. **Host header only.** Never a query parameter, never a cookie, never a body
- *    field. Those are attacker-controlled in ways the Host header is not (and the
- *    Host header itself is validated against our own domain).
- * 2. **No default tenant.** An unrecognised host resolves to `null`. A silent
+ * 1. **Only the host and the path.** Never a query parameter, never a cookie,
+ *    never a body field. Parsed input is validated against a strict grammar.
+ * 2. **No default tenant.** Anything unrecognised resolves to `unknown`. A silent
  *    fallback to "the first business" is exactly how one tenant sees another's
  *    orders.
- * 3. **Exact label match.** `evil-zema.order.vhm.ng` must not resolve to `zema`.
- *    We compare full labels, not substrings.
- * 4. **Storefronts only.** Tenant sites live under `<slug>.order.vhm.ng`. The
- *    platform console lives at `admin.order.vhm.ng`, which is a reserved slug and
- *    therefore never a tenant.
+ * 3. **Exact match.** `evil-zema.order.vhm.ng` must not resolve to `zema`, and
+ *    `/zema-extra` must not resolve to `/zema`. Full segment comparison, never
+ *    substring or prefix matching.
+ * 4. **Reserved words are dead ends on both strategies.** A path segment that is a
+ *    reserved word can never become a tenant, so a slug cannot shadow `/admin` or
+ *    `/api` and a future route cannot be captured by an existing business.
  */
 
 import { isReservedSlug, validateSlug } from './slug';
 
-/** What kind of surface a host maps to. */
+/** What kind of surface a request maps to. */
 export type HostKind =
   | 'tenant'      // <slug>.order.vhm.ng — a business's customer site
   | 'platform'    // admin.order.vhm.ng — super admin console
-  | 'marketing'   // www.vhm.ng, vhm.ng — public landing
+  | 'marketing'   // order.vhm.ng, www.order.vhm.ng — public landing
   | 'unknown';    // anything else — must 404
 
 export interface ResolvedHost {
@@ -163,7 +169,95 @@ export function resolveHost(
   return { kind: 'tenant', slug: label, host };
 }
 
-/** Build the canonical public URL for a tenant slug. */
+/**
+ * Path segments that are reserved by the platform and can never be a tenant slug.
+ *
+ * This is the path-mode equivalent of `RESERVED_SLUGS`, and it is load-bearing: if
+ * `/<segment>` is both a tenant site and a platform route, the route must win, or a
+ * business called "admin" would capture the console. `lib/slug.ts` already
+ * rejects these names at provisioning time; this list is the second lock, applied
+ * at request time, so a row created before a route existed still cannot shadow it.
+ */
+export const RESERVED_PATHS: readonly string[] = [
+  'api', 'admin', 'staff', 'manage', 'dashboard', 'account', 'login', 'logout',
+  'register', 'signup', 'signin', 'auth', 'callback', 'webhooks', 'cron',
+  'health', 'status', 'assets', 'static', 'images', 'favicon.ico', 'robots.txt',
+  'sitemap.xml', '_next', 't', 's', 'book', 'bookings', 'order', 'receipt',
+  'help', 'support', 'docs', 'legal', 'privacy', 'terms', 'billing', 'payments',
+];
+
+const RESERVED_PATH_SET = new Set(RESERVED_PATHS);
+
+/** Result of resolving a request path to a tenant. */
+export interface ResolvedPath {
+  readonly kind: 'tenant' | 'platform' | 'marketing' | 'unknown';
+  /** Present only when `kind === 'tenant'`. */
+  readonly slug?: string;
+  /** The remainder of the path after the slug, always starting with `/`. */
+  readonly rest: string;
+}
+
+/**
+ * Resolve a URL path to a tenant.
+ *
+ * The first segment is the slug. Everything after it is handed back as `rest` so
+ * the caller can route `/zema/t/<qrToken>` to the QR entry without re-parsing.
+ *
+ * Returns `marketing` for `/` and `platform` for `/admin`. An empty, reserved or
+ * structurally invalid first segment returns `unknown` — never a default tenant.
+ */
+export function resolvePath(pathname: string | null | undefined): ResolvedPath {
+  const raw = typeof pathname === 'string' ? pathname : '/';
+
+  // Strip query and hash defensively: callers should pass a pathname, but a
+  // missing split here would corrupt the slug.
+  const withoutQuery = raw.split('?')[0]!.split('#')[0]!;
+
+  // Collapse duplicate slashes and reject any traversal attempt outright.
+  if (withoutQuery.includes('..') || withoutQuery.includes('\\')) {
+    return { kind: 'unknown', rest: '/' };
+  }
+
+  const segments = withoutQuery.split('/').filter((s) => s.length > 0);
+
+  if (segments.length === 0) {
+    return { kind: 'marketing', rest: '/' };
+  }
+
+  const first = segments[0]!;
+  const remainder = segments.slice(1);
+  const rest = remainder.length > 0 ? `/${remainder.join('/')}` : '/';
+
+  // Decode before validating, so `%61dmin` cannot slip past the reserved check.
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(first).toLowerCase();
+  } catch {
+    return { kind: 'unknown', rest: '/' };
+  }
+
+  if (decoded === 'admin') {
+    return { kind: 'platform', rest };
+  }
+
+  if (RESERVED_PATH_SET.has(decoded) || isReservedSlug(decoded)) {
+    return { kind: 'unknown', rest: '/' };
+  }
+
+  if (!validateSlug(decoded).valid) {
+    return { kind: 'unknown', rest: '/' };
+  }
+
+  return { kind: 'tenant', slug: decoded, rest };
+}
+
+/** Build the canonical path-based public URL for a tenant slug. */
+export function tenantPathUrl(slug: string, baseDomain: string, rest = '/'): string {
+  const suffix = rest.startsWith('/') ? rest : `/${rest}`;
+  return `https://${normaliseHost(baseDomain)}/${slug}${suffix === '/' ? '' : suffix}`;
+}
+
+/** Build the canonical host-based public URL for a tenant slug. */
 export function tenantUrl(slug: string, baseDomain: string, path = '/'): string {
   const suffix = path.startsWith('/') ? path : `/${path}`;
   return `https://${slug}.${normaliseHost(baseDomain)}${suffix}`;
