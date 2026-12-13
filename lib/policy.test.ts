@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildActor, can, wouldOrphanBusiness, type Actor } from './policy';
-import { isPermission, type Permission } from './permissions';
+import { ALL_PERMISSIONS, isPermission, type Permission } from './permissions';
 
 const BUSINESS_A = 'aaaaaaaa-0000-0000-0000-000000000001';
 const BUSINESS_B = 'bbbbbbbb-0000-0000-0000-000000000002';
@@ -179,5 +179,57 @@ describe('buildActor', () => {
     );
     expect(built.permissions).toBeInstanceOf(Set);
     expect(built.venueIds).toBeInstanceOf(Set);
+  });
+
+  /*
+   * The owner rule exists because the alternative locks people out of their own
+   * business. The `Manager` preset does not include `role.manage`, so before this rule
+   * the owner of a business could not open the role editor — the one screen they need
+   * to grant themselves back anything.
+   */
+  it('an owner holds every permission, whatever role they sit in', () => {
+    const built = buildActor(
+      {
+        userId: 'u', businessId: BUSINESS_A, roleId: 'r',
+        // Deliberately minimal: an owner whose role grants almost nothing.
+        permissions: ['menu.read'],
+        venueIds: [], isOwner: true, isPlatformAdmin: false,
+      },
+      isPermission,
+    );
+
+    expect(built.permissions.has('role.manage')).toBe(true);
+    expect(built.permissions.has('business.manage')).toBe(true);
+    expect(built.permissions.has('payout.request')).toBe(true);
+    expect(built.permissions.size).toBe(ALL_PERMISSIONS.length);
+  });
+
+  it('an owner cannot be locked out by editing their own role', () => {
+    // The two-legal-steps dead end: strip a second role, then strip your own.
+    const built = buildActor(
+      {
+        userId: 'u', businessId: BUSINESS_A, roleId: 'r',
+        permissions: [],
+        venueIds: [], isOwner: true, isPlatformAdmin: false,
+      },
+      isPermission,
+    );
+    expect(can(built, 'role.manage')).toBe('allow');
+    expect(can(built, 'business.manage')).toBe('allow');
+  });
+
+  it('a non-owner is still limited to their role, so the rule is not a blanket bypass', () => {
+    const built = buildActor(
+      {
+        userId: 'u', businessId: BUSINESS_A, roleId: 'r',
+        permissions: ['menu.read'],
+        venueIds: [], isOwner: false, isPlatformAdmin: false,
+      },
+      isPermission,
+    );
+
+    expect(built.permissions.has('menu.read')).toBe(true);
+    expect(built.permissions.has('role.manage')).toBe(false);
+    expect(can(built, 'role.manage')).toBe('forbidden');
   });
 });

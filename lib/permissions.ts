@@ -96,6 +96,9 @@ export const PRESET_ROLES: readonly PresetRole[] = [
       'booking.read', 'booking.manage', 'staff.manage', 'task.assign',
       'task.complete', 'checklist.manage', 'stock.read', 'stock.adjust',
       'report.sales', 'report.staff', 'customer.read', 'discount.manage',
+      // A manager may design roles, but `lib/roles.ts` limits them to granting only
+      // permissions they already hold — so this does not let a manager escalate.
+      'role.manage',
     ],
   },
   {

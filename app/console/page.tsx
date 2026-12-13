@@ -81,6 +81,7 @@ export default async function ConsoleOverviewPage() {
   const canEditMenu = allows(actor, 'menu.edit');
   const canAdjustStock = allows(actor, 'stock.adjust');
   const canManageStaff = allows(actor, 'staff.manage');
+  const canManageRoles = allows(actor, 'role.manage');
   const canViewWallet = allows(actor, 'wallet.view');
   const canManageVenues = allows(actor, 'venue.manage');
 
@@ -177,6 +178,13 @@ export default async function ConsoleOverviewPage() {
               href="/console/staff"
               title="Staff and roles"
               body="Invite staff, assign venues, edit permissions."
+            />
+          )}
+          {canManageRoles && (
+            <ConsoleCard
+              href="/console/roles"
+              title="Roles and permissions"
+              body="Create your own roles and choose exactly what each may do."
             />
           )}
           {canViewWallet && (

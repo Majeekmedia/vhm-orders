@@ -18,7 +18,7 @@
  * request input. Anything the client sends is a claim to be validated.
  */
 
-import { REQUIRED_BUSINESS_PERMISSION, type Permission } from './permissions';
+import { ALL_PERMISSIONS, REQUIRED_BUSINESS_PERMISSION, type Permission } from './permissions';
 
 /** A resolved, trusted identity. Never built from request input. */
 export interface Actor {
@@ -145,12 +145,51 @@ export interface ActorRow {
   isPlatformAdmin: boolean;
 }
 
+/**
+ * Build a trusted Actor from a verified session.
+ *
+ * ## The owner rule
+ *
+ * An **owner holds every permission**, regardless of which role row they happen to sit
+ * in. This is not a convenience: it is what makes the system recoverable.
+ *
+ * Before this rule, an owner's power came only from their role's permission set. Two
+ * consequences, both bad:
+ *
+ *   1. **Locked out of a feature they own.** The `Manager` preset did not include
+ *      `role.manage`, so the owner of a business could not open the role editor — the
+ *      one screen they need in order to grant themselves back anything.
+ *   2. **Able to lock themselves out permanently.** An owner could remove
+ *      `business.manage` from their own role. `wouldOrphanBusiness` blocks the last
+ *      role losing it *at the moment of saving*, but an owner editing a second role
+ *      down to nothing, then their own, arrives at the same dead end by two legal
+ *      steps.
+ *
+ * An owner is not a member with a big role; an owner is the business's root authority.
+ * Expressing that as "all permissions, always" removes the entire class of bug where
+ * the person who pays for the account cannot administer it.
+ *
+ * It is also what makes the escalation rule in `lib/roles.ts` coherent: an owner can
+ * grant anything because an owner already holds everything.
+ *
+ * A platform admin gets the same treatment for the same reason — they are cross-tenant
+ * by design — and `can()` already short-circuits for them.
+ */
 export function buildActor(row: ActorRow, isPermission: (v: string) => v is Permission): Actor {
+  const rolePermissions = row.permissions.filter(isPermission);
+
+  const permissions =
+    row.isOwner || row.isPlatformAdmin
+      ? // Every permission the catalogue declares. `isPermission` is the catalogue's own
+        // guard, so this cannot introduce a permission that does not exist.
+        new Set(ALL_PERMISSIONS)
+      : new Set(rolePermissions);
+
   return {
     userId: row.userId,
     businessId: row.businessId,
     roleId: row.roleId,
-    permissions: new Set(row.permissions.filter(isPermission)),
+    permissions,
     venueIds: new Set(row.venueIds),
     isOwner: row.isOwner,
     isPlatformAdmin: row.isPlatformAdmin,

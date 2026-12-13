@@ -1,0 +1,123 @@
+/**
+ * Roles page (FR-041).
+ *
+ * Guard: `role.manage`. Deliberately separate from `staff.manage` — a business may want
+ * a shift supervisor who can onboard people without being able to redesign what anyone
+ * is allowed to do.
+ */
+
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getConsoleContext } from '@/lib/console-context';
+import { allows } from '@/lib/policy';
+import { getServiceClient } from '@/lib/supabase';
+import { filterValidPermissions, type Permission } from '@/lib/permissions';
+import { RoleManager, type RoleView } from './role-manager';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Roles — Village Headmaster Orders',
+  robots: { index: false, follow: false },
+};
+
+interface RoleRow {
+  id: string;
+  name: string;
+  is_preset: boolean;
+  role_permissions: { permission: string }[];
+}
+
+export default async function RolesPage() {
+  const context = await getConsoleContext();
+  if (!context) notFound();
+  if (!allows(context.actor, 'role.manage')) notFound();
+
+  const { business, actor } = context;
+  const supabase = getServiceClient();
+
+  const [{ data: roleRows }, { data: memberRows }] = await Promise.all([
+    supabase
+      .from('roles')
+      .select('id, name, is_preset, role_permissions ( permission )')
+      .eq('business_id', business.id)
+      .order('is_preset', { ascending: false })
+      .order('name')
+      .returns<RoleRow[]>(),
+    supabase
+      .from('business_members')
+      .select('role_id')
+      .eq('business_id', business.id)
+      .returns<{ role_id: string }[]>(),
+  ]);
+
+  /*
+   * Member counts per role, computed here rather than with a group-by: one query for all
+   * memberships is cheaper than N queries, and the dataset is small by nature — a
+   * business has tens of staff, not thousands.
+   */
+  const countByRole = new Map<string, number>();
+  for (const row of memberRows ?? []) {
+    countByRole.set(row.role_id, (countByRole.get(row.role_id) ?? 0) + 1);
+  }
+
+  const roles: RoleView[] = (roleRows ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    isPreset: row.is_preset,
+    permissions: filterValidPermissions(row.role_permissions.map((p) => p.permission)),
+    memberCount: countByRole.get(row.id) ?? 0,
+  }));
+
+  const actorPermissions = [...actor.permissions] as Permission[];
+
+  return (
+    <main
+      style={{
+        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+        padding: '2rem',
+        maxWidth: '56rem',
+        margin: '0 auto',
+        color: '#0f172a',
+      }}
+    >
+      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
+        <Link href="/console" style={{ color: '#1d4ed8' }}>
+          ← Back to console
+        </Link>
+        <Link href="/console/staff" style={{ color: '#1d4ed8' }}>
+          Staff
+        </Link>
+      </nav>
+
+      <header style={{ marginBottom: '1.75rem' }}>
+        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Roles and permissions</h1>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+          Decide exactly what each kind of staff member can do at {business.name}. The five
+          roles that came with your business are starting points — rename them, change what
+          they allow, or build your own.
+        </p>
+      </header>
+
+      {!actor.isOwner && (
+        <p
+          style={{
+            margin: '0 0 1.5rem',
+            padding: '0.75rem 1rem',
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderRadius: 8,
+            fontSize: '0.875rem',
+            color: '#78350f',
+          }}
+        >
+          You can only give a role permissions that your own role already has. Ask the
+          business owner if you need to grant more than that.
+        </p>
+      )}
+
+      <RoleManager roles={roles} actorPermissions={actorPermissions} isOwner={actor.isOwner} />
+    </main>
+  );
+}

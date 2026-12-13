@@ -134,10 +134,15 @@ export default async function StaffPage() {
         color: '#0f172a',
       }}
     >
-      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem' }}>
+      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
         <Link href="/console" style={{ color: '#1d4ed8' }}>
           ← Back to console
         </Link>
+        {allows(actor, 'role.manage') && (
+          <Link href="/console/roles" style={{ color: '#1d4ed8' }}>
+            Roles and permissions
+          </Link>
+        )}
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
