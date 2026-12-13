@@ -4,12 +4,33 @@
 > Only one milestone may be `in-progress`. A milestone is `done` only when its
 > acceptance criteria pass **and** its evidence file exists on disk.
 
+## Status rules — corrected 2026-12-13
+
+An earlier version of this file marked M2, M3 and M4 `done` when each had real gaps. That
+was **false completion**, the failure mode the process exists to prevent. The statuses below
+now follow one rule and no softer one:
+
+**A milestone is `done` only when every requirement it owns is fully delivered.**
+
+| Status | Means |
+|---|---|
+| `done` | Every owned requirement fully delivered and proven |
+| `in-progress` | Substantially delivered, with named gaps still open |
+| `partial` | Less delivered than not; kept only for milestones where a meaningful slice works |
+| `todo` | Not started |
+
+Per-requirement detail lives in `.aidev/evidence/gap-audit.md`. That file is the authority
+on what is built; this file is the plan. When the two disagree, the audit is right.
+
+Current position: **26 of 77 functional requirements done (34%)**. Only M1 is `done`.
+
 ## Rules
 
 1. Write the definition of done **before** starting.
 2. If the work depends on an unresolved client decision, stop and ask.
 3. Do not begin the next milestone because the previous one produced files.
 4. Every `done` milestone must link a file under `.aidev/evidence/`.
+5. **A partial milestone stays `in-progress`. Do not round up.**
 
 ## Sequence logic
 
@@ -58,7 +79,11 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M2 — Tenancy, branding and provisioning
 
-- **Status:** done
+- **Status:** in-progress
+- **Gaps (see gap-audit.md):** FR-005 signup request page and FR-006 approval are **not
+  built at all**; FR-008's three menu layouts are stored and validated but the customer
+  menu does not yet render them differently; FR-003 has no admin control for suspension
+  (SQL only).
 - **Delivered:** tenant resolution by host and by path, slug rules, tenancy schema
   with RLS, canonical URLs (FR-002a), short share links (FR-006a), the permission
   layer, the provisioning plan and executor, a live branded storefront, the
@@ -102,6 +127,10 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 ### M3 — Catalogue, variants, modifiers, per-venue pricing
 
 - **Status:** in-progress
+- **Gaps (see gap-audit.md):** FR-011 has no UI for variants or modifier groups — a
+  manager cannot create “Full / Half” without SQL; FR-013's per-venue price is tested in
+  the database but has no screen; FR-048's low-stock alert is a marker with no delivery;
+  no item image upload.
 - **Requirements:** FR-010, FR-011, FR-012, FR-013, FR-014, FR-048, FR-049, FR-050
 - **Delivered:** nine tables with RLS (stations, menu_categories, menu_items,
   menu_variants, modifier_groups, modifiers, item_modifier_groups, venue_items,
@@ -132,6 +161,10 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 ### M4 — Staff, custom roles, venue scope, tasks
 
 - **Status:** in-progress
+- **Gaps (see gap-audit.md):** FR-044 shifts, FR-045 checklists, FR-046 tasks and
+  FR-047 one-off assignment are **not built at all** — no tables, no screens. FR-042 has
+  the table, RLS and cross-tenant trigger working, but **no UI to assign a person to a
+  venue**. No password reset beyond Supabase's raw recovery link.
 - **Requirements:** FR-041, FR-042, FR-043, FR-044, FR-045, FR-046, FR-047,
   NFR-002, NFR-003
 - **Files:** `lib/permissions.ts`, `lib/policy.ts`, `lib/auth.ts`,
@@ -166,7 +199,15 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M5 — Ordering: sessions, orders, state machine
 
-- **Status:** todo
+- **Status:** in-progress
+- **Gaps (see gap-audit.md):** FR-023 staff cannot take an order (the board only moves
+  existing ones); FR-017 has no join-or-order-separately choice; FR-022 has no phone
+  field, no discount, no pay-online choice and **no status page**; FR-025 shows no
+  discount, tax, service-charge or **service-fee** line; FR-019 has no idle auto-close;
+  FR-015 has no QR regenerate or print sheet; FR-018 has no unpaid-closure reason;
+  FR-024 captures no reason.
+- **Delivered:** schema, two-track state machine, server-side pricing, station tickets,
+  idempotency, the customer cart and the staff board.
 - **Requirements:** FR-015, FR-016, FR-017, FR-018, FR-019, FR-020, FR-021,
   FR-022, FR-023, FR-024, FR-025, FR-026, FR-037
 - **Deliverable:** QR entry binding a service point; staff activation; sessions
