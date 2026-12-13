@@ -175,6 +175,13 @@ export default async function ConsoleOverviewPage() {
               body="Turn extras like extra beef or salad on and off as stock runs out."
             />
           )}
+          {canEditMenu && (
+            <ConsoleCard
+              href="/console/addons"
+              title="Add-on groups"
+              body="Build a list of extras and choose which dishes offer them."
+            />
+          )}
           {canManageVenues && (
             <ConsoleCard
               href="/console/venues"

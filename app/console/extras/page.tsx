@@ -126,6 +126,9 @@ export default async function ExtrasPage() {
         <Link href="/console/stock" style={{ color: '#1d4ed8' }}>
           Stock
         </Link>
+        <Link href="/console/addons" style={{ color: '#1d4ed8' }}>
+          Add-on groups
+        </Link>
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
