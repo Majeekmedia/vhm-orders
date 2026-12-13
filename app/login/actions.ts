@@ -17,7 +17,8 @@
 
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
-import { getServerClient, getServiceClient } from '@/lib/supabase';
+import { getServerClient } from '@/lib/supabase';
+import { resolveLandingPageFor } from '@/lib/landing';
 import { recordFailedAttempt, clearAttempts, isRateLimited } from '@/lib/rate-limit';
 
 export interface SignInState {
@@ -71,79 +72,16 @@ export async function signInAction(
   /*
    * Where to send them.
    *
-   * A platform admin belongs at `/admin`; a business owner or manager belongs at
-   * `/console`. The decision is made here, from the database, so the user is not
-   * bounced through a page that 404s at them first.
-   *
-   * Order matters: platform admin is checked first because a VHM staff member may
-   * also hold a business membership, and the platform console is the higher-privilege
-   * surface they signed in for.
+   * The decision lives in `lib/landing.ts`, not here. It used to live in both this
+   * file and `app/login/page.tsx`, and the copies disagreed — signing in went to
+   * `/console`, but visiting `/login` while signed in went to `/admin`, which requires
+   * MFA and dead-ended a business owner. One decision, one place.
    *
    * `redirect` throws, so nothing after it runs — that is intended.
    */
-  const destination = await resolveLandingPage();
-  redirect(destination);
-}
-
-/**
- * Decide where a freshly signed-in user should land.
- *
- * ## The bug this fixes
- *
- * The first version sent every platform admin to `/admin`. But `/admin` requires
- * MFA (`aal2`), so an admin who signed in with a password was immediately thrown to
- * the enrolment screen — even when they had signed in to manage their **own
- * business**, which lives at `/console` and needs no MFA.
- *
- * That is a dead end: a VHM admin who happens to own a restaurant cannot reach their
- * restaurant's console at all. The platform console is the *higher*-privilege surface
- * but not the *only* one, and landing on the most restricted surface first is wrong.
- *
- * ## The rule now
- *
- *   platform admin + aal2 already   → `/admin`  (they came to run the platform)
- *   platform admin + no aal2 yet    → `/console` if they own a business, else `/admin`
- *                                     so the MFA prompt is reached deliberately, not
- *                                     as a surprise on first click
- *   business member only            → `/console`
- *   neither                         → `/console` (which explains "no business yet")
- *
- * Both consoles are reachable from each other by explicit navigation, so nothing is
- * hidden — this only decides the *first* page.
- */
-async function resolveLandingPage(): Promise<string> {
-  const supabase = await getServerClient();
-
   const { data: auth } = await supabase.auth.getUser();
-  const userId = auth.user?.id;
-  // Should be unreachable: sign-in succeeded a moment ago.
-  if (!userId) return '/login';
+  if (!auth.user) redirect('/login');
 
-  // Service client: RLS would hide the rows needed to make this decision.
-  const admin = getServiceClient();
-
-  const [{ data: platformAdmin }, { data: membership }] = await Promise.all([
-    admin.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle(),
-    admin
-      .from('business_members')
-      .select('business_id')
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle(),
-  ]);
-
-  const isPlatformAdmin = platformAdmin !== null;
-  const ownsBusiness = membership !== null;
-
-  // A business owner goes to their console. If they are also a platform admin, they
-  // can reach `/admin` from there — and will be asked for a second factor when they
-  // do, which is the right moment to ask.
-  if (ownsBusiness) return '/console';
-
-  if (isPlatformAdmin) return '/admin';
-
-  // Neither: `/console` renders a clear "no business linked to this account" page,
-  // which is more useful than a 404 or an MFA prompt they cannot satisfy.
-  return '/console';
+  redirect(await resolveLandingPageFor(auth.user.id));
 }
+
