@@ -180,7 +180,7 @@ export function resolveHost(
  */
 export const RESERVED_PATHS: readonly string[] = [
   'api', 'admin', 'console', 'staff', 'manage', 'dashboard', 'account', 'login', 'logout',
-  'register', 'signup', 'signin', 'auth', 'callback', 'webhooks', 'cron',
+  'register', 'signup', 'signin', 'invite', 'auth', 'callback', 'webhooks', 'cron',
   'health', 'status', 'assets', 'static', 'images', 'favicon.ico', 'robots.txt',
   'sitemap.xml', '_next', 't', 's', 'book', 'bookings', 'order', 'receipt',
   'help', 'support', 'docs', 'legal', 'privacy', 'terms', 'billing', 'payments',
@@ -231,7 +231,7 @@ export const CONSOLE_LEGACY_PATHS: readonly string[] = ['dashboard', 'manage'];
  * singled out here so the proxy routes them rather than 404-ing. Without this list
  * `/login` would be indistinguishable from an unknown tenant slug.
  */
-export const AUTH_PATHS: readonly string[] = ['login', 'logout', 'auth'];
+export const AUTH_PATHS: readonly string[] = ['login', 'logout', 'auth', 'invite'];
 
 /**
  * Resolve a URL path to a tenant.

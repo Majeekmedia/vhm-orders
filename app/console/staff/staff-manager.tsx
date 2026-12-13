@@ -1,0 +1,525 @@
+'use client';
+
+/**
+ * Staff screen (FR-042, FR-043).
+ *
+ * Two lists that answer two different questions:
+ *
+ *   **Members**  — who can sign in right now.
+ *   **Invitations** — who has been asked and has not accepted yet.
+ *
+ * Conflating them is the mistake this screen exists to avoid. An invited person is not
+ * a member; before they accept, no account exists for them at all.
+ *
+ * ## The invitation link
+ *
+ * There is no email provider configured, so an invitation cannot send itself. Rather
+ * than pretend otherwise, the link is shown **once** after creation with a copy
+ * button. The manager sends it themselves — WhatsApp, SMS, however they already talk
+ * to their staff.
+ *
+ * The link is never stored or listed later, because only its SHA-256 digest is in the
+ * database. If the manager loses it, they revoke and re-invite. That is deliberate:
+ * a downloadable list of working bearer credentials is a liability.
+ */
+
+import { useActionState, useState } from 'react';
+import {
+  inviteStaffAction,
+  revokeInvitationAction,
+  setMemberStatusAction,
+} from './actions';
+import { initialStaffState } from './state';
+
+export interface MemberView {
+  readonly id: string;
+  readonly userId: string;
+  readonly displayName: string;
+  readonly email: string;
+  readonly roleName: string;
+  readonly status: 'invited' | 'active' | 'disabled';
+  readonly isOwner: boolean;
+}
+
+export interface InvitationView {
+  readonly id: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly roleName: string;
+  readonly status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  readonly expiresAt: string;
+  readonly isExpired: boolean;
+}
+
+export interface RoleOption {
+  readonly id: string;
+  readonly name: string;
+  readonly permissionCount: number;
+}
+
+export function StaffManager({
+  members,
+  invitations,
+  roles,
+  currentUserId,
+}: {
+  members: readonly MemberView[];
+  invitations: readonly InvitationView[];
+  roles: readonly RoleOption[];
+  currentUserId: string;
+}) {
+  const pending = invitations.filter((row) => row.status === 'pending' && !row.isExpired);
+
+  return (
+    <div style={{ display: 'grid', gap: '2rem' }}>
+      <InviteForm roles={roles} />
+
+      <section>
+        <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
+          Members
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+            {members.length}
+          </span>
+        </h2>
+        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+          People who can sign in today. Disabling someone keeps their history and blocks
+          their access.
+        </p>
+
+        <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+          {members.length === 0 ? (
+            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+              No members yet.
+            </p>
+          ) : (
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+              {members.map((member) => (
+                <MemberRow key={member.id} member={member} isSelf={member.userId === currentUserId} />
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section>
+        <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
+          Invitations
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+            {pending.length} pending
+          </span>
+        </h2>
+        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+          Someone you have invited has <strong>no account yet</strong>. An account is
+          created only when they open the link and set a password.
+        </p>
+
+        <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+          {invitations.length === 0 ? (
+            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+              No invitations yet.
+            </p>
+          ) : (
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+              {invitations.map((invitation) => (
+                <InvitationRow key={invitation.id} invitation={invitation} />
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
+  const [state, action, pending] = useActionState(inviteStaffAction, initialStaffState);
+  const [copied, setCopied] = useState(false);
+
+  const hasErrors = Object.keys(state.fieldErrors).length > 0;
+
+  return (
+    <section>
+      <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>Invite someone</h2>
+      <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+        They receive a link, choose their own password, and join. No account is created
+        until they accept.
+      </p>
+
+      <form
+        action={action}
+        style={{
+          display: 'grid',
+          gap: '0.75rem',
+          padding: '1rem',
+          border: '1px solid #e2e8f0',
+          borderRadius: 10,
+          background: '#fff',
+        }}
+      >
+        {hasErrors && (
+          <div
+            role="alert"
+            style={{
+              padding: '0.625rem 0.75rem',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              borderRadius: 6,
+              color: '#991b1b',
+              fontSize: '0.8125rem',
+            }}
+          >
+            {state.message}
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))' }}>
+          <div style={{ display: 'grid', gap: '0.25rem' }}>
+            <label htmlFor="invite-name" style={labelStyle}>
+              Name
+            </label>
+            <input
+              id="invite-name"
+              name="displayName"
+              required
+              placeholder="Ada Okafor"
+              aria-invalid={state.fieldErrors['displayName'] ? true : undefined}
+              style={inputStyle(Boolean(state.fieldErrors['displayName']))}
+            />
+            {state.fieldErrors['displayName'] !== undefined && (
+              <p style={errorStyle}>{state.fieldErrors['displayName']}</p>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gap: '0.25rem' }}>
+            <label htmlFor="invite-email" style={labelStyle}>
+              Email
+            </label>
+            <input
+              id="invite-email"
+              name="email"
+              type="email"
+              required
+              placeholder="ada@example.com"
+              autoComplete="off"
+              aria-invalid={state.fieldErrors['email'] ? true : undefined}
+              style={inputStyle(Boolean(state.fieldErrors['email']))}
+            />
+            {state.fieldErrors['email'] !== undefined && (
+              <p style={errorStyle}>{state.fieldErrors['email']}</p>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gap: '0.25rem' }}>
+            <label htmlFor="invite-role" style={labelStyle}>
+              Role
+            </label>
+            <select
+              id="invite-role"
+              name="roleId"
+              required
+              defaultValue=""
+              aria-invalid={state.fieldErrors['roleId'] ? true : undefined}
+              style={inputStyle(Boolean(state.fieldErrors['roleId']))}
+            >
+              <option value="" disabled>
+                Choose a role
+              </option>
+              {roles.map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.name} ({role.permissionCount} permissions)
+                </option>
+              ))}
+            </select>
+            {state.fieldErrors['roleId'] !== undefined && (
+              <p style={errorStyle}>{state.fieldErrors['roleId']}</p>
+            )}
+          </div>
+        </div>
+
+        <button type="submit" disabled={pending} style={primaryButtonStyle}>
+          {pending ? 'Creating…' : 'Create invitation'}
+        </button>
+      </form>
+
+      {/* Shown once. It cannot be retrieved later, because only its digest is stored. */}
+      {state.invitationLink !== null && (
+        <div
+          role="status"
+          style={{
+            marginTop: '0.75rem',
+            padding: '1rem',
+            background: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            borderRadius: 8,
+          }}
+        >
+          <p style={{ margin: '0 0 0.375rem', fontSize: '0.875rem', fontWeight: 600, color: '#166534' }}>
+            {state.message}
+          </p>
+          <p style={{ margin: '0 0 0.5rem', fontSize: '0.8125rem', color: '#166534' }}>
+            Send this link to them. <strong>It is shown once and cannot be recovered</strong> —
+            if it is lost, revoke the invitation and create a new one.
+          </p>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'stretch', flexWrap: 'wrap' }}>
+            <input
+              readOnly
+              value={state.invitationLink}
+              aria-label="Invitation link"
+              onFocus={(event) => event.currentTarget.select()}
+              style={{ ...inputStyle(false), flex: '1 1 18rem', fontFamily: 'ui-monospace, monospace', fontSize: '0.75rem' }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(state.invitationLink ?? '').then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                });
+              }}
+              style={secondaryButtonStyle}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MemberRow({ member, isSelf }: { member: MemberView; isSelf: boolean }) {
+  const [state, action, pending] = useActionState(setMemberStatusAction, initialStaffState);
+  const nextStatus = member.status === 'disabled' ? 'active' : 'disabled';
+
+  return (
+    <li
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '1rem',
+        padding: '0.75rem 1rem',
+        borderTop: '1px solid #f1f5f9',
+        opacity: member.status === 'disabled' ? 0.6 : 1,
+        flexWrap: 'wrap',
+      }}
+    >
+      <div style={{ minWidth: 0 }}>
+        <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>
+          {member.displayName === '' ? member.email : member.displayName}
+          {member.isOwner && (
+            <span
+              style={{
+                marginLeft: '0.5rem',
+                padding: '0.0625rem 0.375rem',
+                fontSize: '0.6875rem',
+                fontWeight: 600,
+                borderRadius: 4,
+                border: '1px solid #bfdbfe',
+                background: '#eff6ff',
+                color: '#1e40af',
+              }}
+            >
+              Owner
+            </span>
+          )}
+          {isSelf && (
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: '#94a3b8' }}>(you)</span>
+          )}
+          {member.status === 'disabled' && (
+            <span
+              style={{
+                marginLeft: '0.5rem',
+                padding: '0.0625rem 0.375rem',
+                fontSize: '0.6875rem',
+                fontWeight: 600,
+                borderRadius: 4,
+                border: '1px solid #fecaca',
+                background: '#fef2f2',
+                color: '#991b1b',
+              }}
+            >
+              Disabled
+            </span>
+          )}
+        </p>
+        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+          {member.email} · {member.roleName}
+        </p>
+        {state.message !== null && (
+          <p
+            role="status"
+            style={{
+              margin: '0.25rem 0 0',
+              fontSize: '0.75rem',
+              color: state.status === 'error' ? '#991b1b' : '#166534',
+            }}
+          >
+            {state.message}
+          </p>
+        )}
+      </div>
+
+      <form action={action}>
+        <input type="hidden" name="memberId" value={member.id} />
+        <input type="hidden" name="status" value={nextStatus} />
+        <button
+          type="submit"
+          disabled={pending || (isSelf && nextStatus === 'disabled')}
+          title={isSelf && nextStatus === 'disabled' ? 'You cannot disable your own account' : undefined}
+          style={{
+            padding: '0.25rem 0.5rem',
+            background: '#fff',
+            border: '1px solid #cbd5e1',
+            borderRadius: 5,
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            cursor: pending || (isSelf && nextStatus === 'disabled') ? 'not-allowed' : 'pointer',
+            color: nextStatus === 'disabled' ? '#991b1b' : '#166534',
+            opacity: isSelf && nextStatus === 'disabled' ? 0.4 : 1,
+          }}
+        >
+          {nextStatus === 'disabled' ? 'Disable' : 'Re-enable'}
+        </button>
+      </form>
+    </li>
+  );
+}
+
+function InvitationRow({ invitation }: { invitation: InvitationView }) {
+  const [state, action, pending] = useActionState(revokeInvitationAction, initialStaffState);
+
+  const label = invitation.isExpired
+    ? 'Expired'
+    : invitation.status === 'pending'
+      ? 'Pending'
+      : invitation.status === 'accepted'
+        ? 'Accepted'
+        : 'Revoked';
+
+  const tone =
+    invitation.isExpired || invitation.status === 'expired'
+      ? { background: '#f1f5f9', border: '#e2e8f0', color: '#475569' }
+      : invitation.status === 'accepted'
+        ? { background: '#f0fdf4', border: '#bbf7d0', color: '#166534' }
+        : invitation.status === 'revoked'
+          ? { background: '#fef2f2', border: '#fecaca', color: '#991b1b' }
+          : { background: '#fffbeb', border: '#fde68a', color: '#78350f' };
+
+  return (
+    <li
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '1rem',
+        padding: '0.75rem 1rem',
+        borderTop: '1px solid #f1f5f9',
+        flexWrap: 'wrap',
+      }}
+    >
+      <div style={{ minWidth: 0 }}>
+        <p style={{ margin: 0, fontSize: '0.9375rem' }}>
+          {invitation.displayName === '' ? invitation.email : invitation.displayName}
+          <span
+            style={{
+              marginLeft: '0.5rem',
+              padding: '0.0625rem 0.375rem',
+              fontSize: '0.6875rem',
+              fontWeight: 600,
+              borderRadius: 4,
+              border: `1px solid ${tone.border}`,
+              background: tone.background,
+              color: tone.color,
+            }}
+          >
+            {label}
+          </span>
+        </p>
+        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+          {invitation.email} · {invitation.roleName} · expires {formatDate(invitation.expiresAt)}
+        </p>
+        {state.message !== null && (
+          <p
+            role="status"
+            style={{
+              margin: '0.25rem 0 0',
+              fontSize: '0.75rem',
+              color: state.status === 'error' ? '#991b1b' : '#166534',
+            }}
+          >
+            {state.message}
+          </p>
+        )}
+      </div>
+
+      {invitation.status === 'pending' && !invitation.isExpired && (
+        <form action={action}>
+          <input type="hidden" name="invitationId" value={invitation.id} />
+          <button
+            type="submit"
+            disabled={pending}
+            style={{
+              padding: '0.25rem 0.5rem',
+              background: '#fff',
+              border: '1px solid #cbd5e1',
+              borderRadius: 5,
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              cursor: pending ? 'not-allowed' : 'pointer',
+              color: '#991b1b',
+            }}
+          >
+            {pending ? 'Revoking…' : 'Revoke'}
+          </button>
+        </form>
+      )}
+    </li>
+  );
+}
+
+/** Locale-free date, so server and client cannot disagree about formatting. */
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'unknown';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+const labelStyle: React.CSSProperties = { fontSize: '0.8125rem', fontWeight: 600 };
+const errorStyle: React.CSSProperties = { margin: 0, fontSize: '0.75rem', color: '#dc2626' };
+
+const primaryButtonStyle: React.CSSProperties = {
+  padding: '0.5rem 0.875rem',
+  background: '#2563eb',
+  color: '#fff',
+  border: 'none',
+  borderRadius: 6,
+  fontSize: '0.875rem',
+  fontWeight: 600,
+  cursor: 'pointer',
+  justifySelf: 'start',
+};
+
+const secondaryButtonStyle: React.CSSProperties = {
+  padding: '0.5rem 0.875rem',
+  background: '#fff',
+  color: '#0f172a',
+  border: '1px solid #cbd5e1',
+  borderRadius: 6,
+  fontSize: '0.875rem',
+  fontWeight: 600,
+  cursor: 'pointer',
+};
+
+function inputStyle(invalid: boolean): React.CSSProperties {
+  return {
+    padding: '0.5rem 0.625rem',
+    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    borderRadius: 6,
+    fontSize: '0.875rem',
+    width: '100%',
+    fontFamily: 'inherit',
+    background: '#fff',
+  };
+}

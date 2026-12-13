@@ -1,0 +1,373 @@
+/**
+ * Staff invitation actions (FR-043).
+ *
+ * ## The critical distinction
+ *
+ * Creating an invitation does **not** create an account. It writes a row with a
+ * hashed token and sends a link. The `auth.users` record appears only when the
+ * invitee accepts and chooses a password.
+ *
+ * This matters for three reasons, and each is a bug avoided:
+ *
+ *   - Nobody is signed up to a business without agreeing to it.
+ *   - If the email fails to send, there is no orphan account nobody can use.
+ *   - A pending invitation can be revoked, because it is a row and not a user.
+ *
+ * ## Why `auth.admin.createUser` is not used here
+ *
+ * It is used elsewhere (provisioning an owner) because that is a different situation:
+ * VHM is creating a business and naming its owner, and there is no invitation to
+ * accept. For staff, the business is inviting a person who may be a stranger.
+ */
+
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { getConsoleContext } from '@/lib/console-context';
+import { getServiceClient } from '@/lib/supabase';
+import { allows } from '@/lib/policy';
+import {
+  buildInvitationUrl,
+  detectDuplicate,
+  expiresAt,
+  generateInvitationToken,
+  validateInvitation,
+  DUPLICATE_MESSAGE,
+} from '@/lib/invitations';
+
+export interface StaffActionState {
+  readonly status: 'idle' | 'invited' | 'revoked' | 'error';
+  readonly message: string | null;
+  readonly fieldErrors: Readonly<Record<string, string>>;
+  /**
+   * The invitation link, shown once on screen.
+   *
+   * Until an email provider is configured, this is how the invitation actually
+   * reaches a person — the manager copies the link and sends it themselves. It is
+   * deliberately returned to the caller and never stored, logged or listed later.
+   */
+  readonly invitationLink: string | null;
+}
+
+async function guard(): Promise<
+  | { ok: true; businessId: string; userId: string; slug: string }
+  | { ok: false; state: StaffActionState }
+> {
+  const context = await getConsoleContext();
+  if (!context) {
+    return {
+      ok: false,
+      state: {
+        status: 'error',
+        message: 'Not signed in to a business.',
+        fieldErrors: {},
+        invitationLink: null,
+      },
+    };
+  }
+
+  if (!allows(context.actor, 'staff.manage')) {
+    return {
+      ok: false,
+      state: {
+        status: 'error',
+        message: 'Your role does not include permission to manage staff.',
+        fieldErrors: {},
+        invitationLink: null,
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    businessId: context.business.id,
+    userId: context.actor.userId,
+    slug: context.business.slug,
+  };
+}
+
+export async function inviteStaffAction(
+  _previous: StaffActionState,
+  formData: FormData,
+): Promise<StaffActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const validation = validateInvitation({
+    email: String(formData.get('email') ?? ''),
+    displayName: String(formData.get('displayName') ?? ''),
+    roleId: String(formData.get('roleId') ?? ''),
+  });
+
+  if (!validation.valid) {
+    return {
+      status: 'error',
+      message: 'Nothing was sent. Fix the highlighted fields.',
+      fieldErrors: validation.errors,
+      invitationLink: null,
+    };
+  }
+
+  const supabase = getServiceClient();
+
+  // The role must belong to this business. A role id from another tenant would
+  // otherwise be accepted and grant permissions in the wrong business.
+  const { data: role } = await supabase
+    .from('roles')
+    .select('id, name')
+    .eq('id', formData.get('roleId') as string)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (!role) {
+    return {
+      status: 'error',
+      message: 'That role does not exist in this business.',
+      fieldErrors: { roleId: 'Choose a role.' },
+      invitationLink: null,
+    };
+  }
+
+  /*
+   * Duplicate check against both existing members and outstanding invitations.
+   *
+   * The database has a partial unique index on pending invitations, so a duplicate
+   * would also be rejected there — but as a constraint violation with no useful
+   * message. Checking here produces a sentence a manager can act on.
+   */
+  const [{ data: memberRows }, { data: pendingRows }] = await Promise.all([
+    supabase
+      .from('business_members')
+      .select('status, user_id')
+      .eq('business_id', guardResult.businessId),
+    supabase
+      .from('invitations')
+      .select('email')
+      .eq('business_id', guardResult.businessId)
+      .eq('status', 'pending'),
+  ]);
+
+  // Member emails need an auth lookup; the profile table stores them in auth.users,
+  // which the service client can read.
+  const memberUserIds = (memberRows ?? []).map((row) => row.user_id as string);
+  const memberEmails: { email: string; status: string }[] = [];
+  if (memberUserIds.length > 0) {
+    const { data: userList } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    for (const user of userList?.users ?? []) {
+      if (user.email && memberUserIds.includes(user.id)) {
+        const row = (memberRows ?? []).find((candidate) => candidate.user_id === user.id);
+        memberEmails.push({ email: user.email, status: String(row?.status ?? 'active') });
+      }
+    }
+  }
+
+  const duplicate = detectDuplicate(
+    validation.email,
+    memberEmails,
+    (pendingRows ?? []).map((row) => ({ email: row.email as string })),
+  );
+
+  if (duplicate !== 'none') {
+    return {
+      status: 'error',
+      message: DUPLICATE_MESSAGE[duplicate],
+      fieldErrors: { email: DUPLICATE_MESSAGE[duplicate] },
+      invitationLink: null,
+    };
+  }
+
+  const token = generateInvitationToken();
+
+  const { error } = await supabase.from('invitations').insert({
+    business_id: guardResult.businessId,
+    email: validation.email,
+    display_name: String(formData.get('displayName') ?? '').trim(),
+    role_id: role.id,
+    // Only the digest is stored. The raw token exists in the link below and nowhere
+    // else — not in the database, not in any log.
+    token_hash: token.hash,
+    status: 'pending',
+    invited_by: guardResult.userId,
+    expires_at: expiresAt(),
+  });
+
+  if (error) {
+    console.error('[staff] invitation insert failed', { code: error.code });
+    return {
+      status: 'error',
+      message: 'Could not create the invitation. Please try again.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  revalidatePath('/console/staff');
+
+  return {
+    status: 'invited',
+    message: `Invitation created for ${validation.email} as ${role.name}.`,
+    fieldErrors: {},
+    invitationLink: buildInvitationUrl(token.raw),
+  };
+}
+
+export async function revokeInvitationAction(
+  _previous: StaffActionState,
+  formData: FormData,
+): Promise<StaffActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const invitationId = String(formData.get('invitationId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(invitationId)) {
+    return {
+      status: 'error',
+      message: 'Unknown invitation.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  const supabase = getServiceClient();
+
+  // Scoped to this business: an id from another tenant matches nothing, so a forged
+  // form post cannot revoke a competitor's invitation.
+  const { data: invitation } = await supabase
+    .from('invitations')
+    .select('id, status')
+    .eq('id', invitationId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; status: string }>();
+
+  if (!invitation) {
+    return {
+      status: 'error',
+      message: 'That invitation does not exist.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  // Revoking an accepted invitation would not remove the membership, and pretending
+  // otherwise would mislead the manager. Say so instead.
+  if (invitation.status !== 'pending') {
+    return {
+      status: 'error',
+      message: `That invitation is already ${invitation.status} and cannot be revoked.`,
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  const { error } = await supabase
+    .from('invitations')
+    .update({ status: 'revoked' })
+    .eq('id', invitation.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[staff] revoke failed', { code: error.code });
+    return {
+      status: 'error',
+      message: 'Could not revoke the invitation. Please try again.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  revalidatePath('/console/staff');
+  return {
+    status: 'revoked',
+    message: 'Invitation revoked. The link no longer works.',
+    fieldErrors: {},
+    invitationLink: null,
+  };
+}
+
+export async function setMemberStatusAction(
+  _previous: StaffActionState,
+  formData: FormData,
+): Promise<StaffActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const memberId = String(formData.get('memberId') ?? '');
+  const nextStatus = String(formData.get('status') ?? '');
+
+  if (!/^[0-9a-f-]{36}$/i.test(memberId)) {
+    return { status: 'error', message: 'Unknown member.', fieldErrors: {}, invitationLink: null };
+  }
+  if (nextStatus !== 'active' && nextStatus !== 'disabled') {
+    return { status: 'error', message: 'Unknown status.', fieldErrors: {}, invitationLink: null };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: member } = await supabase
+    .from('business_members')
+    .select('id, is_owner, user_id')
+    .eq('id', memberId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; is_owner: boolean; user_id: string }>();
+
+  if (!member) {
+    return {
+      status: 'error',
+      message: 'That member does not exist.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  /*
+   * An owner cannot be disabled here.
+   *
+   * Disabling the last owner would leave the business unadministrable — the same class
+   * of failure as a role set with no `business.manage`. Transferring ownership is a
+   * separate, deliberate act that does not exist yet.
+   */
+  if (member.is_owner && nextStatus === 'disabled') {
+    return {
+      status: 'error',
+      message:
+        'The business owner cannot be disabled. Transfer ownership first — this is not built yet.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  // Nor can anyone disable themselves: an owner who removes their own access has no
+  // way back in, and a manager who does it cannot undo it.
+  if (member.user_id === guardResult.userId && nextStatus === 'disabled') {
+    return {
+      status: 'error',
+      message: 'You cannot disable your own account.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  const { error } = await supabase
+    .from('business_members')
+    .update({ status: nextStatus })
+    .eq('id', member.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[staff] member status failed', { code: error.code });
+    return {
+      status: 'error',
+      message: 'Could not update that member. Please try again.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  revalidatePath('/console/staff');
+  return {
+    status: 'idle',
+    message: nextStatus === 'disabled' ? 'Member disabled.' : 'Member re-enabled.',
+    fieldErrors: {},
+    invitationLink: null,
+  };
+}

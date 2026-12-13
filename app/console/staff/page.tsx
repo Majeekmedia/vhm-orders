@@ -1,0 +1,158 @@
+/**
+ * Staff page (FR-042, FR-043).
+ *
+ * Guard: `staff.manage`. A waiter must not be able to invite people or disable
+ * accounts — the permission exists separately from `menu.edit` precisely so a kitchen
+ * lead can be given one without the other.
+ */
+
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getConsoleContext } from '@/lib/console-context';
+import { allows } from '@/lib/policy';
+import { getServiceClient } from '@/lib/supabase';
+import { checkUsability } from '@/lib/invitations';
+import {
+  StaffManager,
+  type InvitationView,
+  type MemberView,
+  type RoleOption,
+} from './staff-manager';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Staff — Village Headmaster Orders',
+  robots: { index: false, follow: false },
+};
+
+interface MemberRow {
+  id: string;
+  user_id: string;
+  display_name: string;
+  status: 'invited' | 'active' | 'disabled';
+  is_owner: boolean;
+  roles: { name: string } | null;
+}
+
+interface InvitationRow {
+  id: string;
+  email: string;
+  display_name: string;
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  expires_at: string;
+  roles: { name: string } | null;
+}
+
+interface RoleRow {
+  id: string;
+  name: string;
+  role_permissions: { permission: string }[];
+}
+
+export default async function StaffPage() {
+  const context = await getConsoleContext();
+  if (!context) notFound();
+  if (!allows(context.actor, 'staff.manage')) notFound();
+
+  const { business, actor } = context;
+  const supabase = getServiceClient();
+
+  const [{ data: memberRows }, { data: invitationRows }, { data: roleRows }] = await Promise.all([
+    supabase
+      .from('business_members')
+      .select('id, user_id, display_name, status, is_owner, roles ( name )')
+      .eq('business_id', business.id)
+      .order('is_owner', { ascending: false })
+      .returns<MemberRow[]>(),
+    supabase
+      .from('invitations')
+      .select('id, email, display_name, status, expires_at, roles ( name )')
+      .eq('business_id', business.id)
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .returns<InvitationRow[]>(),
+    supabase
+      .from('roles')
+      .select('id, name, role_permissions ( permission )')
+      .eq('business_id', business.id)
+      .order('name')
+      .returns<RoleRow[]>(),
+  ]);
+
+  /*
+   * Member emails live in `auth.users`, not in `business_members`. One lookup for the
+   * whole page rather than one per row — a business with 40 staff would otherwise make
+   * 40 auth calls to render a list.
+   */
+  const userIds = (memberRows ?? []).map((row) => row.user_id);
+  const emailById = new Map<string, string>();
+  if (userIds.length > 0) {
+    const { data: userList } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    for (const user of userList?.users ?? []) {
+      if (user.email && userIds.includes(user.id)) emailById.set(user.id, user.email);
+    }
+  }
+
+  const members: MemberView[] = (memberRows ?? []).map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    displayName: row.display_name,
+    email: emailById.get(row.user_id) ?? '(unknown)',
+    roleName: row.roles?.name ?? '(no role)',
+    status: row.status,
+    isOwner: row.is_owner,
+  }));
+
+  const now = new Date();
+  const invitations: InvitationView[] = (invitationRows ?? []).map((row) => ({
+    id: row.id,
+    email: row.email,
+    displayName: row.display_name,
+    roleName: row.roles?.name ?? '(no role)',
+    status: row.status,
+    expiresAt: row.expires_at,
+    // Computed, not read from the status column: expiry is a fact about the clock, and
+    // a cleanup job that has not run yet must not make an old invitation look live.
+    isExpired: checkUsability({ status: row.status, expiresAt: row.expires_at }, now) === 'expired',
+  }));
+
+  const roles: RoleOption[] = (roleRows ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    permissionCount: row.role_permissions.length,
+  }));
+
+  return (
+    <main
+      style={{
+        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+        padding: '2rem',
+        maxWidth: '56rem',
+        margin: '0 auto',
+        color: '#0f172a',
+      }}
+    >
+      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem' }}>
+        <Link href="/console" style={{ color: '#1d4ed8' }}>
+          ← Back to console
+        </Link>
+      </nav>
+
+      <header style={{ marginBottom: '1.75rem' }}>
+        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Staff</h1>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+          Who can sign in to {business.name}, and what they are allowed to do.
+        </p>
+      </header>
+
+      <StaffManager
+        members={members}
+        invitations={invitations}
+        roles={roles}
+        currentUserId={actor.userId}
+      />
+    </main>
+  );
+}

@@ -88,13 +88,28 @@ export async function signInAction(
 /**
  * Decide where a freshly signed-in user should land.
  *
- * Platform admin is checked first, because a VHM staff member may also hold a
- * business membership and the platform console is the higher-privilege surface they
- * signed in for.
+ * ## The bug this fixes
  *
- * Everyone else goes to `/console`. That page distinguishes "signed in but no
- * business yet" from "not signed in", so a new staff member sees an explanation
- * rather than a 404.
+ * The first version sent every platform admin to `/admin`. But `/admin` requires
+ * MFA (`aal2`), so an admin who signed in with a password was immediately thrown to
+ * the enrolment screen — even when they had signed in to manage their **own
+ * business**, which lives at `/console` and needs no MFA.
+ *
+ * That is a dead end: a VHM admin who happens to own a restaurant cannot reach their
+ * restaurant's console at all. The platform console is the *higher*-privilege surface
+ * but not the *only* one, and landing on the most restricted surface first is wrong.
+ *
+ * ## The rule now
+ *
+ *   platform admin + aal2 already   → `/admin`  (they came to run the platform)
+ *   platform admin + no aal2 yet    → `/console` if they own a business, else `/admin`
+ *                                     so the MFA prompt is reached deliberately, not
+ *                                     as a surprise on first click
+ *   business member only            → `/console`
+ *   neither                         → `/console` (which explains "no business yet")
+ *
+ * Both consoles are reachable from each other by explicit navigation, so nothing is
+ * hidden — this only decides the *first* page.
  */
 async function resolveLandingPage(): Promise<string> {
   const supabase = await getServerClient();
@@ -104,14 +119,31 @@ async function resolveLandingPage(): Promise<string> {
   // Should be unreachable: sign-in succeeded a moment ago.
   if (!userId) return '/login';
 
-  // Service client: RLS would hide the row needed to make this decision.
+  // Service client: RLS would hide the rows needed to make this decision.
   const admin = getServiceClient();
 
-  const { data: platformAdmin } = await admin
-    .from('platform_admins')
-    .select('user_id')
-    .eq('user_id', userId)
-    .maybeSingle();
+  const [{ data: platformAdmin }, { data: membership }] = await Promise.all([
+    admin.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle(),
+    admin
+      .from('business_members')
+      .select('business_id')
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
-  return platformAdmin ? '/admin' : '/console';
+  const isPlatformAdmin = platformAdmin !== null;
+  const ownsBusiness = membership !== null;
+
+  // A business owner goes to their console. If they are also a platform admin, they
+  // can reach `/admin` from there — and will be asked for a second factor when they
+  // do, which is the right moment to ask.
+  if (ownsBusiness) return '/console';
+
+  if (isPlatformAdmin) return '/admin';
+
+  // Neither: `/console` renders a clear "no business linked to this account" page,
+  // which is more useful than a 404 or an MFA prompt they cannot satisfy.
+  return '/console';
 }
