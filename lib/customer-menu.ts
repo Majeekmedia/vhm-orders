@@ -1,0 +1,370 @@
+/**
+ * Customer-facing menu data (FR-010, FR-013, FR-015, FR-016).
+ *
+ * Loads one business's sellable menu for one service point, shaped for the customer page.
+ *
+ * ## What this deliberately does NOT do
+ *
+ * It does not accept a business id from anywhere. The slug comes from the resolved path
+ * and the token from the QR, and both are resolved here against the database. A caller
+ * cannot ask for another business's menu by changing a parameter, because there is no
+ * parameter to change.
+ *
+ * ## Why availability is computed here, not in the component
+ *
+ * `resolveAvailability` needs the venue override and the category status together. Doing
+ * it in the component would mean the same rule implemented twice — once for the menu and
+ * once for the order — and the order is the one that takes money. One implementation,
+ * used by both.
+ */
+
+import { getServiceClient } from './supabase';
+import {
+  resolveAvailability,
+  type CatalogueItem,
+  type CatalogueModifier,
+  type CatalogueModifierGroup,
+  type CatalogueVariant,
+  type VenueItemOverride,
+} from './catalogue';
+
+export interface CustomerMenuItem {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  /** Null when the item exists but cannot be ordered right now. */
+  readonly priceKobo: number | null;
+  readonly unavailableReason: string | null;
+  readonly variants: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly priceDeltaKobo: number;
+    readonly isDefault: boolean;
+  }[];
+  readonly modifierGroups: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly minSelect: number;
+    readonly maxSelect: number;
+    readonly isRequired: boolean;
+    readonly options: readonly { readonly id: string; readonly name: string; readonly priceDeltaKobo: number }[];
+  }[];
+}
+
+export interface CustomerMenuCategory {
+  readonly id: string;
+  readonly name: string;
+  readonly items: readonly CustomerMenuItem[];
+}
+
+export interface CustomerMenu {
+  readonly businessName: string;
+  readonly businessSlug: string;
+  readonly tagline: string;
+  readonly primaryColor: string;
+  readonly secondaryColor: string;
+  readonly servicePointLabel: string | null;
+  readonly servicePointKind: string | null;
+  readonly categories: readonly CustomerMenuCategory[];
+  /** True only when the QR points at a point staff have opened for this shift. */
+  readonly orderable: boolean;
+  readonly closedReason: string | null;
+}
+
+interface ServicePointRow {
+  id: string;
+  label: string;
+  kind: string;
+  status: string;
+  venue_id: string;
+  venues: { id: string; name: string; is_active: boolean } | null;
+}
+
+/**
+ * Resolve a scanned token to a service point, then build the menu for it.
+ *
+ * Returns null when the token does not match any point — the caller renders "this QR is
+ * not valid" rather than an empty menu, because an empty menu looks like the business
+ * has nothing to sell.
+ */
+export async function loadMenuForServicePoint(
+  slug: string,
+  qrToken: string,
+): Promise<CustomerMenu | null> {
+  const supabase = getServiceClient();
+
+  const { data: business } = await supabase
+    .from('businesses')
+    .select('id, slug, name, status, published_branding, branding')
+    .eq('slug', slug)
+    .maybeSingle<{
+      id: string;
+      slug: string;
+      name: string;
+      status: string;
+      published_branding: Record<string, unknown> | null;
+      branding: Record<string, unknown> | null;
+    }>();
+
+  // A suspended or pending business must not serve a menu at all.
+  if (!business || business.status !== 'active') return null;
+
+  const { data: point } = await supabase
+    .from('service_points')
+    .select('id, label, kind, status, venue_id, venues ( id, name, is_active )')
+    .eq('qr_token', qrToken)
+    .eq('business_id', business.id)
+    .maybeSingle<ServicePointRow>();
+
+  if (!point) return null;
+
+  const menu = await loadMenu(business.id, point.venue_id);
+
+  const branding = business.published_branding ?? business.branding ?? {};
+  const readColour = (key: string, fallback: string): string => {
+    const value = branding[key];
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+  };
+
+  /*
+   * FR-016: a QR is not orderable until staff activate the point for a shift. The menu
+   * is still shown — a guest deserves to see what exists — but adding to a cart is
+   * blocked, with the reason stated.
+   */
+  const venueActive = point.venues?.is_active ?? false;
+  const pointActive = point.status === 'active';
+  const orderable = venueActive && pointActive;
+
+  const closedReason = orderable
+    ? null
+    : !venueActive
+      ? 'This part of the business is closed right now.'
+      : 'This table is not open for ordering yet. Please ask a member of staff.';
+
+  return {
+    businessName: business.name,
+    businessSlug: business.slug,
+    tagline: typeof branding['tagline'] === 'string' ? branding['tagline'] : '',
+    primaryColor: readColour('primaryColor', '#0f172a'),
+    secondaryColor: readColour('secondaryColor', '#334155'),
+    servicePointLabel: point.label,
+    servicePointKind: point.kind,
+    categories: menu,
+    orderable,
+    closedReason,
+  };
+}
+
+/** Load the sellable menu for a business at a venue (or with no venue). */
+export async function loadMenu(
+  businessId: string,
+  venueId: string | null,
+): Promise<CustomerMenuCategory[]> {
+  const supabase = getServiceClient();
+
+  const [{ data: categories }, { data: itemRows }, { data: overrideRows }] = await Promise.all([
+    supabase
+      .from('menu_categories')
+      .select('id, name, status, sort_order')
+      .eq('business_id', businessId)
+      .neq('status', 'archived')
+      .order('sort_order')
+      .returns<{ id: string; name: string; status: 'active' | 'hidden' | 'archived'; sort_order: number }[]>(),
+    supabase
+      .from('menu_items')
+      .select(
+        'id, name, description, base_price_kobo, status, is_stock_tracked, stock_qty, low_stock_threshold, sort_order, category_id, station_id, stations ( name )',
+      )
+      .eq('business_id', businessId)
+      .neq('status', 'archived')
+      .order('sort_order')
+      .returns<
+        {
+          id: string;
+          name: string;
+          description: string;
+          base_price_kobo: number;
+          status: 'active' | 'hidden' | 'archived';
+          is_stock_tracked: boolean;
+          stock_qty: number;
+          low_stock_threshold: number;
+          sort_order: number;
+          category_id: string;
+          station_id: string | null;
+          stations: { name: string } | null;
+        }[]
+      >(),
+    venueId
+      ? supabase
+          .from('venue_items')
+          .select('venue_id, item_id, is_available, price_override_kobo')
+          .eq('venue_id', venueId)
+          .returns<{ venue_id: string; item_id: string; is_available: boolean; price_override_kobo: number | null }[]>()
+      : Promise.resolve({ data: [] as { venue_id: string; item_id: string; is_available: boolean; price_override_kobo: number | null }[] }),
+  ]);
+
+  const itemIds = (itemRows ?? []).map((row) => row.id);
+
+  const [{ data: variantRows }, { data: groupRows }, { data: modifierRows }, { data: linkRows }] =
+    await Promise.all([
+      itemIds.length > 0
+        ? supabase
+            .from('menu_variants')
+            .select('id, item_id, name, price_delta_kobo, is_default, sort_order')
+            .in('item_id', itemIds)
+            .order('sort_order')
+            .returns<{ id: string; item_id: string; name: string; price_delta_kobo: number; is_default: boolean; sort_order: number }[]>()
+        : Promise.resolve({ data: [] as never[] }),
+      supabase
+        .from('modifier_groups')
+        .select('id, business_id, name, min_select, max_select, is_required, sort_order')
+        .eq('business_id', businessId)
+        .order('sort_order')
+        .returns<{ id: string; business_id: string; name: string; min_select: number; max_select: number; is_required: boolean; sort_order: number }[]>(),
+      supabase
+        .from('modifiers')
+        .select('id, group_id, name, price_delta_kobo, is_active, sort_order')
+        .order('sort_order')
+        .returns<{ id: string; group_id: string; name: string; price_delta_kobo: number; is_active: boolean; sort_order: number }[]>(),
+      itemIds.length > 0
+        ? supabase
+            .from('item_modifier_groups')
+            .select('item_id, group_id')
+            .in('item_id', itemIds)
+            .returns<{ item_id: string; group_id: string }[]>()
+        : Promise.resolve({ data: [] as never[] }),
+    ]);
+
+  const overrides: VenueItemOverride[] = (overrideRows ?? []).map((row) => ({
+    venueId: row.venue_id,
+    itemId: row.item_id,
+    isAvailable: row.is_available,
+    priceOverrideKobo: row.price_override_kobo,
+  }));
+
+  const categoryStatus = new Map(
+    (categories ?? []).map((row) => [row.id, row.status] as const),
+  );
+
+  const variantsByItem = new Map<string, CatalogueVariant[]>();
+  for (const row of variantRows ?? []) {
+    const list = variantsByItem.get(row.item_id) ?? [];
+    list.push({
+      id: row.id,
+      itemId: row.item_id,
+      name: row.name,
+      priceDeltaKobo: row.price_delta_kobo,
+      isDefault: row.is_default,
+      sortOrder: row.sort_order,
+    });
+    variantsByItem.set(row.item_id, list);
+  }
+
+  const groupsById = new Map<string, CatalogueModifierGroup>(
+    (groupRows ?? []).map((row) => [
+      row.id,
+      {
+        id: row.id,
+        businessId: row.business_id,
+        name: row.name,
+        minSelect: row.min_select,
+        maxSelect: row.max_select,
+        isRequired: row.is_required,
+      },
+    ]),
+  );
+
+  const modifiersByGroup = new Map<string, CatalogueModifier[]>();
+  for (const row of modifierRows ?? []) {
+    if (!row.is_active) continue;
+    const list = modifiersByGroup.get(row.group_id) ?? [];
+    list.push({
+      id: row.id,
+      groupId: row.group_id,
+      name: row.name,
+      priceDeltaKobo: row.price_delta_kobo,
+      isActive: row.is_active,
+    });
+    modifiersByGroup.set(row.group_id, list);
+  }
+
+  const groupsByItem = new Map<string, string[]>();
+  for (const row of linkRows ?? []) {
+    const list = groupsByItem.get(row.item_id) ?? [];
+    list.push(row.group_id);
+    groupsByItem.set(row.item_id, list);
+  }
+
+  const itemsByCategory = new Map<string, CustomerMenuItem[]>();
+
+  for (const row of itemRows ?? []) {
+    const catalogueItem: CatalogueItem = {
+      id: row.id,
+      businessId,
+      categoryId: row.category_id,
+      name: row.name,
+      basePriceKobo: row.base_price_kobo,
+      status: row.status,
+      isStockTracked: row.is_stock_tracked,
+      stockQty: row.stock_qty,
+      lowStockThreshold: row.low_stock_threshold,
+    };
+
+    const availability = resolveAvailability(catalogueItem, {
+      venueId,
+      overrides,
+      categoryStatus: categoryStatus.get(row.category_id),
+    });
+
+    const attachedGroups = (groupsByItem.get(row.id) ?? [])
+      .map((groupId) => groupsById.get(groupId))
+      .filter((group): group is CatalogueModifierGroup => group !== undefined);
+
+    const view: CustomerMenuItem = {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      priceKobo: availability.available ? availability.priceKobo : null,
+      // The reason only; the customer-facing sentence is chosen in the component so the
+      // wording can change without touching this loader.
+      unavailableReason: availability.available ? null : availability.reason,
+      variants: (variantsByItem.get(row.id) ?? []).map((variant) => ({
+        id: variant.id,
+        name: variant.name,
+        priceDeltaKobo: variant.priceDeltaKobo,
+        isDefault: variant.isDefault,
+      })),
+      modifierGroups: attachedGroups.map((group) => ({
+        id: group.id,
+        name: group.name,
+        minSelect: group.minSelect,
+        maxSelect: group.maxSelect,
+        isRequired: group.isRequired,
+        options: (modifiersByGroup.get(group.id) ?? []).map((modifier) => ({
+          id: modifier.id,
+          name: modifier.name,
+          priceDeltaKobo: modifier.priceDeltaKobo,
+        })),
+      })),
+    };
+
+    const bucket = itemsByCategory.get(row.category_id) ?? [];
+    bucket.push(view);
+    itemsByCategory.set(row.category_id, bucket);
+  }
+
+  /*
+   * A hidden category is omitted entirely from the customer menu rather than shown
+   * empty. Closing "Breakfast" at 11am should remove it, not leave a heading with
+   * nothing under it — and its items are already marked unavailable by the resolver, so
+   * omitting the heading loses no safety.
+   */
+  return (categories ?? [])
+    .filter((category) => category.status === 'active')
+    .map((category) => ({
+      id: category.id,
+      name: category.name,
+      items: itemsByCategory.get(category.id) ?? [],
+    }))
+    .filter((category) => category.items.length > 0);
+}

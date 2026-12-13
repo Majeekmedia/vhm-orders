@@ -84,6 +84,8 @@ export default async function ConsoleOverviewPage() {
   const canManageRoles = allows(actor, 'role.manage');
   const canViewWallet = allows(actor, 'wallet.view');
   const canManageVenues = allows(actor, 'venue.manage');
+  const canSeeOrders =
+    allows(actor, 'order.read.all') || allows(actor, 'order.read.venue');
 
   return (
     <main
@@ -169,8 +171,15 @@ export default async function ConsoleOverviewPage() {
           {canManageVenues && (
             <ConsoleCard
               href="/console/venues"
-              title="Venues and tables"
-              body="Restaurant, bar, hotel, court. Tables, rooms and QR codes."
+              title="Venues and QR codes"
+              body="Tables, rooms and courts, each with its own QR code."
+            />
+          )}
+          {canSeeOrders && (
+            <ConsoleCard
+              href="/console/orders"
+              title="Orders"
+              body="Live orders from guests, and the buttons to move them along."
             />
           )}
           {canManageStaff && (

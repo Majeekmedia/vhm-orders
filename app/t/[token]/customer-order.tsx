@@ -1,0 +1,859 @@
+'use client';
+
+/**
+ * The customer ordering experience.
+ *
+ * ## Design decisions, and why
+ *
+ *   - **Phone-first, one column.** This is used standing up, at a table, often on a
+ *     cheap Android. Everything is a single tappable column; nothing needs a hover.
+ *   - **The basket is always visible.** A floating bar shows the count and total, so a
+ *     guest never has to scroll back to remember what they picked.
+ *   - **Prices shown are for reassurance only.** The server recomputes at checkout and
+ *     its total is the one charged. If they ever disagree, the server is right — that is
+ *     deliberate, not a bug.
+ *   - **Unavailable items stay visible but cannot be added.** Hiding them entirely makes
+ *     a guest think the menu is broken; showing "Sold out" answers the question.
+ */
+
+import { useActionState, useMemo, useState } from 'react';
+import { formatNaira } from '@/lib/money';
+import { placeOrderAction, initialCheckoutState } from './actions';
+
+interface MenuVariant {
+  readonly id: string;
+  readonly name: string;
+  readonly priceDeltaKobo: number;
+  readonly isDefault: boolean;
+}
+
+interface MenuModifierOption {
+  readonly id: string;
+  readonly name: string;
+  readonly priceDeltaKobo: number;
+}
+
+interface MenuModifierGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly minSelect: number;
+  readonly maxSelect: number;
+  readonly isRequired: boolean;
+  readonly options: readonly MenuModifierOption[];
+}
+
+interface MenuItem {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly priceKobo: number | null;
+  readonly unavailableReason: string | null;
+  readonly variants: readonly MenuVariant[];
+  readonly modifierGroups: readonly MenuModifierGroup[];
+}
+
+interface MenuCategory {
+  readonly id: string;
+  readonly name: string;
+  readonly items: readonly MenuItem[];
+}
+
+export interface CustomerOrderProps {
+  readonly slug: string;
+  readonly token: string;
+  readonly menu: {
+    readonly businessName: string;
+    readonly tagline: string;
+    readonly primaryColor: string;
+    readonly secondaryColor: string;
+    readonly servicePointLabel: string | null;
+    readonly servicePointKind: string | null;
+    readonly orderable: boolean;
+    readonly closedReason: string | null;
+    readonly categories: readonly MenuCategory[];
+  };
+}
+
+/** One configured line. Holds ids only — never a price that will be trusted. */
+interface BasketLine {
+  readonly key: string;
+  readonly itemId: string;
+  readonly name: string;
+  readonly variantId: string | null;
+  readonly variantName: string | null;
+  readonly modifierIds: readonly string[];
+  readonly modifierNames: readonly string[];
+  readonly quantity: number;
+  /** For display only. The server recomputes this. */
+  readonly unitPriceKobo: number;
+}
+
+const UNAVAILABLE_COPY: Record<string, string> = {
+  out_of_stock: 'Sold out',
+  not_offered_at_venue: 'Not served here',
+  hidden: 'Unavailable',
+  inactive_category: 'Not available now',
+  archived: 'No longer available',
+  not_found: 'No longer available',
+};
+
+export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
+  const [basket, setBasket] = useState<BasketLine[]>([]);
+  const [configuring, setConfiguring] = useState<MenuItem | null>(null);
+  const [showBasket, setShowBasket] = useState(false);
+
+  const [state, formAction, pending] = useActionState(placeOrderAction, initialCheckoutState);
+
+  /*
+   * One idempotency key per basket "session". Regenerating it on every render would
+   * defeat its purpose; generating it once means a double-tap reuses the same key and
+   * the server returns the first order instead of creating a second.
+   */
+  const [idempotencyKey] = useState(() => `cart-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+  const totalKobo = useMemo(
+    () => basket.reduce((sum, line) => sum + line.unitPriceKobo * line.quantity, 0),
+    [basket],
+  );
+  const itemCount = useMemo(() => basket.reduce((sum, line) => sum + line.quantity, 0), [basket]);
+
+  function addLine(line: BasketLine) {
+    setBasket((previous) => {
+      // Merge an identical configuration rather than adding a second line for it.
+      const existing = previous.find(
+        (candidate) =>
+          candidate.itemId === line.itemId &&
+          candidate.variantId === line.variantId &&
+          candidate.modifierIds.length === line.modifierIds.length &&
+          candidate.modifierIds.every((id) => line.modifierIds.includes(id)),
+      );
+
+      if (existing) {
+        return previous.map((candidate) =>
+          candidate.key === existing.key
+            ? { ...candidate, quantity: Math.min(99, candidate.quantity + line.quantity) }
+            : candidate,
+        );
+      }
+
+      return [...previous, line];
+    });
+    setConfiguring(null);
+  }
+
+  function changeQuantity(key: string, delta: number) {
+    setBasket((previous) =>
+      previous
+        .map((line) =>
+          line.key === key ? { ...line, quantity: line.quantity + delta } : line,
+        )
+        .filter((line) => line.quantity > 0),
+    );
+  }
+
+  // ── Confirmation ───────────────────────────────────────────────────────
+  if (state.status === 'placed') {
+    return (
+      <main style={pageStyle}>
+        <div
+          style={{
+            maxWidth: '32rem',
+            margin: '0 auto',
+            padding: '2rem 1.25rem',
+            textAlign: 'center',
+          }}
+        >
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              background: '#dcfce7',
+              display: 'grid',
+              placeItems: 'center',
+              margin: '0 auto 1rem',
+              fontSize: '1.75rem',
+            }}
+            aria-hidden="true"
+          >
+            ✓
+          </div>
+          <h1 style={{ margin: '0 0 0.5rem', fontSize: '1.375rem', color: '#0f172a' }}>
+            Order sent
+          </h1>
+          <p style={{ margin: '0 0 1rem', fontSize: '0.9375rem', color: '#475569' }}>
+            {state.message}
+          </p>
+          <p
+            style={{
+              margin: '0 0 0.5rem',
+              padding: '1rem',
+              background: '#fff',
+              border: '1px solid #e2e8f0',
+              borderRadius: 10,
+              fontSize: '0.9375rem',
+            }}
+          >
+            <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Your reference
+            </span>
+            <strong style={{ fontSize: '1.25rem', fontFamily: 'ui-monospace, monospace' }}>
+              {state.reference}
+            </strong>
+            {state.totalFormatted !== null && (
+              <span style={{ display: 'block', marginTop: '0.25rem', color: '#475569' }}>
+                Total {state.totalFormatted}
+              </span>
+            )}
+          </p>
+          <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b' }}>
+            Quote this reference if you need to ask a member of staff about your order.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  // ── Menu ───────────────────────────────────────────────────────────────
+  return (
+    <main style={pageStyle}>
+      <header style={{ background: menu.primaryColor, color: '#fff', padding: '1.25rem' }}>
+        <p style={{ margin: 0, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.75 }}>
+          {menu.servicePointLabel ?? 'Ordering'}
+        </p>
+        <h1 style={{ margin: '0.25rem 0 0', fontSize: '1.375rem' }}>{menu.businessName}</h1>
+        {menu.tagline !== '' && (
+          <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: menu.secondaryColor }}>
+            {menu.tagline}
+          </p>
+        )}
+      </header>
+
+      {!menu.orderable && (
+        <div
+          role="status"
+          style={{
+            margin: '1rem 1.25rem 0',
+            padding: '0.875rem 1rem',
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderRadius: 8,
+            fontSize: '0.875rem',
+            color: '#78350f',
+          }}
+        >
+          {menu.closedReason}
+        </div>
+      )}
+
+      {state.status === 'error' && (
+        <div
+          role="alert"
+          style={{
+            margin: '1rem 1.25rem 0',
+            padding: '0.875rem 1rem',
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            borderRadius: 8,
+            fontSize: '0.875rem',
+            color: '#991b1b',
+          }}
+        >
+          <ul style={{ margin: 0, paddingLeft: '1.125rem' }}>
+            {state.errors.map((error) => (
+              <li key={error}>{error}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {menu.categories.length === 0 && (
+        <p style={{ padding: '2rem 1.25rem', fontSize: '0.9375rem', color: '#475569', textAlign: 'center' }}>
+          This menu has no items available at the moment.
+        </p>
+      )}
+
+      <div style={{ padding: '1rem 1.25rem 7rem' }}>
+        {menu.categories.map((category) => (
+          <section key={category.id} style={{ marginBottom: '1.75rem' }}>
+            <h2 style={{ margin: '0 0 0.625rem', fontSize: '1.0625rem', color: '#0f172a' }}>
+              {category.name}
+            </h2>
+
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
+              {category.items.map((item) => {
+                const unavailable = item.priceKobo === null;
+
+                return (
+                  <li
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem',
+                      padding: '0.875rem',
+                      background: '#fff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 10,
+                      opacity: unavailable ? 0.6 : 1,
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600, color: '#0f172a' }}>
+                        {item.name}
+                      </p>
+                      {item.description !== '' && (
+                        <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+                          {item.description}
+                        </p>
+                      )}
+                      <p style={{ margin: '0.375rem 0 0', fontSize: '0.9375rem', fontWeight: 600, color: '#0f172a' }}>
+                        {unavailable
+                          ? UNAVAILABLE_COPY[item.unavailableReason ?? ''] ?? 'Unavailable'
+                          : formatNaira(item.priceKobo!)}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={unavailable || !menu.orderable}
+                      onClick={() => {
+                        if (item.variants.length > 0 || item.modifierGroups.length > 0) {
+                          setConfiguring(item);
+                        } else {
+                          addLine({
+                            key: `${item.id}-${Date.now()}`,
+                            itemId: item.id,
+                            name: item.name,
+                            variantId: null,
+                            variantName: null,
+                            modifierIds: [],
+                            modifierNames: [],
+                            quantity: 1,
+                            unitPriceKobo: item.priceKobo ?? 0,
+                          });
+                        }
+                      }}
+                      style={{
+                        flexShrink: 0,
+                        padding: '0.5rem 0.875rem',
+                        background: unavailable || !menu.orderable ? '#e2e8f0' : menu.primaryColor,
+                        color: unavailable || !menu.orderable ? '#94a3b8' : '#fff',
+                        border: 'none',
+                        borderRadius: 8,
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        cursor: unavailable || !menu.orderable ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      Add
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {configuring !== null && (
+        <ConfigureSheet
+          item={configuring}
+          onCancel={() => setConfiguring(null)}
+          onAdd={addLine}
+        />
+      )}
+
+      {/* Floating basket bar: the guest should never have to scroll to find their order. */}
+      {itemCount > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            padding: '0.75rem 1.25rem',
+            background: '#fff',
+            borderTop: '1px solid #e2e8f0',
+            boxShadow: '0 -4px 12px rgba(15, 23, 42, 0.06)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setShowBasket(true)}
+            style={{
+              width: '100%',
+              padding: '0.875rem 1rem',
+              background: menu.primaryColor,
+              color: '#fff',
+              border: 'none',
+              borderRadius: 10,
+              fontSize: '0.9375rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span>
+              {itemCount} {itemCount === 1 ? 'item' : 'items'}
+            </span>
+            <span>{formatNaira(totalKobo)} · Review</span>
+          </button>
+        </div>
+      )}
+
+      {showBasket && (
+        <BasketSheet
+          basket={basket}
+          totalKobo={totalKobo}
+          orderable={menu.orderable}
+          pending={pending}
+          onChangeQuantity={changeQuantity}
+          onClose={() => setShowBasket(false)}
+          action={formAction}
+          slug={slug}
+          token={token}
+          idempotencyKey={idempotencyKey}
+        />
+      )}
+    </main>
+  );
+}
+
+/** Variant and modifier chooser. Blocks Add until a required group is satisfied. */
+function ConfigureSheet({
+  item,
+  onCancel,
+  onAdd,
+}: {
+  item: MenuItem;
+  onCancel: () => void;
+  onAdd: (line: BasketLine) => void;
+}) {
+  const [variantId, setVariantId] = useState<string | null>(
+    item.variants.find((variant) => variant.isDefault)?.id ?? item.variants[0]?.id ?? null,
+  );
+  const [selectedModifiers, setSelectedModifiers] = useState<Set<string>>(new Set());
+
+  function toggleModifier(group: MenuModifierGroup, optionId: string) {
+    setSelectedModifiers((previous) => {
+      const next = new Set(previous);
+      if (next.has(optionId)) {
+        next.delete(optionId);
+        return next;
+      }
+
+      const inGroup = group.options.filter((option) => next.has(option.id));
+      // maxSelect of 0 means unlimited.
+      if (group.maxSelect > 0 && inGroup.length >= group.maxSelect) {
+        // Replace the oldest choice in this group rather than silently ignoring the tap.
+        if (inGroup[0]) next.delete(inGroup[0].id);
+      }
+      next.add(optionId);
+      return next;
+    });
+  }
+
+  const unmetRequired = item.modifierGroups.filter((group) => {
+    if (!group.isRequired) return false;
+    const count = group.options.filter((option) => selectedModifiers.has(option.id)).length;
+    return count < group.minSelect;
+  });
+
+  const variantDelta =
+    item.variants.find((variant) => variant.id === variantId)?.priceDeltaKobo ?? 0;
+  const modifierDelta = item.modifierGroups
+    .flatMap((group) => group.options)
+    .filter((option) => selectedModifiers.has(option.id))
+    .reduce((sum, option) => sum + option.priceDeltaKobo, 0);
+
+  const unitPrice = (item.priceKobo ?? 0) + variantDelta + modifierDelta;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Choose options for ${item.name}`}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(15, 23, 42, 0.45)',
+        display: 'flex',
+        alignItems: 'flex-end',
+        zIndex: 50,
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxHeight: '85vh',
+          overflowY: 'auto',
+          background: '#fff',
+          borderTopLeftRadius: 16,
+          borderTopRightRadius: 16,
+          padding: '1.25rem',
+        }}
+      >
+        <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.0625rem' }}>{item.name}</h2>
+        <p style={{ margin: '0 0 1rem', fontSize: '0.8125rem', color: '#64748b' }}>
+          Choose your options
+        </p>
+
+        {item.variants.length > 0 && (
+          <fieldset style={{ border: 'none', padding: 0, margin: '0 0 1rem' }}>
+            <legend style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
+              Size <span style={{ color: '#dc2626' }}>(required)</span>
+            </legend>
+            <div style={{ display: 'grid', gap: '0.375rem' }}>
+              {item.variants.map((variant) => (
+                <label
+                  key={variant.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.625rem 0.75rem',
+                    border: `1px solid ${variantId === variant.id ? '#2563eb' : '#e2e8f0'}`,
+                    borderRadius: 8,
+                    fontSize: '0.875rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="variant"
+                    checked={variantId === variant.id}
+                    onChange={() => setVariantId(variant.id)}
+                  />
+                  <span style={{ flex: 1 }}>{variant.name}</span>
+                  {variant.priceDeltaKobo !== 0 && (
+                    <span style={{ color: '#475569' }}>
+                      {variant.priceDeltaKobo > 0 ? '+' : '−'}
+                      {formatNaira(Math.abs(variant.priceDeltaKobo))}
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {item.modifierGroups.map((group) => (
+          <fieldset key={group.id} style={{ border: 'none', padding: 0, margin: '0 0 1rem' }}>
+            <legend style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
+              {group.name}{' '}
+              <span style={{ fontWeight: 400, color: '#64748b', fontSize: '0.75rem' }}>
+                {group.isRequired
+                  ? `(choose ${group.minSelect}${group.maxSelect > group.minSelect ? `–${group.maxSelect}` : ''})`
+                  : group.maxSelect === 0
+                    ? '(optional)'
+                    : `(up to ${group.maxSelect})`}
+              </span>
+            </legend>
+            <div style={{ display: 'grid', gap: '0.375rem' }}>
+              {group.options.map((option) => (
+                <label
+                  key={option.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.625rem 0.75rem',
+                    border: `1px solid ${selectedModifiers.has(option.id) ? '#2563eb' : '#e2e8f0'}`,
+                    borderRadius: 8,
+                    fontSize: '0.875rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedModifiers.has(option.id)}
+                    onChange={() => toggleModifier(group, option.id)}
+                  />
+                  <span style={{ flex: 1 }}>{option.name}</span>
+                  {option.priceDeltaKobo !== 0 && (
+                    <span style={{ color: '#475569' }}>
+                      +{formatNaira(option.priceDeltaKobo)}
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+            {unmetRequired.some((required) => required.id === group.id) && (
+              <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#b45309' }}>
+                Choose at least {group.minSelect}.
+              </p>
+            )}
+          </fieldset>
+        ))}
+
+        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+          <button
+            type="button"
+            onClick={onCancel}
+            style={{
+              flex: '0 0 auto',
+              padding: '0.75rem 1rem',
+              background: '#fff',
+              border: '1px solid #cbd5e1',
+              borderRadius: 8,
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={unmetRequired.length > 0}
+            onClick={() => {
+              const variant = item.variants.find((candidate) => candidate.id === variantId);
+              const chosenModifiers = item.modifierGroups
+                .flatMap((group) => group.options)
+                .filter((option) => selectedModifiers.has(option.id));
+
+              onAdd({
+                key: `${item.id}-${Date.now()}`,
+                itemId: item.id,
+                name: item.name,
+                variantId: variant?.id ?? null,
+                variantName: variant?.name ?? null,
+                modifierIds: chosenModifiers.map((option) => option.id),
+                modifierNames: chosenModifiers.map((option) => option.name),
+                quantity: 1,
+                unitPriceKobo: unitPrice,
+              });
+            }}
+            style={{
+              flex: 1,
+              padding: '0.75rem 1rem',
+              background: unmetRequired.length > 0 ? '#94a3b8' : '#0f172a',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 8,
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              cursor: unmetRequired.length > 0 ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Add · {formatNaira(unitPrice)}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BasketSheet({
+  basket,
+  totalKobo,
+  orderable,
+  pending,
+  onChangeQuantity,
+  onClose,
+  action,
+  slug,
+  token,
+  idempotencyKey,
+}: {
+  basket: readonly BasketLine[];
+  totalKobo: number;
+  orderable: boolean;
+  pending: boolean;
+  onChangeQuantity: (key: string, delta: number) => void;
+  onClose: () => void;
+  action: (formData: FormData) => void;
+  slug: string;
+  token: string;
+  idempotencyKey: string;
+}) {
+  /*
+   * Only ids and quantities are serialised. The unit price in `basket` is display-only
+   * and is deliberately NOT sent — the server would ignore it, and sending it would
+   * invite someone to think it matters.
+   */
+  const cartPayload = JSON.stringify(
+    basket.map((line) => ({
+      itemId: line.itemId,
+      variantId: line.variantId,
+      modifierIds: line.modifierIds,
+      quantity: line.quantity,
+    })),
+  );
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Your order"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(15, 23, 42, 0.45)',
+        display: 'flex',
+        alignItems: 'flex-end',
+        zIndex: 60,
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          background: '#fff',
+          borderTopLeftRadius: 16,
+          borderTopRightRadius: 16,
+          padding: '1.25rem 1.25rem 1.5rem',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <h2 style={{ margin: 0, fontSize: '1.0625rem' }}>Your order</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', fontSize: '0.875rem', color: '#64748b', cursor: 'pointer' }}
+          >
+            Close
+          </button>
+        </div>
+
+        <ul style={{ margin: '0.75rem 0 1rem', padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}>
+          {basket.map((line) => (
+            <li
+              key={line.key}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+                paddingBottom: '0.625rem',
+                borderBottom: '1px solid #f1f5f9',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>{line.name}</p>
+                {(line.variantName !== null || line.modifierNames.length > 0) && (
+                  <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                    {[line.variantName, ...line.modifierNames].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.375rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => onChangeQuantity(line.key, -1)}
+                    aria-label={`Remove one ${line.name}`}
+                    style={stepperStyle}
+                  >
+                    −
+                  </button>
+                  <span style={{ fontSize: '0.875rem', minWidth: '1.25rem', textAlign: 'center' }}>
+                    {line.quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onChangeQuantity(line.key, 1)}
+                    aria-label={`Add one ${line.name}`}
+                    style={stepperStyle}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              <span style={{ fontSize: '0.875rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                {formatNaira(line.unitPriceKobo * line.quantity)}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <form action={action} style={{ display: 'grid', gap: '0.75rem' }}>
+          <input type="hidden" name="slug" value={slug} />
+          <input type="hidden" name="token" value={token} />
+          <input type="hidden" name="cart" value={cartPayload} />
+          <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1rem', fontWeight: 600 }}>
+            <span>Total</span>
+            <span>{formatNaira(totalKobo)}</span>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+            Final total is confirmed by the kitchen when the order is placed.
+          </p>
+
+          <div style={{ display: 'grid', gap: '0.5rem' }}>
+            <label htmlFor="customerName" style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
+              Your name <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+            </label>
+            <input
+              id="customerName"
+              name="customerName"
+              placeholder="So staff can find you"
+              style={fieldStyle}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gap: '0.5rem' }}>
+            <label htmlFor="notes" style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
+              Notes <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+            </label>
+            <input
+              id="notes"
+              name="notes"
+              placeholder="No pepper, extra napkins…"
+              style={fieldStyle}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={pending || !orderable || basket.length === 0}
+            style={{
+              padding: '0.875rem 1rem',
+              background: pending || !orderable ? '#94a3b8' : '#0f172a',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 10,
+              fontSize: '1rem',
+              fontWeight: 600,
+              cursor: pending || !orderable ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {pending ? 'Placing…' : `Place order · ${formatNaira(totalKobo)}`}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+const pageStyle: React.CSSProperties = {
+  minHeight: '100vh',
+  margin: 0,
+  background: '#f8fafc',
+  fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+  color: '#0f172a',
+};
+
+const fieldStyle: React.CSSProperties = {
+  padding: '0.625rem 0.75rem',
+  border: '1px solid #cbd5e1',
+  borderRadius: 8,
+  fontSize: '0.9375rem',
+  width: '100%',
+  fontFamily: 'inherit',
+};
+
+const stepperStyle: React.CSSProperties = {
+  width: 30,
+  height: 30,
+  borderRadius: 6,
+  border: '1px solid #cbd5e1',
+  background: '#fff',
+  fontSize: '1rem',
+  lineHeight: 1,
+  cursor: 'pointer',
+  color: '#0f172a',
+};

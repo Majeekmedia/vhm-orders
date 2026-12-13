@@ -1,0 +1,199 @@
+/**
+ * Venue and service point management (FR-013, FR-015, FR-016).
+ *
+ * ## Why this screen exists before ordering
+ *
+ * Without a service point there is no QR code, and without a QR code there is nothing to
+ * scan. This is the smallest screen that makes the ordering loop demonstrable end to end.
+ *
+ * ## The QR code itself
+ *
+ * Rendered as a link the owner can open, plus the raw URL as text they can copy into any
+ * QR generator. Generating a QR *image* server-side needs a library; the URL is the part
+ * that must be right, and it is the part a wrong implementation would silently break. A
+ * print sheet with images is recorded as remaining work rather than faked with a broken
+ * image.
+ */
+
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { getConsoleContext } from '@/lib/console-context';
+import { getServiceClient } from '@/lib/supabase';
+import { allows } from '@/lib/policy';
+import { generateQrToken, validateServicePoint, validateVenue } from '@/lib/venues';
+
+export interface VenueActionState {
+  readonly status: 'idle' | 'saved' | 'error';
+  readonly message: string | null;
+  readonly fieldErrors: Readonly<Record<string, string>>;
+}
+
+async function guard(): Promise<
+  | { ok: true; businessId: string; slug: string }
+  | { ok: false; state: VenueActionState }
+> {
+  const context = await getConsoleContext();
+  if (!context) {
+    return { ok: false, state: { status: 'error', message: 'Not signed in.', fieldErrors: {} } };
+  }
+  if (!allows(context.actor, 'venue.manage')) {
+    return {
+      ok: false,
+      state: {
+        status: 'error',
+        message: 'Your role does not include permission to manage venues.',
+        fieldErrors: {},
+      },
+    };
+  }
+  return { ok: true, businessId: context.business.id, slug: context.business.slug };
+}
+
+export async function createVenueAction(
+  _previous: VenueActionState,
+  formData: FormData,
+): Promise<VenueActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const validation = validateVenue({
+    name: String(formData.get('name') ?? ''),
+    kind: String(formData.get('kind') ?? ''),
+  });
+
+  if (!validation.valid) {
+    return { status: 'error', message: 'Nothing was saved.', fieldErrors: validation.errors };
+  }
+
+  const supabase = getServiceClient();
+  const { error } = await supabase.from('venues').insert({
+    business_id: guardResult.businessId,
+    name: validation.name,
+    kind: validation.kind,
+  });
+
+  if (error) {
+    console.error('[venues] create failed', { code: error.code });
+    return { status: 'error', message: 'Could not create the venue. Please try again.', fieldErrors: {} };
+  }
+
+  revalidatePath('/console/venues');
+  return { status: 'saved', message: `Added ${validation.name}.`, fieldErrors: {} };
+}
+
+export async function createServicePointAction(
+  _previous: VenueActionState,
+  formData: FormData,
+): Promise<VenueActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const venueId = String(formData.get('venueId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(venueId)) {
+    return { status: 'error', message: 'Unknown venue.', fieldErrors: {} };
+  }
+
+  const capacityRaw = String(formData.get('capacity') ?? '').trim();
+  const validation = validateServicePoint({
+    label: String(formData.get('label') ?? ''),
+    kind: String(formData.get('kind') ?? ''),
+    capacity: capacityRaw === '' ? null : Number(capacityRaw),
+  });
+
+  if (!validation.valid) {
+    return { status: 'error', message: 'Nothing was saved.', fieldErrors: validation.errors };
+  }
+
+  const supabase = getServiceClient();
+
+  // The venue must belong to this business. The service_points trigger also enforces
+  // cross-tenant consistency, but this gives a readable message instead of a constraint.
+  const { data: venue } = await supabase
+    .from('venues')
+    .select('id')
+    .eq('id', venueId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string }>();
+
+  if (!venue) {
+    return { status: 'error', message: 'That venue does not exist.', fieldErrors: {} };
+  }
+
+  const { error } = await supabase.from('service_points').insert({
+    business_id: guardResult.businessId,
+    venue_id: venueId,
+    label: validation.name,
+    kind: validation.kind,
+    capacity: capacityRaw === '' ? null : Number(capacityRaw),
+    // A new point starts inactive: FR-016 says staff activate it for a shift.
+    status: 'inactive',
+    qr_token: generateQrToken(),
+  });
+
+  if (error) {
+    console.error('[venues] service point failed', { code: error.code });
+    return { status: 'error', message: 'Could not add that point. Please try again.', fieldErrors: {} };
+  }
+
+  revalidatePath('/console/venues');
+  return { status: 'saved', message: `${validation.name} added. Its QR is below.`, fieldErrors: {} };
+}
+
+/**
+ * Activate or deactivate a service point (FR-016).
+ *
+ * A POST form, not a link: activating a table lets a customer order, which is not
+ * something a prefetch or a stray GET should be able to do.
+ */
+export async function toggleServicePointAction(
+  _previous: VenueActionState,
+  formData: FormData,
+): Promise<VenueActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const servicePointId = String(formData.get('servicePointId') ?? '');
+  const activate = String(formData.get('activate') ?? '') === 'true';
+
+  if (!/^[0-9a-f-]{36}$/i.test(servicePointId)) {
+    return { status: 'error', message: 'Unknown point.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  // Scoped to this business: a forged id from another tenant matches nothing.
+  const { data: point } = await supabase
+    .from('service_points')
+    .select('id, label')
+    .eq('id', servicePointId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; label: string }>();
+
+  if (!point) {
+    return { status: 'error', message: 'That point does not exist.', fieldErrors: {} };
+  }
+
+  const { error } = await supabase
+    .from('service_points')
+    .update({
+      status: activate ? 'active' : 'inactive',
+      activated_at: activate ? new Date().toISOString() : null,
+    })
+    .eq('id', point.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[venues] activation failed', { code: error.code });
+    return { status: 'error', message: 'Could not update that point. Please try again.', fieldErrors: {} };
+  }
+
+  revalidatePath('/console/venues');
+  return {
+    status: 'saved',
+    message: activate
+      ? `${point.label} is open for ordering.`
+      : `${point.label} is closed. Scanning it will tell guests to ask staff.`,
+    fieldErrors: {},
+  };
+}

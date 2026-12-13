@@ -1,0 +1,120 @@
+'use server';
+
+/**
+ * Customer ordering actions (FR-014, FR-023, FR-025).
+ *
+ * Two rules this file exists to enforce:
+ *
+ *   1. **No price crosses this boundary.** The action receives item ids, variant ids,
+ *      modifier ids and quantities. `lib/place-order.ts` computes every kobo from the
+ *      catalogue. There is nothing here to tamper with.
+ *   2. **No business id crosses this boundary either.** The slug comes from the URL the
+ *      customer is on, and the token from the QR. Both are resolved server-side.
+ */
+
+import { revalidatePath } from 'next/cache';
+import { placeOrder, type PlaceOrderOutcome } from '@/lib/place-order';
+
+export interface CheckoutState {
+  readonly status: 'idle' | 'placed' | 'error';
+  readonly message: string | null;
+  readonly errors: readonly string[];
+  readonly reference: string | null;
+  readonly totalFormatted: string | null;
+}
+
+export const initialCheckoutState: CheckoutState = {
+  status: 'idle',
+  message: null,
+  errors: [],
+  reference: null,
+  totalFormatted: null,
+};
+
+interface CartLinePayload {
+  readonly itemId: string;
+  readonly variantId?: string | null;
+  readonly modifierIds?: readonly string[];
+  readonly quantity: number;
+  readonly notes?: string;
+}
+
+/**
+ * Place an order from the cart.
+ *
+ * The cart is sent as JSON in a hidden field, because a cart is structured data and
+ * encoding it as repeated form fields makes the round trip lossy for variants and
+ * modifiers. The JSON is parsed defensively and every id is validated downstream.
+ */
+export async function placeOrderAction(
+  _previous: CheckoutState,
+  formData: FormData,
+): Promise<CheckoutState> {
+  const slug = String(formData.get('slug') ?? '');
+  const token = String(formData.get('token') ?? '');
+  const cartJson = String(formData.get('cart') ?? '[]');
+  const customerName = String(formData.get('customerName') ?? '').trim();
+  const customerPhone = String(formData.get('customerPhone') ?? '').trim();
+  const notes = String(formData.get('notes') ?? '').trim();
+  const idempotencyKey = String(formData.get('idempotencyKey') ?? '').trim();
+
+  if (slug === '' || token === '') {
+    return { ...initialCheckoutState, status: 'error', errors: ['That QR code is not valid.'] };
+  }
+
+  let lines: CartLinePayload[];
+  try {
+    const parsed: unknown = JSON.parse(cartJson);
+    if (!Array.isArray(parsed)) throw new Error('not an array');
+
+    lines = parsed
+      .filter((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null)
+      .map((entry) => ({
+        itemId: String(entry['itemId'] ?? ''),
+        variantId: entry['variantId'] === null || entry['variantId'] === undefined
+          ? null
+          : String(entry['variantId']),
+        modifierIds: Array.isArray(entry['modifierIds'])
+          ? entry['modifierIds'].map(String)
+          : [],
+        quantity: Number(entry['quantity'] ?? 0),
+        notes: String(entry['notes'] ?? ''),
+      }))
+      // A line without an item id is malformed; drop it rather than failing the whole
+      // cart, because the rest may be perfectly good.
+      .filter((line) => line.itemId !== '');
+  } catch {
+    return { ...initialCheckoutState, status: 'error', errors: ['The basket could not be read. Please reload the page.'] };
+  }
+
+  if (lines.length === 0) {
+    return { ...initialCheckoutState, status: 'error', errors: ['Your basket is empty.'] };
+  }
+
+  const outcome: PlaceOrderOutcome = await placeOrder({
+    businessSlug: slug,
+    qrToken: token,
+    lines,
+    ...(customerName !== '' ? { customerName } : {}),
+    ...(customerPhone !== '' ? { customerPhone } : {}),
+    ...(notes !== '' ? { notes } : {}),
+    ...(idempotencyKey !== '' ? { idempotencyKey } : {}),
+  });
+
+  if (!outcome.ok) {
+    return { ...initialCheckoutState, status: 'error', errors: outcome.errors };
+  }
+
+  // The staff board and the console must not show a stale list.
+  revalidatePath('/console/orders');
+
+  return {
+    status: 'placed',
+    message: outcome.duplicate
+      ? 'This order was already placed — here is the same reference.'
+      : 'Order placed. The kitchen has it.',
+    errors: [],
+    reference: outcome.reference,
+    totalFormatted: outcome.totalFormatted,
+  };
+}

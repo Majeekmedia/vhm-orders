@@ -87,11 +87,19 @@ export type Availability =
   | { readonly available: false; readonly reason: UnavailableReason };
 
 export interface AvailabilityContext {
-  /** The venue the customer is ordering at, when known. */
-  readonly venueId?: string | null;
-  readonly overrides?: readonly VenueItemOverride[];
+  /**
+   * The venue the customer is ordering at, when known.
+   *
+   * Each field explicitly allows `undefined` as well as being absent, because
+   * `exactOptionalPropertyTypes` treats "property missing" and "property set to
+   * undefined" as different types. Callers legitimately build this object from values
+   * that may be undefined, and forcing every one of them to spread conditionally would
+   * be noise around a distinction that does not matter here.
+   */
+  readonly venueId?: string | null | undefined;
+  readonly overrides?: readonly VenueItemOverride[] | undefined;
   /** Status of the item's category. A hidden category hides its items. */
-  readonly categoryStatus?: MenuStatus;
+  readonly categoryStatus?: MenuStatus | undefined;
 }
 
 /**
