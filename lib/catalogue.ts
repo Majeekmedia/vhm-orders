@@ -61,7 +61,25 @@ export interface CatalogueModifier {
   readonly name: string;
   readonly priceDeltaKobo: number;
   readonly isActive: boolean;
+  /**
+   * How many of this option a guest may add (extra beef ×3).
+   *
+   * **`0` or absent means unlimited.** That matches `modifier_groups.max_select`, where 0
+   * already means no cap — one convention for one idea rather than a special value per
+   * column. A positive number is a deliberate owner-set limit.
+   */
+  readonly maxQuantity?: number;
 }
+
+/**
+ * Technical ceiling on one option's quantity per line.
+ *
+ * Not a product limit — the client asked for no limits and there are none in the UI. This
+ * exists so a crafted payload cannot overflow the money arithmetic: `unitPriceKobo × qty`
+ * must stay a safe integer, and an overflowed price is a money bug rather than a rejected
+ * request. 999 is far above any real order and far below any overflow.
+ */
+export const MAX_MODIFIER_QUANTITY = 999;
 
 export interface CatalogueModifierGroup {
   readonly id: string;
@@ -181,6 +199,13 @@ export interface LineSelection {
   readonly variantId?: string | null;
   /** Chosen modifier option ids. Duplicates are a client bug, handled defensively. */
   readonly modifierIds?: readonly string[];
+  /**
+   * How many of each modifier option, keyed by option id.
+   *
+   * Optional so existing callers keep working; when absent every chosen option counts
+   * once. This is what makes "two extra beef" expressible.
+   */
+  readonly modifierQuantities?: Readonly<Record<string, number>> | undefined;
   readonly quantity: number;
 }
 
@@ -200,6 +225,8 @@ export type LinePriceResult =
       readonly lineTotalKobo: number;
       readonly variantId: string | null;
       readonly modifierIds: readonly string[];
+      /** How many of each chosen option. Always populated, defaulting to 1. */
+      readonly modifierQuantities: Readonly<Record<string, number>>;
       readonly quantity: number;
     }
   | { readonly ok: false; readonly reason: string };
@@ -277,6 +304,9 @@ export function resolveLinePrice(
   const requestedModifierIds = [...new Set(selection.modifierIds ?? [])];
 
   const chosenModifiers: CatalogueModifier[] = [];
+  /** How many of each chosen option. Absent means one. */
+  const quantities: Record<string, number> = {};
+
   for (const modifierId of requestedModifierIds) {
     const modifier = catalogue.modifiers.find((candidate) => candidate.id === modifierId);
     if (!modifier) return { ok: false, reason: 'unknown_modifier' };
@@ -287,12 +317,40 @@ export function resolveLinePrice(
 
     if (!modifier.isActive) return { ok: false, reason: 'modifier_inactive' };
 
+    /*
+     * Quantity of this option.
+     *
+     * Read from the request but **clamped against the stored cap**, never trusted. A
+     * client asking for more than a configured cap is refused rather than clamped
+     * silently: a clamp would charge a number the customer never agreed to.
+     *
+     * A cap of `0` means unlimited, matching `modifier_groups.max_select`. There is
+     * still a technical ceiling of 999 — not a product limit, but an integer-overflow
+     * guard, because a payload claiming 2^31 extras would overflow the money arithmetic
+     * and an overflowed price is a money bug.
+     */
+    const requested = selection.modifierQuantities?.[modifierId] ?? 1;
+    if (!Number.isInteger(requested) || requested < 1) {
+      return { ok: false, reason: `invalid_modifier_quantity:${modifierId}` };
+    }
+
+    const cap = modifier.maxQuantity ?? 0;
+    const effectiveCap = cap <= 0 ? MAX_MODIFIER_QUANTITY : Math.min(cap, MAX_MODIFIER_QUANTITY);
+
+    if (requested > effectiveCap) {
+      return { ok: false, reason: `modifier_quantity_exceeded:${modifierId}` };
+    }
+
+    quantities[modifierId] = requested;
     chosenModifiers.push(modifier);
   }
 
   // Enforce each attached group's min/max against what was actually chosen. This is
   // the check FR-011's acceptance criterion depends on: a required group that is
   // skipped must fail here, on the server, not just be greyed out in the browser.
+  //
+  // Counting uses distinct options, not total quantity: `maxSelect` caps how many
+  // *different* extras may be combined. "Two extra beef" is one choice, not two.
   for (const group of attachedGroups) {
     const count = chosenModifiers.filter((modifier) => modifier.groupId === group.id).length;
 
@@ -309,7 +367,7 @@ export function resolveLinePrice(
   }
 
   const modifierDelta = chosenModifiers.reduce(
-    (sum, modifier) => sum + modifier.priceDeltaKobo,
+    (sum, modifier) => sum + modifier.priceDeltaKobo * (quantities[modifier.id] ?? 1),
     0,
   );
 
@@ -324,6 +382,7 @@ export function resolveLinePrice(
     lineTotalKobo: unitPriceKobo * quantity,
     variantId: resolvedVariantId,
     modifierIds: requestedModifierIds,
+    modifierQuantities: quantities,
     quantity,
   };
 }

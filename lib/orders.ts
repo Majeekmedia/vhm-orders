@@ -34,6 +34,7 @@ import {
   type CatalogueVariant,
   type VenueItemOverride,
 } from './catalogue';
+import { buildOrderBreakdown } from './money';
 
 export type FulfilmentStatus =
   | 'new'
@@ -87,6 +88,8 @@ export interface OrderLineInput {
   readonly itemId: string;
   readonly variantId?: string | null;
   readonly modifierIds?: readonly string[];
+  /** How many of each extra, keyed by modifier id. Absent means one each. */
+  readonly quantities?: Readonly<Record<string, number>> | undefined;
   readonly quantity: number;
   readonly notes?: string;
 }
@@ -133,16 +136,46 @@ export type PlacementResult =
       readonly ok: true;
       readonly lines: readonly PricedLine[];
       readonly subtotalKobo: number;
-      readonly totalKobo: number;
-      readonly commissionableKobo: number;
+      readonly discountKobo: number;
       readonly taxKobo: number;
       readonly serviceChargeKobo: number;
+      /** The platform's own fee — a visible line, never folded into prices (FR-025). */
+      readonly serviceFeeKobo: number;
+      readonly totalKobo: number;
+      readonly commissionableKobo: number;
       /** One entry per station that has at least one line. */
       readonly tickets: readonly { stationId: string | null; stationName: string }[];
     }
   | { readonly ok: false; readonly errors: readonly string[] };
 
 export const MAX_LINES = 50;
+
+/**
+ * Business-level charges applied to every order.
+ *
+ * Separate from the catalogue because these are policy, not products: changing the
+ * platform fee must not require touching a single menu item.
+ */
+export interface ChargeConfig {
+  /** Basis points. 0 when the business does not charge service. */
+  readonly serviceChargeBps: number;
+  /** Basis points. 0 when VAT does not apply (Open question Q2). */
+  readonly taxBps: number;
+  /**
+   * Flat platform fee in kobo, charged to the payer.
+   *
+   * Defaults to the business's configured `service_fee_kobo` (₦50). It is
+   * deliberately **not** commissionable and **not** folded into item prices — FR-025
+   * requires it as its own labelled line on both the cart and the receipt.
+   */
+  readonly serviceFeeKobo: number;
+}
+
+export const ZERO_CHARGES: ChargeConfig = {
+  serviceChargeBps: 0,
+  taxBps: 0,
+  serviceFeeKobo: 0,
+};
 
 /**
  * Price and validate a whole basket, from the catalogue only.
@@ -156,6 +189,7 @@ export const MAX_LINES = 50;
 export function priceBasket(
   input: PlaceOrderInput,
   catalogue: OrderCatalogue,
+  charges: ChargeConfig = ZERO_CHARGES,
 ): PlacementResult {
   const errors: string[] = [];
 
@@ -194,6 +228,7 @@ export function priceBasket(
         itemId: line.itemId,
         variantId: line.variantId ?? null,
         modifierIds: line.modifierIds ?? [],
+        modifierQuantities: line.quantities ?? {},
         quantity: line.quantity,
       },
       catalogue,
@@ -242,14 +277,30 @@ export function priceBasket(
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotalKobo, 0);
 
   /*
-   * Tax and service charge are business configuration, not catalogue state, so they are
-   * passed as rates rather than read here. Defaulted to zero: a business that has not
-   * configured them charges neither, which is the safer of the two wrong answers.
+   * Tax and service charge are business configuration, not catalogue state. They are
+   * computed here with the platform fee so the customer sees one consistent breakdown:
+   *
+   *   goods  − discount  = net
+   *   net    + service charge + tax   (both percentage-based, on the net)
+   *          + platform service fee   (flat, and NOT commissionable)
+   *          = total
+   *
+   * The order of operations is fixed by FR-025 and stated in `computeCharges`: the
+   * service charge applies to the discounted subtotal, and tax applies to subtotal plus
+   * service charge. Doing it in another order changes what the customer pays.
    */
-  const charges = computeCharges({
+  const base = computeCharges({
     subtotalKobo: subtotal,
-    serviceChargeBps: 0,
-    taxBps: 0,
+    serviceChargeBps: charges.serviceChargeBps,
+    taxBps: charges.taxBps,
+  });
+
+  const breakdown = buildOrderBreakdown({
+    subtotalKobo: base.subtotalKobo,
+    discountKobo: base.discountKobo,
+    taxKobo: base.taxKobo,
+    serviceChargeKobo: base.serviceChargeKobo,
+    serviceFeeKobo: charges.serviceFeeKobo,
   });
 
   const tickets = buildTickets(lines);
@@ -257,11 +308,14 @@ export function priceBasket(
   return {
     ok: true,
     lines,
-    subtotalKobo: charges.subtotalKobo,
-    totalKobo: charges.totalKobo,
-    commissionableKobo: charges.commissionableKobo,
-    taxKobo: charges.taxKobo,
-    serviceChargeKobo: charges.serviceChargeKobo,
+    subtotalKobo: breakdown.subtotalKobo,
+    discountKobo: breakdown.discountKobo,
+    taxKobo: breakdown.taxKobo,
+    serviceChargeKobo: breakdown.serviceChargeKobo,
+    serviceFeeKobo: breakdown.serviceFeeKobo,
+    totalKobo: breakdown.totalKobo,
+    // Commission is on goods only — never on tax, service charge or the platform fee.
+    commissionableKobo: breakdown.commissionableKobo,
     tickets,
   };
 }

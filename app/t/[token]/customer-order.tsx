@@ -31,6 +31,8 @@ interface MenuModifierOption {
   readonly id: string;
   readonly name: string;
   readonly priceDeltaKobo: number;
+  /** 0 means unlimited. A positive number is an owner-set limit. */
+  readonly maxQuantity: number;
 }
 
 interface MenuModifierGroup {
@@ -71,6 +73,11 @@ export interface CustomerOrderProps {
     readonly orderable: boolean;
     readonly closedReason: string | null;
     readonly categories: readonly MenuCategory[];
+    readonly charges: {
+      readonly serviceFeeKobo: number;
+      readonly serviceChargeBps: number;
+      readonly taxBps: number;
+    };
   };
 }
 
@@ -83,6 +90,14 @@ interface BasketLine {
   readonly variantName: string | null;
   readonly modifierIds: readonly string[];
   readonly modifierNames: readonly string[];
+  /**
+   * How many of each chosen extra. `{ 'm-beef': 2 }` means two extra beef.
+   *
+   * A separate map rather than a repeated id, because the order line stores one row per
+   * order and the quantity is what the kitchen reads. Sending the same id twice would
+   * make the payload ambiguous about intent.
+   */
+  readonly modifierQuantities: Readonly<Record<string, number>>;
   readonly quantity: number;
   /** For display only. The server recomputes this. */
   readonly unitPriceKobo: number;
@@ -330,6 +345,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
                             variantName: null,
                             modifierIds: [],
                             modifierNames: [],
+                            modifierQuantities: {},
                             quantity: 1,
                             unitPriceKobo: item.priceKobo ?? 0,
                           });
@@ -409,6 +425,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
         <BasketSheet
           basket={basket}
           totalKobo={totalKobo}
+          charges={menu.charges}
           orderable={menu.orderable}
           pending={pending}
           onChangeQuantity={changeQuantity}
@@ -436,39 +453,70 @@ function ConfigureSheet({
   const [variantId, setVariantId] = useState<string | null>(
     item.variants.find((variant) => variant.isDefault)?.id ?? item.variants[0]?.id ?? null,
   );
-  const [selectedModifiers, setSelectedModifiers] = useState<Set<string>>(new Set());
+  /*
+   * Chosen extras as id → quantity.
+   *
+   * A map rather than a Set because "two extra beef" is a real order. The previous
+   * checkbox could only say "yes/no", which silently lost the quantity the customer
+   * asked for.
+   */
+  const [modifierQuantities, setModifierQuantities] = useState<Record<string, number>>({});
 
-  function toggleModifier(group: MenuModifierGroup, optionId: string) {
-    setSelectedModifiers((previous) => {
-      const next = new Set(previous);
-      if (next.has(optionId)) {
-        next.delete(optionId);
-        return next;
+  /** Set the quantity of one option, honouring the owner's cap where one is set. */
+  function setModifierQuantity(group: MenuModifierGroup, optionId: string, next: number) {
+    setModifierQuantities((previous) => {
+      const option = group.options.find((candidate) => candidate.id === optionId);
+      /*
+       * 0 means unlimited, matching the server. The customer may add as many as they
+       * like; only an owner-set positive cap restricts them, and the hard ceiling below
+       * is an overflow guard rather than a product limit.
+       */
+      const cap = option?.maxQuantity ?? 0;
+      const upper = cap > 0 ? cap : 999;
+
+      const quantity = Math.max(0, Math.min(next, upper));
+
+      if (quantity > 0) {
+        /*
+         * The group's `maxSelect` caps how many *distinct* options may be chosen, when a
+         * positive value is set. 0 means unlimited.
+         */
+        const chosenDistinct = Object.keys(previous).filter((id) => (previous[id] ?? 0) > 0);
+        const isNew = (previous[optionId] ?? 0) === 0;
+
+        if (isNew && group.maxSelect > 0 && chosenDistinct.length >= group.maxSelect) {
+          const oldest = chosenDistinct.find((id) => id !== optionId);
+          if (oldest !== undefined) delete previous[oldest];
+        }
       }
 
-      const inGroup = group.options.filter((option) => next.has(option.id));
-      // maxSelect of 0 means unlimited.
-      if (group.maxSelect > 0 && inGroup.length >= group.maxSelect) {
-        // Replace the oldest choice in this group rather than silently ignoring the tap.
-        if (inGroup[0]) next.delete(inGroup[0].id);
-      }
-      next.add(optionId);
-      return next;
+      const updated = { ...previous };
+      if (quantity === 0) delete updated[optionId];
+      else updated[optionId] = quantity;
+
+      return updated;
     });
   }
 
+  const chosenOptions = item.modifierGroups
+    .flatMap((group) => group.options)
+    .filter((option) => (modifierQuantities[option.id] ?? 0) > 0);
+
   const unmetRequired = item.modifierGroups.filter((group) => {
     if (!group.isRequired) return false;
-    const count = group.options.filter((option) => selectedModifiers.has(option.id)).length;
+    // A required group counts distinct options, matching the server's rule.
+    const count = group.options.filter(
+      (option) => (modifierQuantities[option.id] ?? 0) > 0,
+    ).length;
     return count < group.minSelect;
   });
 
   const variantDelta =
     item.variants.find((variant) => variant.id === variantId)?.priceDeltaKobo ?? 0;
-  const modifierDelta = item.modifierGroups
-    .flatMap((group) => group.options)
-    .filter((option) => selectedModifiers.has(option.id))
-    .reduce((sum, option) => sum + option.priceDeltaKobo, 0);
+  const modifierDelta = chosenOptions.reduce(
+    (sum, option) => sum + option.priceDeltaKobo * (modifierQuantities[option.id] ?? 0),
+    0,
+  );
 
   const unitPrice = (item.priceKobo ?? 0) + variantDelta + modifierDelta;
 
@@ -554,33 +602,89 @@ function ConfigureSheet({
               </span>
             </legend>
             <div style={{ display: 'grid', gap: '0.375rem' }}>
-              {group.options.map((option) => (
-                <label
-                  key={option.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.625rem 0.75rem',
-                    border: `1px solid ${selectedModifiers.has(option.id) ? '#2563eb' : '#e2e8f0'}`,
-                    borderRadius: 8,
-                    fontSize: '0.875rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedModifiers.has(option.id)}
-                    onChange={() => toggleModifier(group, option.id)}
-                  />
-                  <span style={{ flex: 1 }}>{option.name}</span>
-                  {option.priceDeltaKobo !== 0 && (
-                    <span style={{ color: '#475569' }}>
-                      +{formatNaira(option.priceDeltaKobo)}
+              {group.options.map((option) => {
+                const quantity = modifierQuantities[option.id] ?? 0;
+                // 0 means unlimited: the + button never disables unless the owner set a cap.
+                const cap = option.maxQuantity ?? 0;
+                const atCap = cap > 0 && quantity >= cap;
+
+                return (
+                  <div
+                    key={option.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.625rem 0.75rem',
+                      border: `1px solid ${quantity > 0 ? '#2563eb' : '#e2e8f0'}`,
+                      borderRadius: 8,
+                      fontSize: '0.875rem',
+                    }}
+                  >
+                    <span style={{ flex: 1 }}>
+                      {option.name}
+                      {option.priceDeltaKobo !== 0 && (
+                        <span style={{ color: '#475569' }}>
+                          {' '}
+                          +{formatNaira(option.priceDeltaKobo)}
+                        </span>
+                      )}
                     </span>
-                  )}
-                </label>
-              ))}
+
+                    {/*
+                      A stepper rather than a checkbox, because extras are ordered in
+                      quantity — "two extra beef" is normal. Capped at the option's own
+                      `maxQuantity` so the UI cannot offer a quantity the server refuses.
+                    */}
+                    {quantity === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setModifierQuantity(group, option.id, 1)}
+                        aria-label={`Add ${option.name}`}
+                        style={{
+                          padding: '0.3125rem 0.75rem',
+                          background: '#fff',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: 6,
+                          fontSize: '0.8125rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          color: '#0f172a',
+                        }}
+                      >
+                        Add
+                      </button>
+                    ) : (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => setModifierQuantity(group, option.id, quantity - 1)}
+                          aria-label={`One fewer ${option.name}`}
+                          style={stepperStyle}
+                        >
+                          −
+                        </button>
+                        <span style={{ minWidth: '1rem', textAlign: 'center', fontWeight: 600 }}>
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setModifierQuantity(group, option.id, quantity + 1)}
+                          disabled={atCap}
+                          aria-label={`One more ${option.name}`}
+                          style={{
+                            ...stepperStyle,
+                            opacity: atCap ? 0.4 : 1,
+                            cursor: atCap ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
             {unmetRequired.some((required) => required.id === group.id) && (
               <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#b45309' }}>
@@ -612,18 +716,25 @@ function ConfigureSheet({
             disabled={unmetRequired.length > 0}
             onClick={() => {
               const variant = item.variants.find((candidate) => candidate.id === variantId);
-              const chosenModifiers = item.modifierGroups
-                .flatMap((group) => group.options)
-                .filter((option) => selectedModifiers.has(option.id));
 
+              /*
+               * Carry the quantity map, not a repeated id list. The order line stores one
+               * row per choice with its count, and the server prices it from its own
+               * catalogue — this payload is ids and counts only.
+               */
               onAdd({
                 key: `${item.id}-${Date.now()}`,
                 itemId: item.id,
                 name: item.name,
                 variantId: variant?.id ?? null,
                 variantName: variant?.name ?? null,
-                modifierIds: chosenModifiers.map((option) => option.id),
-                modifierNames: chosenModifiers.map((option) => option.name),
+                modifierIds: chosenOptions.map((option) => option.id),
+                modifierNames: chosenOptions.map((option) =>
+                  (modifierQuantities[option.id] ?? 0) > 1
+                    ? `${option.name} ×${modifierQuantities[option.id]}`
+                    : option.name,
+                ),
+                modifierQuantities: { ...modifierQuantities },
                 quantity: 1,
                 unitPriceKobo: unitPrice,
               });
@@ -651,6 +762,7 @@ function ConfigureSheet({
 function BasketSheet({
   basket,
   totalKobo,
+  charges,
   orderable,
   pending,
   onChangeQuantity,
@@ -662,6 +774,7 @@ function BasketSheet({
 }: {
   basket: readonly BasketLine[];
   totalKobo: number;
+  charges: { readonly serviceFeeKobo: number; readonly serviceChargeBps: number; readonly taxBps: number };
   orderable: boolean;
   pending: boolean;
   onChangeQuantity: (key: string, delta: number) => void;
@@ -672,6 +785,20 @@ function BasketSheet({
   idempotencyKey: string;
 }) {
   /*
+   * The breakdown is computed here for **display only**, with the same rules the server
+   * applies. The server recomputes and its numbers are the ones charged; if they ever
+   * disagree, the server wins and the customer sees the real total on the confirmation.
+   *
+   * It exists so the customer is not surprised by a fee at the moment of paying — FR-025
+   * requires every line to be visible before submitting, not after.
+   */
+  const serviceChargeKobo = Math.round((totalKobo * charges.serviceChargeBps) / 10_000);
+  const taxKobo = Math.round(
+    ((totalKobo + serviceChargeKobo) * charges.taxBps) / 10_000,
+  );
+  const displayTotalKobo = totalKobo + serviceChargeKobo + taxKobo + charges.serviceFeeKobo;
+
+  /*
    * Only ids and quantities are serialised. The unit price in `basket` is display-only
    * and is deliberately NOT sent — the server would ignore it, and sending it would
    * invite someone to think it matters.
@@ -681,6 +808,7 @@ function BasketSheet({
       itemId: line.itemId,
       variantId: line.variantId,
       modifierIds: line.modifierIds,
+      quantities: line.modifierQuantities,
       quantity: line.quantity,
     })),
   );
@@ -775,12 +903,34 @@ function BasketSheet({
           <input type="hidden" name="cart" value={cartPayload} />
           <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1rem', fontWeight: 600 }}>
-            <span>Total</span>
-            <span>{formatNaira(totalKobo)}</span>
+          {/* Full breakdown, not just a total. FR-025 requires every charge as its own
+              visible line — the platform fee must never be folded into prices. */}
+          <div style={{ display: 'grid', gap: '0.25rem', fontSize: '0.875rem' }}>
+            <Row label="Subtotal" value={formatNaira(totalKobo)} />
+            {serviceChargeKobo > 0 && (
+              <Row label="Service charge" value={formatNaira(serviceChargeKobo)} />
+            )}
+            {taxKobo > 0 && <Row label="VAT" value={formatNaira(taxKobo)} />}
+            {charges.serviceFeeKobo > 0 && (
+              <Row label="Service fee" value={formatNaira(charges.serviceFeeKobo)} />
+            )}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: '1.0625rem',
+                fontWeight: 700,
+                paddingTop: '0.375rem',
+                borderTop: '1px solid #e2e8f0',
+                marginTop: '0.125rem',
+              }}
+            >
+              <span>Total</span>
+              <span>{formatNaira(displayTotalKobo)}</span>
+            </div>
           </div>
           <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
-            Final total is confirmed by the kitchen when the order is placed.
+            The final total is confirmed by the kitchen when the order is placed.
           </p>
 
           <div style={{ display: 'grid', gap: '0.5rem' }}>
@@ -821,10 +971,20 @@ function BasketSheet({
               cursor: pending || !orderable ? 'not-allowed' : 'pointer',
             }}
           >
-            {pending ? 'Placing…' : `Place order · ${formatNaira(totalKobo)}`}
+            {pending ? 'Placing…' : `Place order · ${formatNaira(displayTotalKobo)}`}
           </button>
         </form>
       </div>
+    </div>
+  );
+}
+
+/** One labelled line in the money breakdown. */
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+      <span>{label}</span>
+      <span>{value}</span>
     </div>
   );
 }

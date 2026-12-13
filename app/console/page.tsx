@@ -168,6 +168,13 @@ export default async function ConsoleOverviewPage() {
               body="Levels, adjustments and the full audit history."
             />
           )}
+          {(canAdjustStock || canEditMenu) && (
+            <ConsoleCard
+              href="/console/extras"
+              title="Add-ons"
+              body="Turn extras like extra beef or salad on and off as stock runs out."
+            />
+          )}
           {canManageVenues && (
             <ConsoleCard
               href="/console/venues"

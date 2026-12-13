@@ -47,7 +47,13 @@ export interface CustomerMenuItem {
     readonly minSelect: number;
     readonly maxSelect: number;
     readonly isRequired: boolean;
-    readonly options: readonly { readonly id: string; readonly name: string; readonly priceDeltaKobo: number }[];
+    readonly options: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly priceDeltaKobo: number;
+      /** How many of this option may be added (extra beef ×3). */
+      readonly maxQuantity: number;
+    }[];
   }[];
 }
 
@@ -69,6 +75,19 @@ export interface CustomerMenu {
   /** True only when the QR points at a point staff have opened for this shift. */
   readonly orderable: boolean;
   readonly closedReason: string | null;
+  /**
+   * What the customer is charged beyond the goods (FR-025).
+   *
+   * Passed down so the cart can show the same lines the server will compute. The server
+   * is still the authority — this exists so the customer is not surprised at checkout,
+   * not so the browser can decide anything.
+   */
+  readonly charges: {
+    /** Flat platform fee in kobo, shown as its own labelled line. */
+    readonly serviceFeeKobo: number;
+    readonly serviceChargeBps: number;
+    readonly taxBps: number;
+  };
 }
 
 interface ServicePointRow {
@@ -95,7 +114,7 @@ export async function loadMenuForServicePoint(
 
   const { data: business } = await supabase
     .from('businesses')
-    .select('id, slug, name, status, published_branding, branding')
+    .select('id, slug, name, status, published_branding, branding, service_fee_kobo')
     .eq('slug', slug)
     .maybeSingle<{
       id: string;
@@ -104,6 +123,7 @@ export async function loadMenuForServicePoint(
       status: string;
       published_branding: Record<string, unknown> | null;
       branding: Record<string, unknown> | null;
+      service_fee_kobo: number;
     }>();
 
   // A suspended or pending business must not serve a menu at all.
@@ -152,6 +172,12 @@ export async function loadMenuForServicePoint(
     categories: menu,
     orderable,
     closedReason,
+    charges: {
+      serviceFeeKobo: business.service_fee_kobo,
+      // Not yet configurable per business; both default off until the client answers Q2.
+      serviceChargeBps: 0,
+      taxBps: 0,
+    },
   };
 }
 
@@ -223,9 +249,9 @@ export async function loadMenu(
         .returns<{ id: string; business_id: string; name: string; min_select: number; max_select: number; is_required: boolean; sort_order: number }[]>(),
       supabase
         .from('modifiers')
-        .select('id, group_id, name, price_delta_kobo, is_active, sort_order')
+        .select('id, group_id, name, price_delta_kobo, is_active, max_quantity, sort_order')
         .order('sort_order')
-        .returns<{ id: string; group_id: string; name: string; price_delta_kobo: number; is_active: boolean; sort_order: number }[]>(),
+        .returns<{ id: string; group_id: string; name: string; price_delta_kobo: number; is_active: boolean; max_quantity: number; sort_order: number }[]>(),
       itemIds.length > 0
         ? supabase
             .from('item_modifier_groups')
@@ -284,6 +310,7 @@ export async function loadMenu(
       name: row.name,
       priceDeltaKobo: row.price_delta_kobo,
       isActive: row.is_active,
+      maxQuantity: row.max_quantity,
     });
     modifiersByGroup.set(row.group_id, list);
   }
@@ -344,6 +371,7 @@ export async function loadMenu(
           id: modifier.id,
           name: modifier.name,
           priceDeltaKobo: modifier.priceDeltaKobo,
+          maxQuantity: modifier.maxQuantity ?? 1,
         })),
       })),
     };

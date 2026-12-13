@@ -35,6 +35,8 @@ interface CartLinePayload {
   readonly itemId: string;
   readonly variantId?: string | null;
   readonly modifierIds?: readonly string[];
+  /** How many of each extra, keyed by modifier id. Absent means one each. */
+  readonly quantities?: Readonly<Record<string, number>>;
   readonly quantity: number;
   readonly notes?: string;
 }
@@ -77,6 +79,19 @@ export async function placeOrderAction(
         modifierIds: Array.isArray(entry['modifierIds'])
           ? entry['modifierIds'].map(String)
           : [],
+        /*
+         * Quantities are passed through as raw numbers and validated at the pricing
+         * layer, which clamps nothing and refuses anything above the stored cap. Nothing
+         * here is trusted; it is only transported.
+         */
+        quantities:
+          typeof entry['quantities'] === 'object' && entry['quantities'] !== null
+            ? Object.fromEntries(
+                Object.entries(entry['quantities'] as Record<string, unknown>).map(
+                  ([key, value]) => [key, Number(value)],
+                ),
+              )
+            : {},
         quantity: Number(entry['quantity'] ?? 0),
         notes: String(entry['notes'] ?? ''),
       }))

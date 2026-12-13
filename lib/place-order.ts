@@ -100,9 +100,9 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
 
   const { data: business } = await supabase
     .from('businesses')
-    .select('id, status')
+    .select('id, status, service_fee_kobo')
     .eq('slug', request.businessSlug)
-    .maybeSingle<{ id: string; status: string }>();
+    .maybeSingle<{ id: string; status: string; service_fee_kobo: number }>();
 
   if (!business) return { ok: false, errors: ['This business does not exist.'] };
   if (business.status !== 'active') {
@@ -186,7 +186,18 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
     ...(request.idempotencyKey ? { idempotencyKey: request.idempotencyKey } : {}),
   };
 
-  const priced = priceBasket(input, catalogue);
+  const priced = priceBasket(input, catalogue, {
+    // Not yet configurable per venue; both default off until the client answers Q2.
+    serviceChargeBps: 0,
+    taxBps: 0,
+    /*
+     * The platform's flat fee, from the business's own configuration.
+     *
+     * Taken from the database rather than a constant so a negotiated rate is possible
+     * without a deploy — and so the number the customer is shown is the number stored.
+     */
+    serviceFeeKobo: business.service_fee_kobo,
+  });
   if (!priced.ok) return { ok: false, errors: priced.errors };
 
   // ── Write ────────────────────────────────────────────────────────────────
@@ -204,10 +215,12 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
       customer_phone: request.customerPhone ?? null,
       notes: (request.notes ?? '').slice(0, 1000),
       subtotal_kobo: priced.subtotalKobo,
+      discount_kobo: priced.discountKobo,
       total_kobo: priced.totalKobo,
       commissionable_kobo: priced.commissionableKobo,
       tax_kobo: priced.taxKobo,
       service_charge_kobo: priced.serviceChargeKobo,
+      service_fee_kobo: priced.serviceFeeKobo,
       idempotency_key: request.idempotencyKey ?? null,
     })
     .select('id, reference, total_kobo')
@@ -452,8 +465,8 @@ async function loadOrderCatalogue(
         .returns<{ id: string; business_id: string; name: string; min_select: number; max_select: number; is_required: boolean }[]>(),
       supabase
         .from('modifiers')
-        .select('id, group_id, name, price_delta_kobo, is_active')
-        .returns<{ id: string; group_id: string; name: string; price_delta_kobo: number; is_active: boolean }[]>(),
+        .select('id, group_id, name, price_delta_kobo, is_active, max_quantity')
+        .returns<{ id: string; group_id: string; name: string; price_delta_kobo: number; is_active: boolean; max_quantity: number }[]>(),
       itemIds.length > 0
         ? supabase
             .from('item_modifier_groups')
@@ -503,6 +516,7 @@ async function loadOrderCatalogue(
     name: row.name,
     priceDeltaKobo: row.price_delta_kobo,
     isActive: row.is_active,
+    maxQuantity: row.max_quantity,
   }));
 
   const itemModifierGroupIds: Record<string, string[]> = {};

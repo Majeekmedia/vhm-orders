@@ -371,6 +371,163 @@ describe('line pricing — quantity and refusals', () => {
   });
 });
 
+describe('line pricing — modifier quantities (client request 2026-12-13)', () => {
+  const group: CatalogueModifierGroup = {
+    id: 'g-extras',
+    businessId: 'biz-1',
+    name: 'Make it a feast',
+    minSelect: 0,
+    maxSelect: 0,
+    isRequired: false,
+  };
+
+  const modifiers: CatalogueModifier[] = [
+    { id: 'm-beef', groupId: 'g-extras', name: 'Extra Beef', priceDeltaKobo: 150_000, isActive: true, maxQuantity: 0 },
+    { id: 'm-dodo', groupId: 'g-extras', name: 'Dodo', priceDeltaKobo: 50_000, isActive: true, maxQuantity: 0 },
+    { id: 'm-off', groupId: 'g-extras', name: 'Turkey', priceDeltaKobo: 200_000, isActive: false, maxQuantity: 0 },
+    { id: 'm-capped', groupId: 'g-extras', name: 'Limited', priceDeltaKobo: 10_000, isActive: true, maxQuantity: 2 },
+  ];
+
+  const catalogue = emptyCatalogue({
+    items: [item()],
+    modifierGroups: [group],
+    modifiers,
+    itemModifierGroupIds: { 'item-1': ['g-extras'] },
+  });
+
+  const available = () => ({ available: true, priceKobo: 500_000 }) as const;
+
+  it('a quantity of 0 means unlimited: three extra beef is allowed', () => {
+    const result = resolveLinePrice(
+      { itemId: 'item-1', modifierIds: ['m-beef'], modifierQuantities: { 'm-beef': 3 }, quantity: 1 },
+      catalogue,
+      available,
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 500,000 + (150,000 × 3)
+    expect(result.unitPriceKobo).toBe(950_000);
+    expect(result.modifierQuantities).toEqual({ 'm-beef': 3 });
+  });
+
+  it('a large quantity is allowed when the option is unlimited', () => {
+    const result = resolveLinePrice(
+      { itemId: 'item-1', modifierIds: ['m-beef'], modifierQuantities: { 'm-beef': 10 }, quantity: 1 },
+      catalogue,
+      available,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.unitPriceKobo).toBe(500_000 + 150_000 * 10);
+  });
+
+  it('several extras with different quantities multiply correctly', () => {
+    const result = resolveLinePrice(
+      {
+        itemId: 'item-1',
+        modifierIds: ['m-beef', 'm-dodo'],
+        modifierQuantities: { 'm-beef': 2, 'm-dodo': 4 },
+        quantity: 1,
+      },
+      catalogue,
+      available,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 500,000 + 300,000 + 200,000
+    expect(result.unitPriceKobo).toBe(1_000_000);
+  });
+
+  it('an owner-set cap is still enforced', () => {
+    // The client asked for no limits by default, but a business may set one deliberately.
+    const result = resolveLinePrice(
+      { itemId: 'item-1', modifierIds: ['m-capped'], modifierQuantities: { 'm-capped': 3 }, quantity: 1 },
+      catalogue,
+      available,
+    );
+    expect(result).toEqual({ ok: false, reason: 'modifier_quantity_exceeded:m-capped' });
+  });
+
+  it('an owner-set cap allows exactly that many', () => {
+    const result = resolveLinePrice(
+      { itemId: 'item-1', modifierIds: ['m-capped'], modifierQuantities: { 'm-capped': 2 }, quantity: 1 },
+      catalogue,
+      available,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('a switched-off extra cannot be ordered even if a stale page sends it', () => {
+    /*
+     * The client asked for unavailable extras to disappear from the menu. Hiding them is
+     * the courtesy; this refusal is the guarantee — an old tab or a crafted request must
+     * not be able to order something the kitchen has run out of.
+     */
+    const result = resolveLinePrice(
+      { itemId: 'item-1', modifierIds: ['m-off'], modifierQuantities: { 'm-off': 1 }, quantity: 1 },
+      catalogue,
+      available,
+    );
+    expect(result).toEqual({ ok: false, reason: 'modifier_inactive' });
+  });
+
+  it('a fractional or negative quantity is refused', () => {
+    for (const bad of [0, -1, 1.5]) {
+      const result = resolveLinePrice(
+        { itemId: 'item-1', modifierIds: ['m-beef'], modifierQuantities: { 'm-beef': bad }, quantity: 1 },
+        catalogue,
+        available,
+      );
+      expect(result.ok, String(bad)).toBe(false);
+    }
+  });
+
+  it('omitting the quantity map counts each chosen extra once', () => {
+    const result = resolveLinePrice(
+      { itemId: 'item-1', modifierIds: ['m-beef'], quantity: 1 },
+      catalogue,
+      available,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.unitPriceKobo).toBe(650_000);
+    expect(result.modifierQuantities).toEqual({ 'm-beef': 1 });
+  });
+
+  it('quantity does not defeat the distinct-option cap', () => {
+    /*
+     * `maxSelect` caps how many *different* extras may be combined. Two extra beef is one
+     * choice, not two — so a quantity of 2 must not count against a maxSelect of 1.
+     */
+    const limited = emptyCatalogue({
+      items: [item()],
+      modifierGroups: [{ ...group, maxSelect: 1 }],
+      modifiers,
+      itemModifierGroupIds: { 'item-1': ['g-extras'] },
+    });
+
+    const allowed = resolveLinePrice(
+      { itemId: 'item-1', modifierIds: ['m-beef'], modifierQuantities: { 'm-beef': 5 }, quantity: 1 },
+      limited,
+      available,
+    );
+    expect(allowed.ok, 'two of one option is still one distinct choice').toBe(true);
+
+    const refused = resolveLinePrice(
+      {
+        itemId: 'item-1',
+        modifierIds: ['m-beef', 'm-dodo'],
+        modifierQuantities: { 'm-beef': 1, 'm-dodo': 1 },
+        quantity: 1,
+      },
+      limited,
+      available,
+    );
+    expect(refused.ok).toBe(false);
+  });
+});
+
 describe('low stock alerts (FR-048)', () => {
   it('crossing the threshold raises an alert once', () => {
     const now = '2026-12-12T10:00:00.000Z';
