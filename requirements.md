@@ -416,6 +416,73 @@ Platform (VHM)
   paid, the fulfilment status is unchanged; neither track overwrites the other.
 - **Priority:** must-have
 
+### FR-020a — The kitchen only sees paid orders (decided 2026-12-13)
+
+- **Role:** Platform
+- **Decided by:** client, 2026-12-13. This is the model the platform exists to run.
+- **Behaviour:** Fulfilment work begins **only after payment is confirmed**. An order
+  that is unpaid does not appear on the staff board and cannot be accepted, prepared,
+  served or completed.
+  - The two tracks stay independent in *data* (FR-020) — payment changing never moves
+    fulfilment — but the **transition into `accepted` requires `payment_status = paid`**.
+  - An unpaid order remains visible to staff in a separate *Awaiting payment* list so it
+    is never invisible, but it is not kitchen work.
+  - Rejection and cancellation stay available while unpaid, because refusing an order is
+    not fulfilment.
+- **Why this is the right gate:** the platform's purpose is to process **paid** orders. A
+  kitchen that starts cooking before payment risks food cost against money never received.
+- **Acceptance:** Given an unpaid order at an open table, when staff open the board, the
+  order is not among the fulfilment columns and the server refuses `new → accepted` with a
+  clear message. Given the same order once paid, it appears and can be accepted.
+- **Priority:** must-have
+- **Depends on:** FR-027/FR-028 for online payment. Until M8 lands, **cash recorded by
+  staff** is the only way an order becomes paid, so this gate must not block the cash path.
+
+### FR-020b — Each business chooses when payment is taken (decided 2026-12-13)
+
+- **Role:** Business owner
+- **Decided by:** client, 2026-12-13: *"I like the per-business configurable part so
+  businesses can choose for their business."*
+- **Behaviour:** A business sets a **payment timing** policy:
+
+  | Setting | Meaning |
+  |---|---|
+  | `before_kitchen` | **Default.** The order must be paid before staff can accept it (FR-020a). |
+  | `at_completion` | Staff may prepare and serve first; payment is taken before the table is closed. |
+
+  `before_kitchen` is the default because it is the safer commercial position: it cannot
+  result in food cooked against money never received. `at_completion` exists because a
+  hotel or a private dining room legitimately bills at the end.
+- **Cash is always recorded by staff, never by the guest.** Decided by the client
+  2026-12-13. A guest cannot mark their own cash order paid; only a staff member with
+  `payment.record_cash` can, and the action is attributed to them in the audit trail.
+- **Acceptance:** Given `before_kitchen`, an unpaid order cannot be accepted. Given
+  `at_completion`, it can, and closing the table is refused while any order is unpaid.
+  Given any setting, a guest-facing request cannot set `payment_status = paid`.
+- **Priority:** must-have
+
+### FR-020c — Several parties at one table, each paying separately (decided 2026-12-13)
+
+- **Role:** Customer
+- **Decided by:** client, 2026-12-13: *"multiple people can order separately even though
+  they are on the same table as long as they pay."*
+- **Behaviour:** A table has one **session** (so the kitchen can attribute work to a
+  table) and may hold **many orders**, each with its own payment. Paying for one order
+  releases only that order to the kitchen; it never pays for another party's.
+  - A guest may **join** an existing bill — appending to a single order that is then paid
+    once — or **order separately**, creating a new order paid on its own.
+  - **Joining requires proof.** The guest who opened the bill holds a token; without it a
+    passer-by scanning the same QR could append charges to a stranger's bill or read what
+    they have spent. Deliverable: joining is offered only to a browser holding that token.
+- **Acceptance:** Given Table 7 with an open shared bill, when guest B joins, B's items
+  appear on that bill and B's browser can read it; when guest C orders separately, C gets
+  a different order and a different reference, the cashier sees both against Table 7, and
+  paying C's order does not affect B's.
+- **Priority:** must-have
+- **Relationship to FR-017:** FR-017 asks for the join/separate choice. This adds the
+  payment rule that makes separate orders independently payable, and the token that makes
+  joining safe.
+
 ### FR-021 — Only legal transitions are accepted
 
 - **Role:** Platform
@@ -1112,6 +1179,24 @@ unpaid ──▶ pending_payment ──▶ paid
 | Q6 | Should court bookings take online payment in v1, or pay-at-venue only? | bookings | open | Deferred: bookings work either way. Non-blocking — both paths are built. |
 | Q7 | What commission applies to court bookings — same schedule as orders? | bookings / payments | open | Deferred: default is the same schedule applied to the booking value, excluding tax. Non-blocking. |
 | Q8 | Does the first client run more than one legal business (separate companies for bar vs restaurant)? | tenancy shape | open | Deferred: if yes, the compound becomes two businesses and venues are split between them. Non-blocking — the model supports both without schema change. |
+
+### Decisions taken during the build
+
+These were open in the original discovery and were decided by the client as the product was
+built. Recorded here because a decision made in conversation is not a decision until it is
+written down.
+
+| # | Decision | Date | Recorded as |
+|---|---|---|---|
+| D1 | **The kitchen only sees paid orders.** Fulfilment starts after payment is confirmed. | 2026-12-13 | FR-020a |
+| D2 | **Payment timing is per business** — `before_kitchen` (default) or `at_completion`. | 2026-12-13 | FR-020b |
+| D3 | **Cash at the table is allowed, but staff always records it.** A guest can never mark their own order paid. | 2026-12-13 | FR-020b |
+| D4 | **Several parties at one table may each order and pay separately.** Paying one order releases only that order. | 2026-12-13 | FR-020c |
+| D5 | **Add-on quantities are unlimited by default.** A per-option limit exists but defaults to 0 = no limit. | 2026-12-13 | FR-011 |
+| D6 | **Add-ons attach per dish, not globally.** A group is attached to specific dishes; a drink offers none. | 2026-12-13 | FR-012 |
+| D7 | **An add-on can be switched off** when stock runs out, and disappears from every dish offering it. | 2026-12-13 | FR-011 |
+| D8 | **Platform service fee is a visible separate line**, stored on the order, never folded into prices. | 2026-12-13 | FR-025 |
+| D9 | **A business is provisioned by VHM; no self-serve signup at launch.** | 2026-12-13 | FR-005 (still to build the request form) |
 
 ## Risks
 

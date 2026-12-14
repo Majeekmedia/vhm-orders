@@ -218,12 +218,13 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
 
     const { data: order } = await admin
       .from('orders')
-      .select('id, reference, subtotal_kobo, total_kobo, commissionable_kobo, fulfilment_status, payment_status, customer_name')
+      .select('id, reference, subtotal_kobo, service_fee_kobo, total_kobo, commissionable_kobo, fulfilment_status, payment_status, customer_name')
       .eq('id', outcome.orderId)
       .single<{
         id: string;
         reference: string;
         subtotal_kobo: number;
+        service_fee_kobo: number;
         total_kobo: number;
         commissionable_kobo: number;
         fulfilment_status: string;
@@ -232,8 +233,14 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
       }>();
 
     // Jollof ₦5,000 × 2 + Chapman ₦2,500 = ₦12,500 = 1,250,000 kobo.
+    // Plus the ₦50 platform service fee (FR-025), a separate persisted line.
     expect(order!.subtotal_kobo).toBe(1_250_000);
-    expect(order!.total_kobo).toBe(1_250_000);
+    expect(order!.service_fee_kobo).toBe(5_000);
+    expect(order!.total_kobo).toBe(1_255_000);
+    /*
+     * Commission is on goods only — never on tax, service charge or the platform fee.
+     * That is why this stays equal to the subtotal rather than following the total.
+     */
     expect(order!.commissionable_kobo).toBe(1_250_000);
     expect(order!.fulfilment_status).toBe('new');
     // New customer orders are unpaid until payment happens (M8).
@@ -379,6 +386,17 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
   it('a staff transition is recorded in the status history', async () => {
     const orderId = createdOrderIds[0]!;
 
+    /*
+     * Record payment first: the kitchen gate (D1) refuses `new → accepted` while unpaid, and
+     * this test is about the audit trail rather than about the gate. Setting payment_status
+     * here is what the board's "Record cash paid" does — `payment_method` is required by a
+     * check constraint once the order leaves `unpaid`.
+     */
+    await admin
+      .from('orders')
+      .update({ payment_status: 'paid', payment_method: 'cash' })
+      .eq('id', orderId);
+
     // Simulate what the board action does, then assert the audit row exists.
     await admin.from('orders').update({ fulfilment_status: 'accepted' }).eq('id', orderId);
     await admin.from('order_status_events').insert({
@@ -415,5 +433,264 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
       .eq('id', event!.id);
 
     expect(error, 'an UPDATE on the status history must be refused').not.toBeNull();
+  });
+
+  /*
+   * ── The payment gate (D1, D2, D3) ─────────────────────────────────────────
+   *
+   * These are the rules that decide whether the kitchen cooks. They live in a trigger, so
+   * they are tested against the database rather than against the server action — the action
+   * could be bypassed by any other writer, the trigger cannot.
+   */
+
+  it('an unpaid order cannot be accepted when the business takes payment first', async () => {
+    const outcome = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      customerName: 'Gate Test',
+    });
+    expect(outcome.ok, outcome.ok ? '' : outcome.errors.join(' ')).toBe(true);
+    if (!outcome.ok) return;
+    createdOrderIds.push(outcome.orderId);
+
+    // Zema is on the default `before_kitchen`; assert that rather than assuming it.
+    const { data: business } = await admin
+      .from('businesses')
+      .select('payment_timing')
+      .eq('id', businessId!)
+      .single<{ payment_timing: string }>();
+    expect(business!.payment_timing).toBe('before_kitchen');
+
+    const { error } = await admin
+      .from('orders')
+      .update({ fulfilment_status: 'accepted' })
+      .eq('id', outcome.orderId);
+
+    expect(error, 'the kitchen must not accept an unpaid order').not.toBeNull();
+    expect(error!.message).toContain('has not been paid');
+
+    // And the order really is still where it was — a refused update must not half-apply.
+    const { data: after } = await admin
+      .from('orders')
+      .select('fulfilment_status')
+      .eq('id', outcome.orderId)
+      .single<{ fulfilment_status: string }>();
+    expect(after!.fulfilment_status).toBe('new');
+  });
+
+  it('a paid order may be accepted', async () => {
+    const outcome = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      customerName: 'Paid Test',
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    createdOrderIds.push(outcome.orderId);
+
+    // Record payment the way the board does — `payment_method` is required by a check
+    // constraint the moment an order leaves `unpaid`.
+    await admin
+      .from('orders')
+      .update({ payment_status: 'paid', payment_method: 'cash' })
+      .eq('id', outcome.orderId);
+
+    const { error } = await admin
+      .from('orders')
+      .update({ fulfilment_status: 'accepted' })
+      .eq('id', outcome.orderId);
+
+    expect(error, 'a paid order must be acceptable').toBeNull();
+  });
+
+  it('a business may switch to serving before payment', async () => {
+    const outcome = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      customerName: 'Pay Later Test',
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    createdOrderIds.push(outcome.orderId);
+
+    await admin
+      .from('businesses')
+      .update({ payment_timing: 'at_completion' })
+      .eq('id', businessId!);
+
+    try {
+      const { error } = await admin
+        .from('orders')
+        .update({ fulfilment_status: 'accepted' })
+        .eq('id', outcome.orderId);
+
+      expect(error, 'at_completion must allow an unpaid order into the kitchen').toBeNull();
+    } finally {
+      // Restore the demo tenant to the safe default no matter how the assertion went.
+      await admin
+        .from('businesses')
+        .update({ payment_timing: 'before_kitchen' })
+        .eq('id', businessId!);
+    }
+  });
+
+  it('a table with unpaid orders cannot be silently closed (FR-018)', async () => {
+    const orderId = createdOrderIds[createdOrderIds.length - 1]!;
+
+    const { data: order } = await admin
+      .from('orders')
+      .select('order_session_id')
+      .eq('id', orderId)
+      .single<{ order_session_id: string | null }>();
+
+    expect(order!.order_session_id).not.toBeNull();
+
+    const { error } = await admin
+      .from('order_sessions')
+      .update({ status: 'closed' })
+      .eq('id', order!.order_session_id!);
+
+    expect(error, 'closing a table with money outstanding must be refused').not.toBeNull();
+    expect(error!.message).toContain('unpaid');
+  });
+
+  /*
+   * ── Joining a bill (FR-017) ───────────────────────────────────────────────
+   */
+
+  it('a guest who joins adds lines to the existing bill, not a new one', async () => {
+    const first = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: jollofId!, quantity: 1 }],
+      customerName: 'Ada Lovelace',
+    });
+    expect(first.ok, first.ok ? '' : first.errors.join(' ')).toBe(true);
+    if (!first.ok) return;
+    createdOrderIds.push(first.orderId);
+
+    // The token is the proof of possession that permits appending (FR-017).
+    expect(first.guestToken, 'a new order must carry a guest token').toMatch(/^[0-9a-f]{32}$/);
+    expect(first.joined).toBe(false);
+
+    const second = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      customerName: 'Grace Hopper',
+      joinGuestToken: first.guestToken,
+    });
+    expect(second.ok, second.ok ? '' : second.errors.join(' ')).toBe(true);
+    if (!second.ok) return;
+
+    expect(second.joined, 'the guest chose to join').toBe(true);
+    expect(second.orderId, 'joined lines belong to the original bill').toBe(first.orderId);
+    expect(second.reference).toBe(first.reference);
+
+    // Jollof ₦5,000 + Chapman ₦2,500 = ₦7,500 goods, plus one ₦50 platform fee for the bill.
+    const { data: bill } = await admin
+      .from('orders')
+      .select('subtotal_kobo, service_fee_kobo, total_kobo, is_shared_bill')
+      .eq('id', first.orderId)
+      .single<{ subtotal_kobo: number; service_fee_kobo: number; total_kobo: number; is_shared_bill: boolean }>();
+
+    expect(bill!.subtotal_kobo).toBe(750_000);
+    // The fee is charged once per bill, not once per round — a join must not add another.
+    expect(bill!.service_fee_kobo).toBe(5_000);
+    expect(bill!.total_kobo).toBe(755_000);
+    expect(bill!.is_shared_bill).toBe(true);
+
+    // Each party's contribution is attributable, which is the point of a shared bill.
+    const { data: lines } = await admin
+      .from('order_items')
+      .select('name_snapshot, notes')
+      .eq('order_id', first.orderId);
+
+    expect((lines ?? []).length).toBe(2);
+    const added = (lines ?? []).find((line) => line.name_snapshot === 'Chapman');
+    expect(added!.notes).toContain('Grace Hopper');
+  });
+
+  it('joining a bill with a bad token is refused', async () => {
+    const first = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      customerName: 'Token Test',
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    createdOrderIds.push(first.orderId);
+
+    const attempt = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      joinGuestToken: 'b'.repeat(32),
+    });
+
+    expect(attempt.ok, 'a guessed token must not append to someone else\u2019s bill').toBe(false);
+
+    // And nothing was added to the target bill.
+    const { count } = await admin
+      .from('order_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('order_id', first.orderId);
+    expect(count).toBe(1);
+  });
+
+  it('a paid bill can no longer be joined', async () => {
+    const first = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      customerName: 'Settled Test',
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    createdOrderIds.push(first.orderId);
+
+    await admin
+      .from('orders')
+      .update({ payment_status: 'paid', payment_method: 'cash' })
+      .eq('id', first.orderId);
+
+    const attempt = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      joinGuestToken: first.guestToken,
+    });
+
+    expect(attempt.ok, 'appending to a settled bill would rewrite it').toBe(false);
+    if (!attempt.ok) {
+      expect(attempt.errors.join(' ')).toContain('no longer be added to');
+    }
+  });
+
+  it('a guest token from another business cannot be joined', async () => {
+    const first = await placeOrder({
+      businessSlug: 'zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      customerName: 'Cross Tenant',
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    createdOrderIds.push(first.orderId);
+
+    // Same real token, different business slug: the lookup is scoped by business, so the
+    // token must not resolve at all.
+    const attempt = await placeOrder({
+      businessSlug: 'not-zema',
+      qrToken: openToken!,
+      lines: [{ itemId: chapmanId!, quantity: 1 }],
+      joinGuestToken: first.guestToken,
+    });
+
+    expect(attempt.ok).toBe(false);
   });
 });

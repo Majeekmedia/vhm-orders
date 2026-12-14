@@ -19,6 +19,7 @@
  */
 
 import { getServiceClient } from './supabase';
+import { findJoinableBill } from './sessions';
 import {
   resolveAvailability,
   type CatalogueItem,
@@ -88,6 +89,19 @@ export interface CustomerMenu {
     readonly serviceChargeBps: number;
     readonly taxBps: number;
   };
+  /**
+   * A bill already open at this table, if any (FR-017).
+   *
+   * Present means the guest is offered a choice: join it, or order separately. Null is the
+   * common case — an empty table, or one whose bill is already settled.
+   */
+  readonly joinableBill: {
+    readonly orderId: string;
+    readonly reference: string;
+    readonly itemCount: number;
+    readonly totalFormatted: string;
+    readonly openedBy: string;
+  } | null;
 }
 
 interface ServicePointRow {
@@ -161,6 +175,14 @@ export async function loadMenuForServicePoint(
       ? 'This part of the business is closed right now.'
       : 'This table is not open for ordering yet. Please ask a member of staff.';
 
+  /*
+   * FR-017: is there another party's bill open at this table?
+   *
+   * Only looked up when the point is actually orderable — a closed table has nothing to
+   * join, so the query would be wasted work on every scan of a closed QR.
+   */
+  const existingBill = orderable ? await findJoinableBill(business.id, point.id) : null;
+
   return {
     businessName: business.name,
     businessSlug: business.slug,
@@ -178,6 +200,21 @@ export async function loadMenuForServicePoint(
       serviceChargeBps: 0,
       taxBps: 0,
     },
+    /*
+     * The token itself is deliberately NOT included. It belongs to whoever opened the
+     * order and is never rendered into a page that a passing stranger can load — the QR
+     * is stuck to the table, so a page load proves only that they can see the table. The
+     * guest's own token comes from their own browser storage.
+     */
+    joinableBill: existingBill
+      ? {
+          orderId: existingBill.orderId,
+          reference: existingBill.reference,
+          itemCount: existingBill.itemCount,
+          totalFormatted: existingBill.totalFormatted,
+          openedBy: existingBill.openedBy,
+        }
+      : null,
   };
 }
 

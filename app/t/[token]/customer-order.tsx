@@ -16,7 +16,7 @@
  *     a guest think the menu is broken; showing "Sold out" answers the question.
  */
 
-import { useActionState, useMemo, useState } from 'react';
+import { useActionState, useEffect, useMemo, useState } from 'react';
 import { formatNaira } from '@/lib/money';
 import { placeOrderAction, initialCheckoutState } from './actions';
 
@@ -78,6 +78,19 @@ export interface CustomerOrderProps {
       readonly serviceChargeBps: number;
       readonly taxBps: number;
     };
+    /**
+     * Another party's open bill at this table, if there is one (FR-017).
+     *
+     * Carries no token — see `lib/sessions.ts` for why joining needs proof of possession
+     * rather than merely the QR.
+     */
+    readonly joinableBill: {
+      readonly orderId: string;
+      readonly reference: string;
+      readonly itemCount: number;
+      readonly totalFormatted: string;
+      readonly openedBy: string;
+    } | null;
   };
 }
 
@@ -103,6 +116,9 @@ interface BasketLine {
   readonly unitPriceKobo: number;
 }
 
+/** One storage key per QR sticker, so two tables on one phone never share a bill. */
+const BILL_KEY_PREFIX = 'vhm-bill:';
+
 const UNAVAILABLE_COPY: Record<string, string> = {
   out_of_stock: 'Sold out',
   not_offered_at_venue: 'Not served here',
@@ -116,8 +132,42 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [configuring, setConfiguring] = useState<MenuItem | null>(null);
   const [showBasket, setShowBasket] = useState(false);
+  /**
+   * The token for the bill this browser opened, remembered per QR sticky.
+   *
+   * Proof of possession is what lets a guest add a second round to their own bill (FR-017).
+   * It lives in `sessionStorage`, not a cookie, because it should die with the tab: a
+   * shared phone at the table must not leave the next guest holding someone's bill.
+   */
+  const [ownGuestToken, setOwnGuestToken] = useState<string | null>(null);
+  /* Default to adding to your own bill — a guest ordering a second round almost always
+     means the same bill. The alternative is one tap away. */
+  const [addToBill, setAddToBill] = useState(true);
 
   const [state, formAction, pending] = useActionState(placeOrderAction, initialCheckoutState);
+
+  useEffect(() => {
+    try {
+      const stored = window.sessionStorage.getItem(BILL_KEY_PREFIX + token);
+      if (stored !== null && /^[0-9a-f]{32}$/.test(stored)) setOwnGuestToken(stored);
+    } catch {
+      // Storage can be blocked in private browsing. Ordering still works; the guest simply
+      // gets a new bill each time, which is the safe default.
+    }
+  }, [token]);
+
+  /*
+   * Remember the token the server issued, so a later round of ordering on this device can
+   * append to the same bill instead of opening a second one.
+   */
+  useEffect(() => {
+    if (state.status !== 'placed' || state.guestToken === null) return;
+    try {
+      window.sessionStorage.setItem(BILL_KEY_PREFIX + token, state.guestToken);
+    } catch {
+      // Ignore: the order is placed either way.
+    }
+  }, [state, token]);
 
   /*
    * One idempotency key per basket "session". Regenerating it on every render would
@@ -224,6 +274,27 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b' }}>
             Quote this reference if you need to ask a member of staff about your order.
           </p>
+          {/*
+            A full reload rather than router state, because the confirmation replaced the
+            menu. Reloading picks up the bill this browser now holds, so a second round is
+            offered as "add to my bill" (FR-017) instead of opening a second one.
+          */}
+          <a
+            href={`/${slug}/t/${token}`}
+            style={{
+              display: 'inline-block',
+              marginTop: '1.25rem',
+              padding: '0.75rem 1.25rem',
+              border: '1px solid #cbd5e1',
+              borderRadius: 10,
+              color: '#0f172a',
+              textDecoration: 'none',
+              fontSize: '0.9375rem',
+              fontWeight: 600,
+            }}
+          >
+            Order something else
+          </a>
         </div>
       </main>
     );
@@ -280,6 +351,96 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
             ))}
           </ul>
         </div>
+      )}
+
+      {/*
+        FR-017: a bill is already open at this table. The guest chooses whether their order
+        joins it or stands alone. Shown only when the choice is real and the table is
+        orderable.
+      */}
+      {menu.orderable && menu.joinableBill !== null && (
+        <section
+          aria-label="Shared bill"
+          style={{
+            margin: '1rem 1.25rem 0',
+            padding: '0.875rem 1rem',
+            background: '#fff',
+            border: '1px solid #e2e8f0',
+            borderRadius: 10,
+            fontSize: '0.875rem',
+          }}
+        >
+          <p style={{ margin: '0 0 0.375rem', fontWeight: 600, color: '#0f172a' }}>
+            There is an open bill on this table
+          </p>
+          <p style={{ margin: '0 0 0.75rem', color: '#475569' }}>
+            {menu.joinableBill.openedBy} ordered {menu.joinableBill.itemCount}{' '}
+            {menu.joinableBill.itemCount === 1 ? 'item' : 'items'} ·{' '}
+            {menu.joinableBill.totalFormatted}
+          </p>
+
+          {ownGuestToken !== null ? (
+            <div style={{ display: 'grid', gap: '0.5rem' }}>
+              <label
+                style={{
+                  display: 'flex',
+                  gap: '0.5rem',
+                  alignItems: 'flex-start',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="radio"
+                  name="billChoice"
+                  checked={addToBill}
+                  onChange={() => setAddToBill(true)}
+                  style={{ marginTop: '0.1875rem' }}
+                />
+                <span>
+                  <strong style={{ display: 'block', fontWeight: 600 }}>
+                    Add to my bill
+                  </strong>
+                  <span style={{ color: '#64748b' }}>
+                    One bill for your table, paid once.
+                  </span>
+                </span>
+              </label>
+              <label
+                style={{
+                  display: 'flex',
+                  gap: '0.5rem',
+                  alignItems: 'flex-start',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="radio"
+                  name="billChoice"
+                  checked={!addToBill}
+                  onChange={() => setAddToBill(false)}
+                  style={{ marginTop: '0.1875rem' }}
+                />
+                <span>
+                  <strong style={{ display: 'block', fontWeight: 600 }}>
+                    Order separately
+                  </strong>
+                  <span style={{ color: '#64748b' }}>
+                    A separate bill you pay on your own.
+                  </span>
+                </span>
+              </label>
+            </div>
+          ) : (
+            /*
+             * No token in this browser: this guest did not open that bill. Joining it
+             * would mean altering someone else's bill, so the only offer is a fresh one.
+             */
+            <p style={{ margin: 0, color: '#64748b' }}>
+              Your order will be a separate bill. If you are together with the party who
+              opened it, ask them to show you their confirmation screen.
+            </p>
+          )}
+        </section>
       )}
 
       {menu.categories.length === 0 && (
@@ -434,6 +595,9 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           slug={slug}
           token={token}
           idempotencyKey={idempotencyKey}
+          ownGuestToken={ownGuestToken}
+          addToBill={addToBill}
+          onToggleBill={setAddToBill}
         />
       )}
     </main>
@@ -771,6 +935,9 @@ function BasketSheet({
   slug,
   token,
   idempotencyKey,
+  ownGuestToken,
+  addToBill,
+  onToggleBill,
 }: {
   basket: readonly BasketLine[];
   totalKobo: number;
@@ -783,6 +950,10 @@ function BasketSheet({
   slug: string;
   token: string;
   idempotencyKey: string;
+  /** Present when this browser already holds the bill for this table (FR-017). */
+  ownGuestToken: string | null;
+  addToBill: boolean;
+  onToggleBill: (value: boolean) => void;
 }) {
   /*
    * The breakdown is computed here for **display only**, with the same rules the server
@@ -902,6 +1073,44 @@ function BasketSheet({
           <input type="hidden" name="token" value={token} />
           <input type="hidden" name="cart" value={cartPayload} />
           <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+          {/* Sent only when the guest chose to add to their own bill (FR-017). */}
+          {ownGuestToken !== null && addToBill && (
+            <input type="hidden" name="joinGuestToken" value={ownGuestToken} />
+          )}
+
+          {/*
+            The same choice, repeated at the point of paying. A guest who opened this
+            table's bill may be adding a second round; one who scanned a stranger's table
+            gets a separate bill without being told they did something wrong.
+          */}
+          {ownGuestToken !== null && (
+            <label
+              style={{
+                display: 'flex',
+                gap: '0.5rem',
+                alignItems: 'flex-start',
+                padding: '0.625rem 0.75rem',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: 8,
+                fontSize: '0.8125rem',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={addToBill}
+                onChange={(event) => onToggleBill(event.target.checked)}
+                style={{ marginTop: '0.125rem' }}
+              />
+              <span>
+                Add to my bill for this table
+                <span style={{ display: 'block', color: '#64748b' }}>
+                  Uncheck to keep this order separate.
+                </span>
+              </span>
+            </label>
+          )}
 
           {/* Full breakdown, not just a total. FR-025 requires every charge as its own
               visible line — the platform fee must never be folded into prices. */}

@@ -117,6 +117,30 @@ export async function advanceOrderAction(
     };
   }
 
+  /*
+   * FR-020a/FR-020b: the kitchen only accepts paid orders when the business takes payment
+   * before the kitchen.
+   *
+   * A database trigger enforces this too, so a future writer cannot bypass it. Checking
+   * here as well is not redundancy for its own sake: it turns a raised exception into a
+   * sentence a staff member can act on — "record the payment first" — instead of a
+   * constraint violation they would report as a bug.
+   */
+  if (target.status === 'accepted' && order.payment_status !== 'paid') {
+    const { data: businessRow } = await supabase
+      .from('businesses')
+      .select('payment_timing')
+      .eq('id', context.business.id)
+      .maybeSingle<{ payment_timing: 'before_kitchen' | 'at_completion' }>();
+
+    if ((businessRow?.payment_timing ?? 'before_kitchen') === 'before_kitchen') {
+      return {
+        status: 'error',
+        message: `${order.reference} has not been paid. Record the payment first — this business takes payment before the kitchen starts.`,
+      };
+    }
+  }
+
   const { error } = await supabase
     .from('orders')
     .update({ fulfilment_status: target.status })
@@ -197,6 +221,7 @@ export async function closeSessionAction(
   }
 
   const sessionId = String(formData.get('sessionId') ?? '');
+  const overrideReason = String(formData.get('closureReason') ?? '').trim();
   if (!/^[0-9a-f-]{36}$/i.test(sessionId)) {
     return { status: 'error', message: 'Unknown session.' };
   }
@@ -229,9 +254,42 @@ export async function closeSessionAction(
     };
   }
 
+  /*
+   * FR-018: a table closes when the bill is settled, **or** with an explicit reason.
+   *
+   * The database trigger refuses an unpaid close with no reason, so the manager must say
+   * why. That is the difference between a mistake and a decision — and it is who-and-why
+   * in the audit trail afterwards.
+   */
+  const { count: unpaidOrders } = await supabase
+    .from('orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('order_session_id', session.id)
+    .neq('payment_status', 'paid')
+    .not('fulfilment_status', 'in', '("rejected","cancelled")');
+
+  const closureReason =
+    (unpaidOrders ?? 0) > 0
+      ? overrideReason === ''
+        ? null
+        : 'unpaid_staff_override'
+      : 'settled';
+
+  if (closureReason === null) {
+    return {
+      status: 'error',
+      message: `This table has ${unpaidOrders} unpaid order(s). Settle them, or close anyway with a reason — that records who did it.`,
+    };
+  }
+
   const { error } = await supabase
     .from('order_sessions')
-    .update({ status: 'closed', closed_at: new Date().toISOString() })
+    .update({
+      status: 'closed',
+      closed_at: new Date().toISOString(),
+      closure_reason: closureReason,
+      closed_by: context.actor.userId,
+    })
     .eq('id', session.id)
     .eq('business_id', context.business.id);
 
@@ -241,5 +299,11 @@ export async function closeSessionAction(
   }
 
   revalidatePath('/console/orders');
-  return { status: 'ok', message: 'Table closed. It can be opened again for the next guest.' };
+  return {
+    status: 'ok',
+    message:
+      closureReason === 'unpaid_staff_override'
+        ? 'Table closed with unpaid orders — recorded against your name.'
+        : 'Table closed. It can be opened again for the next guest.',
+  };
 }

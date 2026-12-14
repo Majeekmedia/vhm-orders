@@ -70,6 +70,18 @@ export default async function OrdersPage() {
   const { business, actor } = context;
   const supabase = getServiceClient();
 
+  /*
+   * The business's payment policy (FR-020b). Defaults to `before_kitchen`, matching the
+   * column default — a business that has never chosen still gets the safe behaviour.
+   */
+  const { data: businessRow } = await supabase
+    .from('businesses')
+    .select('payment_timing')
+    .eq('id', business.id)
+    .maybeSingle<{ payment_timing: 'before_kitchen' | 'at_completion' }>();
+
+  const paymentTiming = businessRow?.payment_timing ?? 'before_kitchen';
+
   const [{ data: orderRows }, { data: sessionRows }] = await Promise.all([
     supabase
       .from('orders')
@@ -159,6 +171,12 @@ export default async function OrdersPage() {
       openOrderCount: sessionOrders.filter((row) =>
         ['new', 'accepted', 'preparing', 'ready'].includes(row.fulfilment_status),
       ).length,
+      // FR-018: closing needs a reason while anything is unpaid.
+      unpaidCount: sessionOrders.filter(
+        (row) =>
+          row.payment_status !== 'paid' &&
+          !['rejected', 'cancelled'].includes(row.fulfilment_status),
+      ).length,
     };
   });
 
@@ -191,6 +209,7 @@ export default async function OrdersPage() {
       <OrderBoard
         orders={orders}
         sessions={sessions}
+        paymentTiming={paymentTiming}
         can={{
           recordCash: allows(actor, 'payment.record_cash'),
           closeSession: allows(actor, 'session.close'),

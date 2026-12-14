@@ -29,6 +29,7 @@
 import { getServiceClient } from './supabase';
 import { formatNaira } from './money';
 import { isWellFormedQrToken } from './venues';
+import { generateGuestToken, isWellFormedGuestToken } from './sessions';
 import {
   buildTickets,
   priceBasket,
@@ -45,6 +46,8 @@ export interface PlaceOrderRequest {
     readonly itemId: string;
     readonly variantId?: string | null;
     readonly modifierIds?: readonly string[];
+    /** How many of each extra, keyed by modifier id. */
+    readonly quantities?: Readonly<Record<string, number>>;
     readonly quantity: number;
     readonly notes?: string;
   }[];
@@ -52,6 +55,13 @@ export interface PlaceOrderRequest {
   readonly customerPhone?: string;
   readonly notes?: string;
   readonly idempotencyKey?: string | null;
+  /**
+   * Set to append to an existing bill at this table (FR-017).
+   *
+   * The token is what proves the caller was shown that bill. Absent means "new order",
+   * which is the separate-party case.
+   */
+  readonly joinGuestToken?: string | null;
 }
 
 export type PlaceOrderOutcome =
@@ -64,6 +74,16 @@ export type PlaceOrderOutcome =
       readonly totalKobo: number;
       readonly totalFormatted: string;
       readonly tickets: readonly { stationId: string | null; stationName: string }[];
+      /**
+       * Proof that this guest opened (or joined) the bill (FR-017).
+       *
+       * Returned once so the guest's browser can hold it and later append to the same
+       * bill. It is not stored in a cookie by the server, because the server does not know
+       * which browser will come back.
+       */
+      readonly guestToken: string;
+      /** True when these lines were appended to a bill that already existed. */
+      readonly joined: boolean;
     }
   | { readonly ok: false; readonly errors: readonly string[] };
 
@@ -76,9 +96,14 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
   if (request.idempotencyKey) {
     const { data: existing } = await supabase
       .from('orders')
-      .select('id, reference, total_kobo')
+      .select('id, reference, total_kobo, guest_token')
       .eq('idempotency_key', request.idempotencyKey)
-      .maybeSingle<{ id: string; reference: string; total_kobo: number }>();
+      .maybeSingle<{
+        id: string;
+        reference: string;
+        total_kobo: number;
+        guest_token: string | null;
+      }>();
 
     if (existing) {
       return {
@@ -89,6 +114,12 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
         totalKobo: existing.total_kobo,
         totalFormatted: formatNaira(existing.total_kobo),
         tickets: [],
+        /*
+         * The token is returned on a duplicate too. A double-tap must still give the
+         * guest what a single tap would — including the ability to read their bill.
+         */
+        guestToken: existing.guest_token ?? '',
+        joined: false,
       };
     }
   }
@@ -200,7 +231,221 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
   });
   if (!priced.ok) return { ok: false, errors: priced.errors };
 
+  /*
+   * ── Join an existing bill (FR-017) ──────────────────────────────────────
+   *
+   * A guest who chose "Join this table's bill" holds a token for the order they were
+   * shown. Appending to it means their items land on the same bill, which the table then
+   * pays once.
+   *
+   * The token is required and is checked against this business. Without it, anyone who
+   * walks past the table QR could append charges to another party's bill — the QR is on
+   * the table, so possession of the QR proves only that you can see the table.
+   */
+  if (request.joinGuestToken) {
+    if (!isWellFormedGuestToken(request.joinGuestToken)) {
+      return { ok: false, errors: ['That bill is no longer open. Please start a new order.'] };
+    }
+
+    const { data: target } = await supabase
+      .from('orders')
+      .select('id, reference, subtotal_kobo, discount_kobo, total_kobo, commissionable_kobo, tax_kobo, service_charge_kobo, service_fee_kobo, payment_status, fulfilment_status, business_id, service_point_id')
+      .eq('guest_token', request.joinGuestToken)
+      .eq('business_id', business.id)
+      .maybeSingle<{
+        id: string;
+        reference: string;
+        subtotal_kobo: number;
+        discount_kobo: number;
+        total_kobo: number;
+        commissionable_kobo: number;
+        tax_kobo: number;
+        service_charge_kobo: number;
+        service_fee_kobo: number;
+        payment_status: string;
+        fulfilment_status: string;
+        business_id: string;
+        service_point_id: string | null;
+      }>();
+
+    /*
+     * A bill that is paid, ready, served or cancelled is closed business — appending to it
+     * would rewrite a settled or nearly-settled bill. Refused rather than allowed, because
+     * the guest can simply start a fresh order.
+     *
+     * Also refused when the bill belongs to a *different* table. A guest who scanned Table 3
+     * an hour ago still has that token in their browser; appending to it from Table 7 would
+     * send the food to the wrong table and bill the wrong party.
+     */
+    const joinable =
+      target !== null &&
+      target.payment_status === 'unpaid' &&
+      ['new', 'accepted', 'preparing'].includes(target.fulfilment_status) &&
+      target.service_point_id === point.id;
+
+    if (!joinable) {
+      return {
+        ok: false,
+        errors: ['That bill can no longer be added to. Please place a separate order.'],
+      };
+    }
+
+    /*
+     * A joined round writes no new *order*, so `orders.idempotency_key` does not protect it.
+     * The key is stamped on the lines instead, and the unique index refuses the second
+     * copy — which is the double-tap. On 23505 the first submission already landed, so the
+     * honest answer is "added", not an error.
+     */
+    const joinKey = request.idempotencyKey ?? null;
+
+    const { error: joinLinesError } = await supabase.from('order_items').insert(
+      priced.lines.map((line) => ({
+        order_id: target.id,
+        business_id: business.id,
+        item_id: line.itemId,
+        name_snapshot: line.nameSnapshot,
+        unit_price_kobo: line.unitPriceKobo,
+        qty: line.qty,
+        line_total_kobo: line.lineTotalKobo,
+        variant_snapshot: line.variantSnapshot,
+        modifiers_snapshot: line.modifiersSnapshot,
+        station_id: line.stationId,
+        station_name_snapshot: line.stationName,
+        idempotency_key: joinKey,
+        /*
+         * `Added by <name>` in the line notes is how a shared bill stays fair: the cashier
+         * can see whose items are whose on one bill.
+         */
+        notes: request.customerName
+          ? `Added by ${request.customerName}`.slice(0, 500)
+          : line.notes,
+      })),
+    );
+
+    if (joinLinesError) {
+      /*
+       * 23505 means this exact round is already on the bill. Report success with the bill's
+       * current total, because the guest's intent has been fulfilled — the items are there.
+       */
+      if (joinLinesError.code === '23505' && joinKey !== null) {
+        const { data: settled } = await supabase
+          .from('orders')
+          .select('total_kobo')
+          .eq('id', target.id)
+          .single<{ total_kobo: number }>();
+
+        return {
+          ok: true,
+          duplicate: true,
+          orderId: target.id,
+          reference: target.reference,
+          totalKobo: settled?.total_kobo ?? target.total_kobo,
+          totalFormatted: formatNaira(settled?.total_kobo ?? target.total_kobo),
+          tickets: [],
+          guestToken: request.joinGuestToken,
+          joined: true,
+        };
+      }
+
+      console.error('[orders] join line insert failed', { code: joinLinesError.code });
+      return { ok: false, errors: ['Could not add to that bill. Please try again.'] };
+    }
+
+    /*
+     * Stock must be reduced for a joined round exactly as for a fresh order (FR-048).
+     * Missing this would make a join invisible to inventory: the kitchen would sell the
+     * third portion of a tracked dish and the stock count would still say three.
+     *
+     * Best-effort, like the new-order path — the lines are already written, and failing now
+     * would tell the guest nothing happened when the kitchen can see their items.
+     */
+    await decrementStock(business.id, priced.lines);
+
+    /*
+     * The payment audit trail. A join changes what is owed on a bill, so the history must
+     * say so — otherwise the cashier sees a larger total with no explanation of where it
+     * came from.
+     */
+    const { error: joinEventError } = await supabase.from('order_status_events').insert({
+      order_id: target.id,
+      business_id: business.id,
+      track: 'fulfilment',
+      from_status: target.fulfilment_status,
+      to_status: target.fulfilment_status,
+      reason: `lines added to shared bill (${priced.lines.length} line(s))`,
+    });
+    if (joinEventError) {
+      console.error('[orders] join status event failed', { code: joinEventError.code });
+    }
+
+    /*
+     * Recompute from the bill's full set of lines, so the stored total always equals what is
+     * actually on it rather than an incremental guess that can drift.
+     *
+     * `discount_kobo` is preserved and subtracted. The previous version added tax, service
+     * charge and fee to the raw subtotal and silently dropped any discount, which would have
+     * overcharged a table that had one.
+     */
+    const { data: allLines } = await supabase
+      .from('order_items')
+      .select('line_total_kobo')
+      .eq('order_id', target.id);
+
+    const newSubtotal = (allLines ?? []).reduce((sum, row) => sum + row.line_total_kobo, 0);
+    const newTotal = Math.max(
+      0,
+      newSubtotal +
+        target.tax_kobo +
+        target.service_charge_kobo +
+        target.service_fee_kobo -
+        target.discount_kobo,
+    );
+
+    const { data: updated } = await supabase
+      .from('orders')
+      .update({
+        subtotal_kobo: newSubtotal,
+        total_kobo: newTotal,
+        // Commission is charged on goods only (D-note in `lib/money.ts`), never on tax or fees.
+        commissionable_kobo: newSubtotal,
+        is_shared_bill: true,
+      })
+      .eq('id', target.id)
+      .select('id, reference, total_kobo')
+      .single<{ id: string; reference: string; total_kobo: number }>();
+
+    // A ticket per station for the newly added lines (FR-037). `order_tickets` has a unique
+    // (order_id, station_id), so a station that already has a ticket is left alone.
+    for (const ticket of buildTickets(priced.lines)) {
+      const { error: ticketError } = await supabase.from('order_tickets').insert({
+        order_id: target.id,
+        business_id: business.id,
+        station_id: ticket.stationId,
+        station_name: ticket.stationName,
+        status: 'queued',
+      });
+      // 23505 means this station already had a ticket for this order — expected on a join.
+      if (ticketError && ticketError.code !== '23505') {
+        console.error('[orders] join ticket insert failed', { code: ticketError.code });
+      }
+    }
+
+    return {
+      ok: true,
+      duplicate: false,
+      orderId: target.id,
+      reference: target.reference,
+      totalKobo: updated?.total_kobo ?? target.total_kobo,
+      totalFormatted: formatNaira(updated?.total_kobo ?? target.total_kobo),
+      tickets: buildTickets(priced.lines),
+      guestToken: request.joinGuestToken,
+      joined: true,
+    };
+  }
+
   // ── Write ────────────────────────────────────────────────────────────────
+  const guestToken = generateGuestToken();
+
   const { data: order, error: orderError } = await supabase
     .from('orders')
     .insert({
@@ -208,6 +453,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
       venue_id: point.venue_id,
       service_point_id: point.id,
       order_session_id: sessionId,
+      guest_token: guestToken,
       channel: 'customer_qr',
       fulfilment_status: 'new',
       payment_status: 'unpaid',
@@ -245,6 +491,8 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
           totalKobo: winner.total_kobo,
           totalFormatted: formatNaira(winner.total_kobo),
           tickets: [],
+          guestToken: '',
+          joined: false,
         };
       }
     }
@@ -332,6 +580,8 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
     totalKobo: order.total_kobo,
     totalFormatted: formatNaira(order.total_kobo),
     tickets,
+    guestToken,
+    joined: false,
   };
 }
 

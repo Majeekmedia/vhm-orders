@@ -63,6 +63,7 @@ export default async function ScanPage({ params }: { params: Promise<{ token: st
         closedReason: menu.closedReason,
         categories: menu.categories,
         charges: menu.charges,
+        joinableBill: menu.joinableBill,
       }}
     />
   );

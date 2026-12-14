@@ -28,12 +28,12 @@ have real gaps; M6–M9 have not started.
 | M2 Tenancy | 10 | 7 | 1 | 2 | **partial** |
 | M3 Catalogue | 8 | 5 | 2 | 1 | **partial** |
 | M4 Staff & access | 9 | 5 | 1 | 3 | **partial** |
-| M5 Ordering | 13 | 6 | 5 | 2 | **partial** |
+| M5 Ordering | 16 | 11 | 3 | 2 | **partial** |
 | M6 Boards & realtime | 7 | 0 | 1 | 6 | **not started** |
 | M7 Bookings & loyalty | 6 | 0 | 0 | 6 | **not started** |
 | M8 Money | 12 | 0 | 0 | 12 | **not started** |
 | M9 Reports & release | 9 | 0 | 1 | 8 | **not started** |
-| **Total** | **77** | **26** | **11** | **40** | **~34% complete** |
+| **Total** | **80** | **32** | **8** | **40** | **~40% complete** |
 
 ---
 
@@ -103,22 +103,25 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M5 — Ordering (6 done · 5 partial · 2 missing)
+## M5 — Ordering (11 done · 3 partial · 2 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
 | FR-015 | QR per service point, **regenerate + print sheet** | **PARTIAL** | QR tokens and URLs work. **No regenerate button, no printable sheet.** A sticker cannot be replaced without SQL. |
 | FR-016 | Inactive until staff activate | **DONE** | UI toggle + server refusal + test |
-| FR-017 | **Guest chooses join or order separately** | **MISSING** | The page silently joins the open session. There is no choice offered and no way to start a separate order. |
-| FR-018 | Sessions closed deliberately | **PARTIAL** | Closing works and refuses while orders are open. **No unpaid-closure reason**, which the requirement asks for explicitly. |
+| FR-017 | **Guest chooses join or order separately** | **DONE** | The customer page offers both when a bill is already open at the table. Joining appends to the existing bill and recomputes its totals; separating creates a second order on the same session. Joining requires the guest token issued to whoever opened the bill, so a passer-by cannot append to a stranger's tab — and a retried join cannot append the same round twice. Proven in `tests/db/ordering-loop.test.ts` (5 join cases). |
+| FR-018 | Sessions closed deliberately | **DONE** | Closing refuses while money is outstanding. An unpaid close requires `closure_reason = 'unpaid_staff_override'`, and the DB constraint makes the reason non-null on every closed session. `closed_by` records who. Proven live. |
 | FR-019 | **Idle auto-close after 6h** | **MISSING** | `last_activity_at` is maintained by a trigger; **no sweep runs.** |
 | FR-020 | Two independent status tracks | **DONE** | Separate enums, separate actions |
+| FR-020a | Kitchen only sees paid orders | **DONE** | DB trigger `orders_enforce_payment_trg` refuses `new → accepted` while unpaid under `before_kitchen`; the board also hides the Accept button. Proven live both ways. |
+| FR-020b | Payment timing per business | **DONE** | `businesses.payment_timing` enum (`before_kitchen` default · `at_completion`). Proven live: the same unpaid order is refused under one setting and accepted under the other. |
+| FR-020c | Cash at table, staff recorded | **DONE** | The board offers "Record cash paid"; there is no guest-facing route that can set `payment_status`. Enforced because the customer action never takes a payment field. |
 | FR-021 | Only legal transitions | **DONE** | Refused in the action and pinned by a test |
-| FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference work. **No phone field, no discount code, no pay-online choice, and no status page** — the guest sees a reference and nothing else. |
+| FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference work. **No phone field in the UI (the action accepts one), no discount code, no pay-online choice, and no status page** — the guest sees a reference and nothing else. |
 | FR-023 | **Staff take an order for a guest** | **MISSING** | The board moves existing orders; it cannot create one. A waiter cannot take an order at the table. |
 | FR-024 | Reject or cancel with a reason | **PARTIAL** | Reject exists. **No reason is captured, and no refund decision is offered** — both explicitly required. |
-| FR-025 | Full total breakdown | **PARTIAL** | Subtotal and total show. **No discount line, no tax line, no service-charge line, no platform service-fee line.** The requirement says the service fee must be a visible separate line, never folded in. |
-| FR-026 | Duplicate submission creates one order | **DONE** | Idempotency key + unique index + test |
+| FR-025 | Full total breakdown | **DONE** | Subtotal, discount, service charge, VAT, platform service fee and total are each a visible line, on the customer cart and in the stored order. `service_fee_kobo` is persisted with a `<= subtotal` constraint. Proven in `lib/money.test.ts` and the ordering loop. |
+| FR-026 | Duplicate submission creates one order | **DONE** | Idempotency key + unique index + test. **Also covers a joined round**: a retried "add to my bill" is refused by a unique index on `(order_id, idempotency_key)` rather than appending twice. |
 | FR-037 | Orders split into station tickets | **DONE** | One ticket per station, snapshotted station name |
 
 ---

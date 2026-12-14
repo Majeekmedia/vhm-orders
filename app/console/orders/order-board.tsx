@@ -54,6 +54,8 @@ export interface BoardSessionView {
   readonly openedAt: string;
   readonly orderCount: number;
   readonly openOrderCount: number;
+  /** How many of this table's orders are not yet paid — closing needs a reason (FR-018). */
+  readonly unpaidCount: number;
 }
 
 const STAGES: { key: string; label: string; hint: string }[] = [
@@ -74,14 +76,35 @@ const NEXT_ACTION: Record<string, { action: string; label: string; permissionHin
 export function OrderBoard({
   orders,
   sessions,
+  paymentTiming,
   can,
 }: {
   orders: readonly BoardOrderView[];
   sessions: readonly BoardSessionView[];
+  /** FR-020b: when this business takes payment. */
+  paymentTiming: 'before_kitchen' | 'at_completion';
   can: { readonly recordCash: boolean; readonly closeSession: boolean };
 }) {
+  /*
+   * Under `before_kitchen` an unpaid order is not kitchen work (FR-020a). It is shown in
+   * its own list rather than hidden, because an order a guest believes they placed must
+   * never be invisible to staff — they need to see it to ask for the money.
+   *
+   * Under `at_completion` the order is ordinary kitchen work and is paid before the table
+   * closes.
+   */
+  const awaitingPayment =
+    paymentTiming === 'before_kitchen'
+      ? orders.filter((order) => order.paymentStatus !== 'paid')
+      : [];
+
+  const kitchenOrders =
+    paymentTiming === 'before_kitchen'
+      ? orders.filter((order) => order.paymentStatus === 'paid')
+      : orders;
+
   const byStage = new Map<string, BoardOrderView[]>();
-  for (const order of orders) {
+  for (const order of kitchenOrders) {
     const list = byStage.get(order.fulfilmentStatus) ?? [];
     list.push(order);
     byStage.set(order.fulfilmentStatus, list);
@@ -89,7 +112,30 @@ export function OrderBoard({
 
   return (
     <div style={{ display: 'grid', gap: '2rem' }}>
-      {orders.length === 0 ? (
+      {awaitingPayment.length > 0 && (
+        <section>
+          <h2 style={{ margin: '0 0 0.125rem', fontSize: '0.9375rem' }}>
+            Awaiting payment{' '}
+            <span style={{ color: '#b45309', fontWeight: 400 }}>({awaitingPayment.length})</span>
+          </h2>
+          <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: '#94a3b8' }}>
+            Not kitchen work yet. Record the payment and the order moves to <strong>New</strong>.
+          </p>
+
+          <div style={{ display: 'grid', gap: '0.625rem' }}>
+            {awaitingPayment.map((order) => (
+              <OrderCard
+                key={order.id}
+                order={order}
+                canRecordCash={can.recordCash}
+                blockedByPayment
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {kitchenOrders.length === 0 ? (
         <div
           style={{
             padding: '2.5rem 1.5rem',
@@ -99,9 +145,11 @@ export function OrderBoard({
             background: '#fff',
           }}
         >
-          <p style={{ margin: '0 0 0.375rem', fontSize: '1rem', fontWeight: 600 }}>No open orders</p>
+          <p style={{ margin: '0 0 0.375rem', fontSize: '1rem', fontWeight: 600 }}>No orders to prepare</p>
           <p style={{ margin: 0, fontSize: '0.875rem', color: '#64748b' }}>
-            When a guest orders from a table QR code, it appears here straight away.
+            {paymentTiming === 'before_kitchen'
+              ? 'Paid orders appear here. Unpaid orders wait in Awaiting payment above.'
+              : 'When a guest orders from a table QR code, it appears here straight away.'}
           </p>
         </div>
       ) : (
@@ -158,9 +206,26 @@ export function OrderBoard({
   );
 }
 
-function OrderCard({ order, canRecordCash }: { order: BoardOrderView; canRecordCash: boolean }) {
+function OrderCard({
+  order,
+  canRecordCash,
+  blockedByPayment = false,
+}: {
+  order: BoardOrderView;
+  canRecordCash: boolean;
+  /** True when this business takes payment before the kitchen (FR-020a). */
+  blockedByPayment?: boolean;
+}) {
   const [state, action, pending] = useActionState(advanceOrderAction, initialBoardState);
   const next = NEXT_ACTION[order.fulfilmentStatus];
+  const unpaid = order.paymentStatus !== 'paid';
+
+  /*
+   * The Accept button is disabled — not merely warned about — while the order is unpaid
+   * under `before_kitchen`. The server refuses it too; disabling here means the staff
+   * member is not told "no" after tapping something that looked available.
+   */
+  const acceptsBlocked = blockedByPayment && unpaid;
 
   return (
     <article
@@ -225,7 +290,16 @@ function OrderCard({ order, canRecordCash }: { order: BoardOrderView; canRecordC
           <form action={action} style={{ display: 'inline' }}>
             <input type="hidden" name="orderId" value={order.id} />
             <input type="hidden" name="action" value={next.action} />
-            <button type="submit" disabled={pending} style={primarySmallStyle}>
+            <button
+              type="submit"
+              disabled={pending || acceptsBlocked}
+              title={acceptsBlocked ? 'Record the payment first' : undefined}
+              style={{
+                ...primarySmallStyle,
+                opacity: acceptsBlocked ? 0.45 : 1,
+                cursor: acceptsBlocked ? 'not-allowed' : 'pointer',
+              }}
+            >
               {pending ? '…' : next.label}
             </button>
           </form>
@@ -248,9 +322,15 @@ function OrderCard({ order, canRecordCash }: { order: BoardOrderView; canRecordC
             <input type="hidden" name="orderId" value={order.id} />
             <input type="hidden" name="action" value="record_cash" />
             <button type="submit" disabled={pending} style={secondarySmallStyle}>
-              Record cash
+              Record cash paid
             </button>
           </form>
+        )}
+
+        {acceptsBlocked && (
+          <span style={{ fontSize: '0.6875rem', color: '#b45309', alignSelf: 'center', fontWeight: 600 }}>
+            Payment needed before the kitchen can accept
+          </span>
         )}
 
         {order.paymentStatus === 'paid' && (
@@ -299,7 +379,9 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
         </p>
         <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
           {session.orderCount} {session.orderCount === 1 ? 'order' : 'orders'}
+          {session.orderCount > 1 && ' · separate bills'}
           {session.openOrderCount > 0 && ` · ${session.openOrderCount} still in progress`}
+          {session.unpaidCount > 0 && ` · ${session.unpaidCount} unpaid`}
         </p>
         {state.message !== null && (
           <p
@@ -316,8 +398,28 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
       </div>
 
       {canClose && (
-        <form action={action}>
+        <form action={action} style={{ display: 'flex', gap: '0.375rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <input type="hidden" name="sessionId" value={session.id} />
+          {/*
+            FR-018: when anything is unpaid, closing requires a reason. The field appears
+            only in that case, so a settled table closes in one tap.
+          */}
+          {session.openOrderCount > 0 || session.unpaidCount > 0 ? (
+            <input
+              name="closureReason"
+              placeholder="Why close with unpaid orders?"
+              aria-label="Reason for closing with unpaid orders"
+              style={{
+                padding: '0.25rem 0.4375rem',
+                border: '1px solid #fde68a',
+                background: '#fffbeb',
+                borderRadius: 5,
+                fontSize: '0.75rem',
+                fontFamily: 'inherit',
+                width: '13rem',
+              }}
+            />
+          ) : null}
           <button
             type="submit"
             disabled={pending || session.openOrderCount > 0}

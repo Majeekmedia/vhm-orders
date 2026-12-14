@@ -21,6 +21,16 @@ export interface CheckoutState {
   readonly errors: readonly string[];
   readonly reference: string | null;
   readonly totalFormatted: string | null;
+  /**
+   * Proof that this browser opened the bill (FR-017).
+   *
+   * Handed back so the component can keep it in `sessionStorage`. It is the only thing
+   * that later permits appending to the same bill, so it must never be rendered into the
+   * page markup or put in the URL.
+   */
+  readonly guestToken: string | null;
+  /** True when the items were added to an existing bill rather than a new one. */
+  readonly joined: boolean;
 }
 
 export const initialCheckoutState: CheckoutState = {
@@ -29,6 +39,8 @@ export const initialCheckoutState: CheckoutState = {
   errors: [],
   reference: null,
   totalFormatted: null,
+  guestToken: null,
+  joined: false,
 };
 
 interface CartLinePayload {
@@ -59,6 +71,11 @@ export async function placeOrderAction(
   const customerPhone = String(formData.get('customerPhone') ?? '').trim();
   const notes = String(formData.get('notes') ?? '').trim();
   const idempotencyKey = String(formData.get('idempotencyKey') ?? '').trim();
+  /*
+   * Supplied only when this browser holds the token for a bill it already opened, or was
+   * explicitly given it. Absent means "order separately", which is the default.
+   */
+  const joinGuestToken = String(formData.get('joinGuestToken') ?? '').trim();
 
   if (slug === '' || token === '') {
     return { ...initialCheckoutState, status: 'error', errors: ['That QR code is not valid.'] };
@@ -114,6 +131,7 @@ export async function placeOrderAction(
     ...(customerPhone !== '' ? { customerPhone } : {}),
     ...(notes !== '' ? { notes } : {}),
     ...(idempotencyKey !== '' ? { idempotencyKey } : {}),
+    ...(joinGuestToken !== '' ? { joinGuestToken } : {}),
   });
 
   if (!outcome.ok) {
@@ -127,9 +145,13 @@ export async function placeOrderAction(
     status: 'placed',
     message: outcome.duplicate
       ? 'This order was already placed — here is the same reference.'
-      : 'Order placed. The kitchen has it.',
+      : outcome.joined
+        ? 'Added to the bill for this table.'
+        : 'Order placed. The kitchen has it.',
     errors: [],
     reference: outcome.reference,
     totalFormatted: outcome.totalFormatted,
+    guestToken: outcome.guestToken === '' ? null : outcome.guestToken,
+    joined: outcome.joined,
   };
 }
