@@ -1,16 +1,22 @@
 /**
- * Owner / manager console — overview.
+ * Owner / manager console - overview.
  *
- * Every page under `/console` follows the same guard order, and the order matters:
+ * Every page under /console follows the same guard order, and the order matters:
  *
- *   1. **Session.** No user → 404 (not a redirect; see the note below).
- *   2. **Membership.** The business comes from the user's membership row, never the
+ *   1. Session. No user -> 404 (not a redirect; see the note below).
+ *   2. Membership. The business comes from the user's membership row, never the
  *      URL. A user with no membership has nowhere to go.
- *   3. **Permission.** `can(actor, permission)` — the same policy layer everything
+ *   3. Permission. allows(actor, permission) - the same policy layer everything
  *      else uses, so the console cannot drift from the API's rules.
  *
- * Why 404 rather than redirecting to `/login`: an unauthenticated visitor should not
- * learn that `/console` exists. The login form is reachable by knowing the URL.
+ * Why 404 rather than redirecting to /login: an unauthenticated visitor should not
+ * learn that /console exists. The login form is reachable by knowing the URL.
+ *
+ * DESIGN (M5.5)
+ *
+ * The frame (header, max width, padding) comes from app/console/layout.tsx, so this page
+ * only describes its content. Every colour, gap and type size is a token from
+ * globals.css, so there is no hex code here to drift from another screen.
  */
 
 import type { Metadata } from 'next';
@@ -19,20 +25,26 @@ import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { getSignedInUser } from '@/lib/auth';
 import { allows } from '@/lib/policy';
-import { formatNaira } from '@/components/tenant-storefront';
+import { Banner, Card, SectionHeader } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Console — Village Headmaster Orders',
+  title: 'Console - Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
 const STATUS_COPY: Record<string, string> = {
-  active: 'Live — customers can order',
-  pending: 'Not live yet — finish setup before sharing the link',
-  suspended: 'Suspended — customers cannot order',
+  active: 'Live - customers can order',
+  pending: 'Not live yet - finish setup before sharing the link',
+  suspended: 'Suspended - customers cannot order',
 };
+
+interface Destination {
+  readonly href: string;
+  readonly title: string;
+  readonly body: string;
+}
 
 export default async function ConsoleOverviewPage() {
   const context = await getConsoleContext();
@@ -41,35 +53,30 @@ export default async function ConsoleOverviewPage() {
     /*
      * Two different people reach this branch, and they deserve different pages.
      *
-     *   - Not signed in        → 404. An anonymous visitor must not learn that
-     *                            `/console` exists.
-     *   - Signed in, no business → a real explanation. A staff member who was just
-     *                            invited, or whose membership was deactivated, needs
-     *                            to know that rather than see a 404 that looks like
-     *                            the platform is broken.
+     *   - Not signed in          -> 404. An anonymous visitor must not learn that
+     *                               /console exists.
+     *   - Signed in, no business -> a real explanation. A staff member who was just
+     *                               invited, or whose membership was deactivated, needs
+     *                               to know that rather than see a 404 that looks like
+     *                               the platform is broken.
      */
     const user = await getSignedInUser();
     if (!user) notFound();
 
     return (
-      <main
-        style={{
-          fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-          padding: '2rem',
-          maxWidth: '32rem',
-          margin: '0 auto',
-        }}
-      >
-        <h1 style={{ fontSize: '1.25rem', marginTop: 0 }}>No business linked to this account</h1>
-        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
-          You are signed in as <strong>{user.email ?? 'unknown'}</strong>, but this account
-          is not attached to a business yet.
-        </p>
-        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
-          If you were invited to a business, ask its owner to check that your invitation
-          has been accepted. If you believe this is a mistake, contact Village Headmaster.
-        </p>
-      </main>
+      <div style={{ maxWidth: 'var(--console-narrow)' }}>
+        <SectionHeader title="No business linked to this account" />
+        <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-3)' }}>
+          <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>
+            You are signed in as <strong>{user.email ?? 'unknown'}</strong>, but this account
+            is not attached to a business yet.
+          </p>
+          <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>
+            If you were invited to a business, ask its owner to check that your invitation
+            has been accepted. If you believe this is a mistake, contact Village Headmaster.
+          </p>
+        </Card>
+      </div>
     );
   }
 
@@ -87,193 +94,225 @@ export default async function ConsoleOverviewPage() {
   const canSeeOrders =
     allows(actor, 'order.read.all') || allows(actor, 'order.read.venue');
 
+  /*
+   * Built as a list rather than ten conditional JSX blocks. Order matters: the things a
+   * restaurant touches every day come first, and the settings come last.
+   */
+  const destinations: Destination[] = [];
+
+  if (canSeeOrders) {
+    destinations.push({
+      href: '/console/orders',
+      title: 'Orders',
+      body: 'Live orders from guests, and the buttons to move them along.',
+    });
+  }
+  if (canManageVenues) {
+    destinations.push({
+      href: '/console/venues',
+      title: 'Venues and QR codes',
+      body: 'Tables, rooms and courts, each with its own QR code.',
+    });
+  }
+  if (canEditMenu) {
+    destinations.push({
+      href: '/console/menu',
+      title: 'Menu',
+      body: 'Categories, items, variants and modifiers.',
+    });
+  }
+  if (canAdjustStock) {
+    destinations.push({
+      href: '/console/stock',
+      title: 'Stock',
+      body: 'Levels, adjustments and the full audit history.',
+    });
+  }
+  if (canAdjustStock || canEditMenu) {
+    destinations.push({
+      href: '/console/extras',
+      title: 'Add-ons',
+      body: 'Turn extras like extra beef or salad on and off as stock runs out.',
+    });
+  }
+  if (canEditMenu) {
+    destinations.push({
+      href: '/console/addons',
+      title: 'Add-on groups',
+      body: 'Build a list of extras and choose which dishes offer them.',
+    });
+  }
+  if (canManageStaff) {
+    destinations.push({
+      href: '/console/staff',
+      title: 'Staff',
+      body: 'Invite staff and see who is in the business.',
+    });
+  }
+  if (canManageRoles) {
+    destinations.push({
+      href: '/console/roles',
+      title: 'Roles and permissions',
+      body: 'Create your own roles and choose exactly what each may do.',
+    });
+  }
+  destinations.push({
+    href: '/console/branding',
+    title: 'Branding',
+    body: 'Logo, colours and tagline shown to customers.',
+  });
+  if (canViewWallet) {
+    destinations.push({
+      href: '/console/wallet',
+      title: 'Wallet',
+      body: 'Balance, statement and payout requests.',
+    });
+  }
+
   return (
-    <main
-      style={{
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        padding: '2rem',
-        maxWidth: '56rem',
-        margin: '0 auto',
-        color: '#0f172a',
-      }}
-    >
-      <header style={{ marginBottom: '2rem' }}>
-        <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          {actor.isOwner ? 'Owner console' : 'Manager console'}
-        </p>
-        <h1 style={{ margin: '0.25rem 0 0', fontSize: '1.5rem' }}>{business.name}</h1>
-        <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
-          {STATUS_COPY[business.status] ?? business.status}
-          {' · '}
-          <Link href={`/${business.slug}`} style={{ color: '#1d4ed8' }}>
-            view customer site
-          </Link>
-        </p>
-      </header>
+    <div>
+      <SectionHeader
+        title={business.name}
+        description={
+          <>
+            {actor.isOwner ? 'Owner console' : 'Manager console'}
+            {' - '}
+            {STATUS_COPY[business.status] ?? business.status}
+            {' - '}
+            <Link href={`/${business.slug}`} style={{ color: 'var(--color-accent)' }}>
+              view customer site
+            </Link>
+          </>
+        }
+      />
 
       {business.status === 'pending' && (
-        <p
-          style={{
-            margin: '0 0 2rem',
-            padding: '0.75rem 1rem',
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: 8,
-            fontSize: '0.875rem',
-            color: '#78350f',
-          }}
-        >
-          This business is not live. Customers visiting <code>/{business.slug}</code> see
-          nothing until it is activated by Village Headmaster.
-        </p>
+        <div style={{ marginBottom: 'var(--space-6)' }}>
+          <Banner tone="warning" title="This business is not live yet">
+            Customers visiting <code>/{business.slug}</code> see nothing until it is activated
+            by Village Headmaster.
+          </Banner>
+        </div>
       )}
 
       {business.status === 'suspended' && (
-        <p
-          style={{
-            margin: '0 0 2rem',
-            padding: '0.75rem 1rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            borderRadius: 8,
-            fontSize: '0.875rem',
-            color: '#991b1b',
-          }}
-        >
-          This business is suspended. Ordering is blocked and the customer site shows a
-          closed message. Contact Village Headmaster to restore it.
-        </p>
+        <div style={{ marginBottom: 'var(--space-6)' }}>
+          <Banner tone="danger" title="This business is suspended">
+            Ordering is blocked and the customer site shows a closed message. Contact
+            Village Headmaster to restore it.
+          </Banner>
+        </div>
       )}
 
-      <section style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.125rem', marginBottom: '0.75rem' }}>Where to go</h2>
+      <section style={{ marginBottom: 'var(--space-8)' }}>
+        <h2
+          style={{
+            margin: '0 0 var(--space-3)',
+            fontSize: 'var(--text-lg)',
+            fontWeight: 'var(--weight-semibold)',
+          }}
+        >
+          Where to go
+        </h2>
         <div
           style={{
             display: 'grid',
-            gap: '0.75rem',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(15rem, 1fr))',
+            gap: 'var(--space-3)',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(16rem, 1fr))',
           }}
         >
-          {canEditMenu && (
-            <ConsoleCard
-              href="/console/menu"
-              title="Menu"
-              body="Categories, items, variants and modifiers."
-            />
-          )}
-          {canAdjustStock && (
-            <ConsoleCard
-              href="/console/stock"
-              title="Stock"
-              body="Levels, adjustments and the full audit history."
-            />
-          )}
-          {(canAdjustStock || canEditMenu) && (
-            <ConsoleCard
-              href="/console/extras"
-              title="Add-ons"
-              body="Turn extras like extra beef or salad on and off as stock runs out."
-            />
-          )}
-          {canEditMenu && (
-            <ConsoleCard
-              href="/console/addons"
-              title="Add-on groups"
-              body="Build a list of extras and choose which dishes offer them."
-            />
-          )}
-          {canManageVenues && (
-            <ConsoleCard
-              href="/console/venues"
-              title="Venues and QR codes"
-              body="Tables, rooms and courts, each with its own QR code."
-            />
-          )}
-          {canSeeOrders && (
-            <ConsoleCard
-              href="/console/orders"
-              title="Orders"
-              body="Live orders from guests, and the buttons to move them along."
-            />
-          )}
-          {canManageStaff && (
-            <ConsoleCard
-              href="/console/staff"
-              title="Staff and roles"
-              body="Invite staff, assign venues, edit permissions."
-            />
-          )}
-          {canManageRoles && (
-            <ConsoleCard
-              href="/console/roles"
-              title="Roles and permissions"
-              body="Create your own roles and choose exactly what each may do."
-            />
-          )}
-          {canViewWallet && (
-            <ConsoleCard
-              href="/console/wallet"
-              title="Wallet"
-              body="Balance, statement and payout requests."
-            />
-          )}
-          <ConsoleCard
-            href="/console/branding"
-            title="Branding"
-            body="Logo, colours and tagline shown to customers."
-          />
+          {destinations.map((destination) => (
+            <DestinationCard key={destination.href} {...destination} />
+          ))}
         </div>
       </section>
 
       {memberships.length > 1 && (
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '1.125rem', marginBottom: '0.75rem' }}>
+        <section>
+          <h2
+            style={{
+              margin: '0 0 var(--space-3)',
+              fontSize: 'var(--text-lg)',
+              fontWeight: 'var(--weight-semibold)',
+            }}
+          >
             Your businesses ({memberships.length})
           </h2>
-          <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.875rem' }}>
-            {memberships.map((membership) => (
-              <li key={membership.id} style={{ marginBottom: '0.25rem' }}>
-                {membership.id === business.id ? (
-                  <strong>{membership.name} (current)</strong>
-                ) : (
-                  <SwitchBusinessForm businessId={membership.id} name={membership.name} />
-                )}
-              </li>
-            ))}
-          </ul>
+          <Card>
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+              {memberships.map((membership) => (
+                <li
+                  key={membership.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 'var(--space-3)',
+                    padding: 'var(--space-3) var(--space-4)',
+                    borderBottom: '1px solid var(--color-border)',
+                  }}
+                >
+                  <span>
+                    {membership.name}
+                    {membership.id === business.id && (
+                      <span
+                        style={{
+                          marginLeft: 'var(--space-2)',
+                          fontSize: 'var(--text-xs)',
+                          color: 'var(--color-text-subtle)',
+                        }}
+                      >
+                        (current)
+                      </span>
+                    )}
+                  </span>
+                  {membership.id !== business.id && (
+                    <SwitchBusinessForm businessId={membership.id} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
         </section>
       )}
-
-      <section>
-        <h2 style={{ fontSize: '1.125rem', marginBottom: '0.75rem' }}>What you can do here</h2>
-        <p style={{ margin: 0, fontSize: '0.875rem', color: '#475569' }}>
-          Actions are gated by your role. If a section is missing, your role does not
-          include its permission — ask the business owner to update it.
-        </p>
-        <p style={{ margin: '0.75rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
-          Example money formatting for consistency: {formatNaira(250_000)}
-        </p>
-      </section>
-    </main>
+    </div>
   );
 }
 
-function ConsoleCard({ href, title, body }: { href: string; title: string; body: string }) {
+function DestinationCard({ href, title, body }: Destination) {
   return (
     <Link
       href={href}
+      className="focus-ring"
       style={{
         display: 'block',
-        padding: '1rem',
-        border: '1px solid #e2e8f0',
-        borderRadius: 8,
-        background: '#ffffff',
+        padding: 'var(--space-4)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-lg)',
+        background: 'var(--color-surface)',
         textDecoration: 'none',
         color: 'inherit',
       }}
     >
-      <span style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem' }}>{title}</span>
-      <span style={{ display: 'block', fontSize: '0.8125rem', color: '#64748b' }}>{body}</span>
+      <span
+        style={{
+          display: 'block',
+          fontWeight: 'var(--weight-semibold)',
+          marginBottom: 'var(--space-1)',
+          fontSize: 'var(--text-md)',
+        }}
+      >
+        {title}
+      </span>
+      <span
+        style={{
+          display: 'block',
+          fontSize: 'var(--text-sm)',
+          color: 'var(--color-text-subtle)',
+        }}
+      >
+        {body}
+      </span>
     </Link>
   );
 }
@@ -283,26 +322,28 @@ function ConsoleCard({ href, title, body }: { href: string; title: string; body:
  *
  * A plain form posting to a server action, so it works without client JavaScript and
  * cannot be triggered by a prefetch. The action validates the target business
- * against the user's memberships before setting the cookie — a forged value simply
+ * against the user's memberships before setting the cookie - a forged value simply
  * fails.
  */
-function SwitchBusinessForm({ businessId, name }: { businessId: string; name: string }) {
+function SwitchBusinessForm({ businessId }: { businessId: string }) {
   return (
     <form action="/console/switch" method="post" style={{ display: 'inline' }}>
       <input type="hidden" name="businessId" value={businessId} />
       <button
         type="submit"
+        className="focus-ring"
         style={{
           background: 'none',
           border: 'none',
           padding: 0,
-          color: '#1d4ed8',
+          color: 'var(--color-accent)',
+          fontSize: 'var(--text-sm)',
+          fontFamily: 'inherit',
           cursor: 'pointer',
-          font: 'inherit',
           textDecoration: 'underline',
         }}
       >
-        Switch to {name}
+        Switch
       </button>
     </form>
   );

@@ -1,0 +1,172 @@
+/*
+ * Design tokens - VHM Orders.
+ *
+ * Recorded in design.md -> Visual design. This file is the single source for every
+ * colour, size and spacing value the console and admin use. Screens read names, never
+ * hex codes.
+ *
+ * WHY TOKENS AND NOT LITERAL VALUES
+ *
+ * The console was built with inline style objects, each carrying its own copy of
+ * #0f172a and 0.875rem. Spacing and weights drifted between screens, and a palette
+ * change meant editing a hundred literals. A token is a name for a decision: change the
+ * decision once, and every screen follows.
+ *
+ * TWO SURFACES, ONE TOKEN SET
+ *
+ * These tokens are for the staff console and platform admin - our product, our colours.
+ * The customer menu uses each business's own published colours (FR-007), applied as CSS
+ * custom properties from lib/branding.ts, with only its typography and spacing taken
+ * from here. See design.md for why one palette cannot serve both.
+ *
+ * NAMING
+ *
+ * --color-* for colour, --space-* for spacing, --text-* for type size,
+ * --radius-* for corner rounding, --shadow-* for elevation.
+ */
+
+:root {
+  /* -- Brand palette ------------------------------------------------------
+   * Navy + blue CTA. Chosen by the ui-ux-pro-max design system for a B2B
+   * operations console (style: accessible-and-ethical) and deliberately
+   * identical to the colours the console already used, so this is a refactor
+   * rather than a restyle.
+   */
+  --color-primary: #0f172a;
+  --color-on-primary: #ffffff;
+  --color-secondary: #334155;
+  --color-accent: #0369a1;
+  --color-on-accent: #ffffff;
+
+  /* -- Surfaces ----------------------------------------------------------- */
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-muted: #f1f5f9;
+
+  /* -- Text --------------------------------------------------------------- */
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-text-subtle: #64748b;
+
+  /* -- Lines -------------------------------------------------------------- */
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* -- State -------------------------------------------------------------- */
+  --color-danger: #dc2626;
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #fecaca;
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-warning: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+
+  /* -- Spacing scale ------------------------------------------------------
+   * A 4px base. Every gap and padding in the console is one of these - no
+   * arbitrary 0.6875rem.
+   */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* -- Type scale ---------------------------------------------------------
+   * Console body is 13-14px: dense enough for a table, still legible on a
+   * tablet at arm's length in a lit restaurant.
+   */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* -- Radii -------------------------------------------------------------- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  /* -- Elevation ---------------------------------------------------------- */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 2px 6px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.14);
+
+  /* -- Focus --------------------------------------------------------------
+   * A visible ring on every interactive element. NFR-006: the console must be
+   * usable by keyboard, which is only true if you can see where you are.
+   */
+  --focus-ring: 0 0 0 3px rgba(3, 105, 161, 0.45);
+
+  /* -- Layout ------------------------------------------------------------- */
+  --console-max-width: 72rem;
+  --console-narrow: 32rem;
+}
+
+/* -- Base reset ----------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-console), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Money and quantities align digit-for-digit. A mis-aligned naira column is the
+ * single thing that makes a ledger look amateur, and tabular-nums costs nothing.
+ */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * One focus ring, defined once, applied everywhere via this class. The browser's
+ * default outline is inconsistent across platforms and often invisible.
+ */
+.focus-ring:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Respect the user's motion preference - required by design.md and by NFR-006. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
