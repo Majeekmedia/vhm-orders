@@ -197,6 +197,12 @@ export default async function OrdersPage() {
         <Link href="/console/venues" style={{ color: '#1d4ed8' }}>
           Venues and QR codes
         </Link>
+        {/* FR-023: only offered when the role can actually take an order. */}
+        {allows(actor, 'order.create.staff') && (
+          <Link href="/console/orders/take" style={{ color: '#1d4ed8', fontWeight: 600 }}>
+            Take an order
+          </Link>
+        )}
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
@@ -213,6 +219,7 @@ export default async function OrdersPage() {
         can={{
           recordCash: allows(actor, 'payment.record_cash'),
           closeSession: allows(actor, 'session.close'),
+          takeOrder: allows(actor, 'order.create.staff'),
         }}
       />
     </main>

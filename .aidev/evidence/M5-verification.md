@@ -92,3 +92,36 @@ These are the ones a client would care about, phrased as the thing they guarante
 - **FR-015** QR regenerate and printable sheet.
 
 M5 is **not** done. This file records what is proven, not a claim of completion.
+
+---
+
+## FR-023: staff take an order (added 2026-12-14)
+
+| Check | Command | Result |
+|---|---|---|
+| Typecheck | npm run typecheck | passed |
+| Unit suite | npm test | passed - 438 / 438 (+5 parity tests) |
+| Production build | npm run build:only | passed |
+| Live staff-order suite | vitest run tests/db/staff-order.test.ts | passed - 8 / 8 |
+| Browser, signed in as the owner | /console/orders/take | passed - order ORD-261214-00027 created and visible on the board |
+
+Tally for this increment: passed 446, failed 0, blocked 0 (438 unit + 8 live).
+
+### What was actually built
+
+placeStaffOrder is a second ENTRY POINT, not a second implementation. A guest proves
+entitlement with a QR token; a staff member proves it with a session plus
+order.create.staff. Behind both doors is one writeOrder, so the service fee, the
+commission base, the stock decrement and the audit trail cannot diverge between the two
+channels. A live test asserts two real stored orders - one per channel - have identical
+subtotal_kobo, service_fee_kobo, total_kobo and commissionable_kobo.
+
+### Two UI defects found by using the screen, not by testing it
+
+1. An empty basket displayed Total 50 naira. The service fee rendered before any item
+   existed, so the screen appeared to be billing fifty naira for nothing. Fee and total now
+   collapse to zero until there is something to charge.
+2. The disabled send button read "Send order - 50 naira". It now reads "Send order".
+
+Both were invisible to the unit tests, because they are about what the screen SAYS rather
+than what the code computes. Recorded as L-051.

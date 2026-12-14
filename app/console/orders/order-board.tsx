@@ -83,7 +83,12 @@ export function OrderBoard({
   sessions: readonly BoardSessionView[];
   /** FR-020b: when this business takes payment. */
   paymentTiming: 'before_kitchen' | 'at_completion';
-  can: { readonly recordCash: boolean; readonly closeSession: boolean };
+  can: {
+    readonly recordCash: boolean;
+    readonly closeSession: boolean;
+    /** FR-023: may this role take an order for a guest? */
+    readonly takeOrder: boolean;
+  };
 }) {
   /*
    * Under `before_kitchen` an unpaid order is not kitchen work (FR-020a). It is shown in

@@ -28,12 +28,12 @@ have real gaps; M6–M9 have not started.
 | M2 Tenancy | 10 | 7 | 1 | 2 | **partial** |
 | M3 Catalogue | 8 | 5 | 2 | 1 | **partial** |
 | M4 Staff & access | 9 | 5 | 1 | 3 | **partial** |
-| M5 Ordering | 16 | 11 | 3 | 2 | **partial** |
+| M5 Ordering | 16 | 12 | 3 | 2 | **partial** |
 | M6 Boards & realtime | 7 | 0 | 1 | 6 | **not started** |
 | M7 Bookings & loyalty | 6 | 0 | 0 | 6 | **not started** |
 | M8 Money | 12 | 0 | 0 | 12 | **not started** |
 | M9 Reports & release | 9 | 0 | 1 | 8 | **not started** |
-| **Total** | **80** | **32** | **8** | **40** | **~40% complete** |
+| **Total** | **80** | **33** | **8** | **40** | **~41% complete** |
 
 ---
 
@@ -103,7 +103,7 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M5 — Ordering (11 done · 3 partial · 2 missing)
+## M5 — Ordering (12 done · 3 partial · 2 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -118,7 +118,7 @@ category from the menu screen (hide exists for items only).
 | FR-020c | Cash at table, staff recorded | **DONE** | The board offers "Record cash paid"; there is no guest-facing route that can set `payment_status`. Enforced because the customer action never takes a payment field. |
 | FR-021 | Only legal transitions | **DONE** | Refused in the action and pinned by a test |
 | FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference work. **No phone field in the UI (the action accepts one), no discount code, no pay-online choice, and no status page** — the guest sees a reference and nothing else. |
-| FR-023 | **Staff take an order for a guest** | **MISSING** | The board moves existing orders; it cannot create one. A waiter cannot take an order at the table. |
+| FR-023 | **Staff take an order for a guest** | **DONE** | `/console/orders/take`, guarded by `order.create.staff`. A waiter picks the table, taps items, and the order goes to the kitchen **priced by the same code as a guest's own order** — `placeStaffOrder` and `placeOrder` share one write path, and a live test asserts the two channels produce identical totals. `channel = 'staff'` and `created_by` are recorded, so waiter orders are distinguishable in the board and in later reports. Proven in `tests/db/staff-order.test.ts` (8 cases) and by hand in a browser (ORD-261214-00027). |
 | FR-024 | Reject or cancel with a reason | **PARTIAL** | Reject exists. **No reason is captured, and no refund decision is offered** — both explicitly required. |
 | FR-025 | Full total breakdown | **DONE** | Subtotal, discount, service charge, VAT, platform service fee and total are each a visible line, on the customer cart and in the stored order. `service_fee_kobo` is persisted with a `<= subtotal` constraint. Proven in `lib/money.test.ts` and the ordering loop. |
 | FR-026 | Duplicate submission creates one order | **DONE** | Idempotency key + unique index + test. **Also covers a joined round**: a retried "add to my bill" is refused by a unique index on `(order_id, idempotency_key)` rather than appending twice. |

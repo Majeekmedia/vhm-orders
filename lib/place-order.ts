@@ -170,13 +170,193 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
   const catalogue = await loadOrderCatalogue(business.id, point.venue_id);
   if (!catalogue) return { ok: false, errors: ['The menu could not be loaded. Please try again.'] };
 
+  return writeOrder({
+    supabase,
+    business,
+    servicePointId: point.id,
+    venueId: point.venue_id,
+    catalogue,
+    lines: request.lines,
+    channel: 'customer_qr',
+    ...(request.customerName !== undefined ? { customerName: request.customerName } : {}),
+    ...(request.customerPhone !== undefined ? { customerPhone: request.customerPhone } : {}),
+    ...(request.notes !== undefined ? { notes: request.notes } : {}),
+    ...(request.idempotencyKey !== undefined ? { idempotencyKey: request.idempotencyKey } : {}),
+    ...(request.joinGuestToken !== undefined ? { joinGuestToken: request.joinGuestToken } : {}),
+  });
+}
+
+/**
+ * A staff member takes an order on a guest's behalf (FR-023).
+ *
+ * ## Why this is a separate entry point and not a flag on `placeOrder`
+ *
+ * The two callers hold different proof, and the difference is the whole security model:
+ *
+ *   - A **guest** proves entitlement with a QR token — a physical thing on a table.
+ *   - A **staff member** proves it with an authenticated console session and the
+ *     `order.create.staff` permission, checked by the caller before this is reached.
+ *
+ * Folding them into one function would mean one code path deciding which kind of proof it
+ * is looking at, and getting that wrong is how a guest would end up able to post orders to
+ * any table. Two doors, one room behind them.
+ *
+ * ## What is shared
+ *
+ * Everything after the door: pricing, the service fee, the session, stock, tickets and the
+ * audit trail all live in `writeOrder`. A waiter and a guest are charged identically for an
+ * identical basket, because it is the same arithmetic.
+ *
+ * ## What staff may do that a guest may not
+ *
+ * Choose the table. A guest is pinned to the QR they scanned; a waiter types the table
+ * number. That is `servicePointId` here, and it is validated to belong to this business
+ * before anything is priced.
+ */
+export interface StaffOrderRequest {
+  readonly businessId: string;
+  readonly servicePointId: string;
+  readonly lines: PlaceOrderRequest['lines'];
+  readonly customerName?: string;
+  readonly guestCount?: number;
+  readonly notes?: string;
+  readonly idempotencyKey?: string | null;
+  /** The staff user taking the order, recorded on the order (FR-023). */
+  readonly createdBy: string;
+}
+
+export async function placeStaffOrder(request: StaffOrderRequest): Promise<PlaceOrderOutcome> {
+  const supabase = getServiceClient();
+
+  /*
+   * Scoped by business in the same query that fetches the point. A waiter at one business
+   * passing another business's table id matches nothing, so cross-tenant ordering is not a
+   * check that can be forgotten — it cannot resolve.
+   */
+  const { data: point } = await supabase
+    .from('service_points')
+    .select('id, status, venue_id, venues ( id, is_active )')
+    .eq('id', request.servicePointId)
+    .eq('business_id', request.businessId)
+    .maybeSingle<{
+      id: string;
+      status: string;
+      venue_id: string;
+      venues: { id: string; is_active: boolean } | null;
+    }>();
+
+  if (!point) return { ok: false, errors: ['That table does not exist.'] };
+
+  /*
+   * FR-016 is about guests: an inactive QR must not take a self-service order, because the
+   * guest has no way to ask anyone. A staff member *is* the someone to ask, and refusing
+   * them would mean a table cannot be opened by the very person opening it. So the venue
+   * being closed is still refused (the business is shut), but the point's own status is not
+   * — taking an order is how staff activate a table in the first place.
+   */
+  if (point.venues?.is_active === false) {
+    return { ok: false, errors: ['This venue is closed. Open it before taking orders.'] };
+  }
+
+  const { data: business } = await supabase
+    .from('businesses')
+    .select('id, status, service_fee_kobo')
+    .eq('id', request.businessId)
+    .maybeSingle<{ id: string; status: string; service_fee_kobo: number }>();
+
+  if (!business) return { ok: false, errors: ['This business does not exist.'] };
+  if (business.status !== 'active') {
+    return { ok: false, errors: ['This business is not active.'] };
+  }
+
+  const catalogue = await loadOrderCatalogue(business.id, point.venue_id);
+  if (!catalogue) return { ok: false, errors: ['The menu could not be loaded. Please try again.'] };
+
+  /*
+   * A guest count is folded into the notes rather than given its own column: nothing in
+   * the ordering loop reads it, and a column nobody reads is a column that rots. If a
+   * later milestone needs it for reporting, it can be promoted then.
+   */
+  const noteParts: string[] = [];
+  if (request.guestCount !== undefined && request.guestCount > 0) {
+    noteParts.push(`${request.guestCount} guest(s)`);
+  }
+  if (request.notes !== undefined && request.notes.trim() !== '') {
+    noteParts.push(request.notes.trim());
+  }
+
+  return writeOrder({
+    supabase,
+    business,
+    servicePointId: point.id,
+    venueId: point.venue_id,
+    catalogue,
+    lines: request.lines,
+    channel: 'staff',
+    createdBy: request.createdBy,
+    ...(request.customerName !== undefined && request.customerName !== ''
+      ? { customerName: request.customerName }
+      : {}),
+    ...(noteParts.length > 0 ? { notes: noteParts.join(' · ') } : {}),
+    ...(request.idempotencyKey !== undefined ? { idempotencyKey: request.idempotencyKey } : {}),
+  });
+}
+
+/**
+ * Everything after "this is a valid order request": session, pricing, write, stock, audit.
+ *
+ * ## Why this is shared rather than duplicated per channel
+ *
+ * FR-023 (staff take an order) and FR-022 (a guest orders) must charge the same money for
+ * the same basket. Two copies of this code would be two chances for the service fee, the
+ * commission base or the stock decrement to drift apart — and the drift would be invisible
+ * until a customer and a waiter disagreed about a bill. One implementation, so the only
+ * difference between the channels is the `channel` column and the proof the caller holds.
+ *
+ * `business` carries the service-fee configuration, so both channels read the same number
+ * from the same row.
+ */
+interface WriteOrderArgs {
+  readonly supabase: ReturnType<typeof getServiceClient>;
+  readonly business: { id: string; service_fee_kobo: number };
+  readonly servicePointId: string;
+  readonly venueId: string | null;
+  readonly catalogue: OrderCatalogue;
+  readonly lines: PlaceOrderRequest['lines'];
+  readonly channel: 'customer_qr' | 'customer_link' | 'staff';
+  readonly customerName?: string;
+  readonly customerPhone?: string;
+  readonly notes?: string;
+  readonly idempotencyKey?: string | null;
+  readonly joinGuestToken?: string | null;
+  /** Set when a staff member takes the order, for the audit trail (FR-023). */
+  readonly createdBy?: string | null;
+}
+
+async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
+  const {
+    supabase,
+    business,
+    servicePointId,
+    venueId,
+    catalogue,
+    lines: requestedLines,
+    channel,
+    customerName,
+    customerPhone,
+    notes,
+    idempotencyKey,
+    joinGuestToken,
+    createdBy,
+  } = args;
+
   // ── Find or open the session ─────────────────────────────────────────────
   // FR-017: a guest either joins the table's open session or the staff open a new one.
   // The partial unique index guarantees at most one open session per point.
   const { data: openSession } = await supabase
     .from('order_sessions')
     .select('id')
-    .eq('service_point_id', point.id)
+    .eq('service_point_id', servicePointId)
     .eq('status', 'open')
     .maybeSingle<{ id: string }>();
 
@@ -187,8 +367,8 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
       .from('order_sessions')
       .insert({
         business_id: business.id,
-        venue_id: point.venue_id,
-        service_point_id: point.id,
+        venue_id: venueId,
+        service_point_id: servicePointId,
         status: 'open',
       })
       .select('id')
@@ -204,17 +384,17 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
   // ── Price ────────────────────────────────────────────────────────────────
   const input: PlaceOrderInput = {
     businessId: business.id,
-    venueId: point.venue_id,
-    servicePointId: point.id,
+    venueId,
+    servicePointId,
     orderSessionId: sessionId,
-    channel: 'customer_qr',
-    lines: request.lines,
+    channel,
+    lines: requestedLines,
     // Spread rather than assign, because `exactOptionalPropertyTypes` distinguishes
     // "absent" from "undefined" and the input type declares these as optional.
-    ...(request.customerName !== undefined ? { customerName: request.customerName } : {}),
-    ...(request.customerPhone !== undefined ? { customerPhone: request.customerPhone } : {}),
-    ...(request.notes !== undefined ? { notes: request.notes } : {}),
-    ...(request.idempotencyKey ? { idempotencyKey: request.idempotencyKey } : {}),
+    ...(customerName !== undefined ? { customerName } : {}),
+    ...(customerPhone !== undefined ? { customerPhone } : {}),
+    ...(notes !== undefined ? { notes } : {}),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
   };
 
   const priced = priceBasket(input, catalogue, {
@@ -242,15 +422,15 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
    * walks past the table QR could append charges to another party's bill — the QR is on
    * the table, so possession of the QR proves only that you can see the table.
    */
-  if (request.joinGuestToken) {
-    if (!isWellFormedGuestToken(request.joinGuestToken)) {
+  if (joinGuestToken) {
+    if (!isWellFormedGuestToken(joinGuestToken)) {
       return { ok: false, errors: ['That bill is no longer open. Please start a new order.'] };
     }
 
     const { data: target } = await supabase
       .from('orders')
       .select('id, reference, subtotal_kobo, discount_kobo, total_kobo, commissionable_kobo, tax_kobo, service_charge_kobo, service_fee_kobo, payment_status, fulfilment_status, business_id, service_point_id')
-      .eq('guest_token', request.joinGuestToken)
+      .eq('guest_token', joinGuestToken)
       .eq('business_id', business.id)
       .maybeSingle<{
         id: string;
@@ -281,7 +461,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
       target !== null &&
       target.payment_status === 'unpaid' &&
       ['new', 'accepted', 'preparing'].includes(target.fulfilment_status) &&
-      target.service_point_id === point.id;
+      target.service_point_id === servicePointId;
 
     if (!joinable) {
       return {
@@ -296,7 +476,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
      * copy — which is the double-tap. On 23505 the first submission already landed, so the
      * honest answer is "added", not an error.
      */
-    const joinKey = request.idempotencyKey ?? null;
+    const joinKey = idempotencyKey ?? null;
 
     const { error: joinLinesError } = await supabase.from('order_items').insert(
       priced.lines.map((line) => ({
@@ -316,8 +496,8 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
          * `Added by <name>` in the line notes is how a shared bill stays fair: the cashier
          * can see whose items are whose on one bill.
          */
-        notes: request.customerName
-          ? `Added by ${request.customerName}`.slice(0, 500)
+        notes: customerName
+          ? `Added by ${customerName}`.slice(0, 500)
           : line.notes,
       })),
     );
@@ -342,7 +522,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
           totalKobo: settled?.total_kobo ?? target.total_kobo,
           totalFormatted: formatNaira(settled?.total_kobo ?? target.total_kobo),
           tickets: [],
-          guestToken: request.joinGuestToken,
+          guestToken: joinGuestToken,
           joined: true,
         };
       }
@@ -438,7 +618,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
       totalKobo: updated?.total_kobo ?? target.total_kobo,
       totalFormatted: formatNaira(updated?.total_kobo ?? target.total_kobo),
       tickets: buildTickets(priced.lines),
-      guestToken: request.joinGuestToken,
+      guestToken: joinGuestToken ?? '',
       joined: true,
     };
   }
@@ -450,16 +630,16 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
     .from('orders')
     .insert({
       business_id: business.id,
-      venue_id: point.venue_id,
-      service_point_id: point.id,
+      venue_id: venueId,
+      service_point_id: servicePointId,
       order_session_id: sessionId,
       guest_token: guestToken,
-      channel: 'customer_qr',
+      channel,
       fulfilment_status: 'new',
       payment_status: 'unpaid',
-      customer_name: (request.customerName ?? '').slice(0, 120),
-      customer_phone: request.customerPhone ?? null,
-      notes: (request.notes ?? '').slice(0, 1000),
+      customer_name: (customerName ?? '').slice(0, 120),
+      customer_phone: customerPhone ?? null,
+      notes: (notes ?? '').slice(0, 1000),
       subtotal_kobo: priced.subtotalKobo,
       discount_kobo: priced.discountKobo,
       total_kobo: priced.totalKobo,
@@ -467,7 +647,8 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
       tax_kobo: priced.taxKobo,
       service_charge_kobo: priced.serviceChargeKobo,
       service_fee_kobo: priced.serviceFeeKobo,
-      idempotency_key: request.idempotencyKey ?? null,
+      idempotency_key: idempotencyKey ?? null,
+      created_by: createdBy ?? null,
     })
     .select('id, reference, total_kobo')
     .single<{ id: string; reference: string; total_kobo: number }>();
@@ -475,11 +656,11 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
   if (orderError || !order) {
     // A unique violation here means the idempotency key was used between our check and
     // this insert. That is the correct outcome of a double-submit: return the winner.
-    if (orderError?.code === '23505' && request.idempotencyKey) {
+    if (orderError?.code === '23505' && idempotencyKey) {
       const { data: winner } = await supabase
         .from('orders')
         .select('id, reference, total_kobo')
-        .eq('idempotency_key', request.idempotencyKey)
+        .eq('idempotency_key', idempotencyKey)
         .maybeSingle<{ id: string; reference: string; total_kobo: number }>();
 
       if (winner) {
