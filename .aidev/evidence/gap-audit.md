@@ -1,8 +1,8 @@
 # Gap audit — every requirement, honest status
 
 - **Date:** 2026-12-14 (updated after FR-017, FR-018, FR-020a/b/c, FR-023, FR-025)
-- **Requirement source:** `requirements.md` — **71 functional requirements** plus 10 NFRs,
-  and **72 rows in this audit** because FR-007a is ours rather than the client's. Counted
+- **Requirement source:** `requirements.md` — **72 functional requirements** plus 10 NFRs,
+  and **73 rows in this audit** because FR-007a is ours rather than the client's. Counted
   by `node scripts/count-gap-audit.mjs`; do not hand-count, which is how an earlier version
   came to claim 80 FRs when there were 71.
   `node scripts/count-gap-audit.mjs`. Two figures were wrong before 2026-12-14: the header
@@ -49,7 +49,7 @@ lines, claiming 80 functional requirements when there are 71.
 | Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
-| M2 Tenancy | 11 | 5 | 3 | 3 | **partial** |
+| M2 Tenancy | 12 | 7 | 3 | 2 | **partial** |
 | M3 Catalogue | 8 | 5 | 3 | 0 | **partial** |
 | M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
 | M5 Ordering | 16 | 12 | 3 | 1 | **partial** |
@@ -57,7 +57,7 @@ lines, claiming 80 functional requirements when there are 71.
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **72** | **25** | **12** | **35** | **35% of FRs done** |
+| **FR total** | **73** | **27** | **12** | **34** | **37% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -69,7 +69,7 @@ lines, claiming 80 functional requirements when there are 71.
 
 ### Combined
 
-**82 requirement items** (72 FR rows + 10 NFR). **30 DONE (37%), 13 PARTIAL, 39 MISSING.**
+**83 requirement items** (73 FR rows + 10 NFR). **32 DONE (39%), 13 PARTIAL, 38 MISSING.**
 
 > `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
 > in this audit — no requirement is silently untracked.
@@ -115,9 +115,10 @@ entries underneath it.
 | FR-006 | **Super admin approves/rejects a signup** | **MISSING** | No approval screen, no action. |
 | FR-006a | Short share links | **DONE** | `/s/[key]` + atomic counter |
 | FR-007 | Business controls its theme | **PARTIAL** | **Corrected 2026-12-14 - this was marked DONE and was not.** The requirement names **nine** theme controls: logo, primary colour, secondary colour, cover image, tagline, **about text, opening hours, contact phone, social links**. Built: logo, both colours, tagline, menu layout (not named in FR-007 but required by FR-008), and cover images (2026-12-14). **Not built: about text, opening hours, contact phone, social links** - four of the nine, and four of the four that make the page a brochure rather than a colour scheme. Draft/publish and preview all work. |
-| FR-007a | Tenant landing page is a real shop window | **MISSING** | **Added 2026-12-14.** `/zema` renders a milestone placeholder: "Welcome. The menu and ordering arrive with the catalogue milestone" plus an "Example price formatting" line. That text predates the catalogue and was never revisited, so the clean branded URL a business puts on its Instagram shows a development note. The QR route `/zema/t/<token>` is the finished experience; the root is not. |
+| FR-007a | Tenant landing page is a real shop window | **DONE** | **Was MISSING; built 2026-12-14.** `/zema` rendered a milestone placeholder ("the menu and ordering arrive with the catalogue milestone" plus an example price). It now renders `/t/landing`: hero photos, tagline, chef's picks and the full menu. Proven live. |
 | FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, and the preview shows it, but the **customer menu does not yet render three distinct layouts.** All three currently look the same. |
 | FR-009 | VHM attribution not removable | **DONE** | Server-rendered footer, asserted in two tests |
+| FR-009a | Landing page hands off to a table | **DONE** | **Added and built 2026-12-14.** `/t/landing` offers a table picker: choose, then confirm the label back before the session opens - the two-step shape the requirement demands, because the food is carried to a physical table. Confirming links to `/<slug>/t/<token>`, the same URL the sticker encodes, so there is one ordering path rather than two. Only active points in active venues with a QR token are listed. With no usable tables the page states that ordering is closed and offers no picker. Proven live. |
 
 ---
 

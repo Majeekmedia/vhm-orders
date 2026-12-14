@@ -145,14 +145,21 @@ async function resolveAndRoute(request: NextRequest): Promise<NextResponse> {
   }
 
   if (byPath.kind === 'tenant' && byPath.slug !== undefined) {
-    // REWRITE, not `next()`. With path-based routing the public URL contains the
-    // slug (`/zema`), but no route exists for it — the storefront lives at `/`.
-    // Passing the request through unchanged makes Next look for a `/zema` route
-    // and return its own 404. Rewriting maps `/zema` to `/` while the address bar
-    // keeps showing `/zema`, which is what makes the path canonical.
-    //
-    // The remainder is preserved, so `/zema/t/<token>` becomes `/t/<token>`.
-    const target = byPath.rest === '/' ? '/' : byPath.rest;
+    /*
+     * REWRITE, not `next()`. With path-based routing the public URL contains the slug
+     * (`/zema`), but no route exists for it - the pages live under `/t/`. Passing the
+     * request through unchanged makes Next look for a `/zema` route and return its own
+     * 404. Rewriting maps the public path onto a real route while the address bar keeps
+     * showing `/zema`, which is what makes the path canonical.
+     *
+     * The BARE path goes to the landing page (FR-009a), not to `/`. `/` used to render a
+     * milestone placeholder; a guest arriving from Instagram now needs the shop window,
+     * and the landing page is what offers the table picker that leads on to ordering.
+     *
+     * A remainder is preserved, so `/zema/t/<token>` still becomes `/t/<token>` - the QR
+     * path is unchanged and goes straight to that table's menu.
+     */
+    const target = byPath.rest === '/' ? '/t/landing' : byPath.rest;
     const rewriteUrl = request.nextUrl.clone();
     rewriteUrl.pathname = target;
 

@@ -299,6 +299,39 @@ Platform (VHM)
   present in the served HTML and no setting disables it.
 - **Priority:** must-have
 
+### FR-009a — The business landing page is a shop window that can hand off to a table
+
+- **Role:** Customer (guest), arriving without a QR code
+- **Behaviour:** A business's clean URL (`order.vhm.ng/<business>`) is its
+  landing page, not a menu. It shows the business's brand, hero photographs,
+  tagline, featured dishes and the menu, so a guest who found the business from
+  Instagram or a Google search sees a real restaurant rather than a dead end.
+  From the landing page a guest can **choose their table number**, confirm it,
+  and be taken to that table's ordering session — the same menu and cart that a
+  QR scan opens.
+- **Why the table must be chosen rather than assumed.** An order belongs to a
+  service point, and the food is carried to it. A landing page has no table in
+  its URL, so the guest must supply one. Guessing "the first open table" would
+  send food to a table nobody is sitting at.
+- **Confirmation is required.** Choosing a table is a deliberate two-step act:
+  pick, then confirm the table number back to the guest before the session opens.
+  A single tap that silently opens an order on the wrong table is the failure
+  this rule exists to prevent.
+- **Only tables that can actually take an order are offered**: active service
+  points in an active venue, belonging to this business. A closed table is not
+  listed, because offering it produces a form that always fails.
+- **The guest may still browse without choosing.** The menu, photographs and
+  prices are visible before any table is chosen; ordering requires the table.
+- **Acceptance:** Given a business with at least one active table, when a guest
+  opens `order.vhm.ng/<business>` and chooses Table 4 and confirms, they see
+  Table 4's menu and placing an order files it against Table 4. Given a business
+  with no active tables, the landing page shows the menu and states that ordering
+  is not open, and offers no table picker.
+- **Priority:** must-have
+- **Recorded:** 2026-12-14. Previously the landing page rendered a milestone
+  placeholder; this requirement replaces that behaviour and was agreed with the
+  client, who asked for the table hand-off explicitly.
+
 **Menu and catalogue (MEN)**
 
 ### FR-010 — Manager manages categories and items
