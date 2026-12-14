@@ -1,10 +1,12 @@
 # Gap audit — every requirement, honest status
 
 - **Date:** 2026-12-14 (updated after FR-017, FR-018, FR-020a/b/c, FR-023, FR-025)
-- **Requirement source:** `requirements.md` — **71 functional requirements** plus 10 NFRs =
-  **81 requirement items**, counted from the rows in this file by
-  `node scripts/count-gap-audit.mjs`. An earlier header said "68 functional requirements",
-  and the summary table then claimed 80 FRs — both were wrong. The script is now the
+- **Requirement source:** `requirements.md` — **71 functional requirements** plus 10 NFRs,
+  and **72 rows in this audit** because FR-007a is ours rather than the client's. Counted
+  by `node scripts/count-gap-audit.mjs`; do not hand-count, which is how an earlier version
+  came to claim 80 FRs when there were 71.
+  `node scripts/count-gap-audit.mjs`. Two figures were wrong before 2026-12-14: the header
+  said "68 functional requirements" and the summary then claimed 80. The script is now the
   authority; do not hand-count.
 - **Purpose:** the client asked whether earlier milestones had also skipped work. They had.
   This file is the single record of what is genuinely done, what is partial, and what is
@@ -47,7 +49,7 @@ lines, claiming 80 functional requirements when there are 71.
 | Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
-| M2 Tenancy | 10 | 6 | 2 | 2 | **partial** |
+| M2 Tenancy | 11 | 5 | 3 | 3 | **partial** |
 | M3 Catalogue | 8 | 5 | 3 | 0 | **partial** |
 | M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
 | M5 Ordering | 16 | 12 | 3 | 1 | **partial** |
@@ -55,7 +57,7 @@ lines, claiming 80 functional requirements when there are 71.
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **71** | **26** | **11** | **34** | **37% of FRs done** |
+| **FR total** | **72** | **25** | **12** | **35** | **35% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -67,7 +69,7 @@ lines, claiming 80 functional requirements when there are 71.
 
 ### Combined
 
-**81 requirement items** (71 FR + 10 NFR). **31 DONE (38%), 12 PARTIAL, 38 MISSING.**
+**82 requirement items** (72 FR rows + 10 NFR). **30 DONE (37%), 13 PARTIAL, 39 MISSING.**
 
 > `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
 > in this audit — no requirement is silently untracked.
@@ -112,7 +114,8 @@ entries underneath it.
 | FR-005 | **Public landing page with signup request** | **MISSING** | `signup_requests` table exists; **there is no signup form and no landing page that collects one.** A prospective business has no way to ask to join. |
 | FR-006 | **Super admin approves/rejects a signup** | **MISSING** | No approval screen, no action. |
 | FR-006a | Short share links | **DONE** | `/s/[key]` + atomic counter |
-| FR-007 | Business controls its theme | **DONE** | `/console/branding`, draft/publish separated |
+| FR-007 | Business controls its theme | **PARTIAL** | **Corrected 2026-12-14 - this was marked DONE and was not.** The requirement names **nine** theme controls: logo, primary colour, secondary colour, cover image, tagline, **about text, opening hours, contact phone, social links**. Built: logo, both colours, tagline, menu layout (not named in FR-007 but required by FR-008), and cover images (2026-12-14). **Not built: about text, opening hours, contact phone, social links** - four of the nine, and four of the four that make the page a brochure rather than a colour scheme. Draft/publish and preview all work. |
+| FR-007a | Tenant landing page is a real shop window | **MISSING** | **Added 2026-12-14.** `/zema` renders a milestone placeholder: "Welcome. The menu and ordering arrive with the catalogue milestone" plus an "Example price formatting" line. That text predates the catalogue and was never revisited, so the clean branded URL a business puts on its Instagram shows a development note. The QR route `/zema/t/<token>` is the finished experience; the root is not. |
 | FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, and the preview shows it, but the **customer menu does not yet render three distinct layouts.** All three currently look the same. |
 | FR-009 | VHM attribution not removable | **DONE** | Server-rendered footer, asserted in two tests |
 

@@ -22,8 +22,10 @@ import { useActionState, useMemo, useState } from 'react';
 import {
   DEFAULT_BRANDING,
   LAYOUT_LABELS,
+  MAX_COVER_IMAGES,
   MENU_LAYOUTS,
   contrastRatio,
+  isSafeLogoUrl,
   type BrandingDraft,
   type MenuLayout,
 } from '@/lib/branding';
@@ -55,6 +57,33 @@ export function BrandingEditor({
   const update = <K extends keyof BrandingDraft>(key: K, value: BrandingDraft[K]) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
 
+  /*
+   * The textarea edits a list, but a draft stores a cover plus extra slides. Combining
+   * them for display keeps one obvious source: line 1 is the main photo, everything
+   * after is a slide. Splitting back happens in the onChange and in lib/branding.ts.
+   */
+  const coverValue = [draft.coverImageUrl, ...draft.coverImageUrls]
+    .filter((url): url is string => typeof url === 'string' && url !== '')
+    .join('\n');
+
+  /*
+   * Only preview URLs that would survive validation, so a half-typed address does not
+   * flash a broken image at the owner as they type.
+   */
+  const coverPreview = [draft.coverImageUrl, ...draft.coverImageUrls]
+    .filter((url): url is string => typeof url === 'string' && isSafeLogoUrl(url))
+    .slice(0, MAX_COVER_IMAGES);
+
+  /** Writes a photo list back into the draft's cover-plus-slides shape. */
+  const setCoverList = (raw: readonly string[]) => {
+    const cleaned = raw.map((entry) => entry.trim()).filter((entry) => entry !== '');
+    setDraft((previous) => ({
+      ...previous,
+      coverImageUrl: cleaned[0] ?? null,
+      coverImageUrls: cleaned.slice(1),
+    }));
+  };
+
   // Client-side contrast warning so the owner sees the problem while choosing,
   // not after submitting. The server check is still the authority.
   const contrast = useMemo(
@@ -74,7 +103,10 @@ export function BrandingEditor({
       published.secondaryColor !== draft.secondaryColor ||
       published.tagline !== draft.tagline ||
       published.logoUrl !== draft.logoUrl ||
-      published.menuLayout !== draft.menuLayout);
+      published.menuLayout !== draft.menuLayout ||
+      published.coverImageUrl !== draft.coverImageUrl ||
+      // Arrays: compare by content, not identity, or every render looks dirty.
+      published.coverImageUrls.join('|') !== draft.coverImageUrls.join('|'));
 
   return (
     <div style={{ display: 'grid', gap: '2rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
@@ -221,6 +253,69 @@ export function BrandingEditor({
             style={inputStyle(Boolean(state.errors['logoUrl']))}
           />
         </Field>
+
+        {/*
+          Hero photos - FR-007 names the cover image as part of the theme, and until now
+          there was no way for an owner to set one. A textarea of one URL per line is the
+          honest control: there is no upload widget yet (recorded as an M2 gap), so the
+          field takes links rather than pretending to accept a file.
+        */}
+        <Field
+          id="coverImageUrls"
+          label="Hero photos"
+          hint={`One address per line, up to ${MAX_COVER_IMAGES}. The first is the main photo behind your name; the rest become slides. Leave blank for a plain coloured header.`}
+          error={state.errors['coverImageUrls']}
+        >
+          <textarea
+            id="coverImageUrls"
+            name="coverImageUrls"
+            rows={3}
+            value={coverValue}
+            placeholder={'https://example.com/dining-room.jpg\nhttps://example.com/signature-dish.jpg'}
+            onChange={(event) => setCoverList(event.target.value.split(/\r?\n/))}
+            aria-describedby={
+              state.errors['coverImageUrls'] ? 'coverImageUrls-error' : 'coverImageUrls-hint'
+            }
+            aria-invalid={state.errors['coverImageUrls'] ? true : undefined}
+            style={{
+              ...inputStyle(Boolean(state.errors['coverImageUrls'])),
+              fontFamily: 'ui-monospace, monospace',
+              fontSize: '0.8125rem',
+              resize: 'vertical',
+            }}
+          />
+        </Field>
+
+        {/* A live thumbnail row, so a broken address is obvious before publishing. */}
+        {coverPreview.length > 0 && (
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {coverPreview.map((url, index) => (
+              <figure
+                key={`${url}-${index}`}
+                style={{ margin: 0, display: 'grid', gap: '0.25rem', width: '7.5rem' }}
+              >
+                <img
+                  src={url}
+                  alt={index === 0 ? 'Hero photo preview' : `Slide ${index + 1} preview`}
+                  width={120}
+                  height={80}
+                  loading="lazy"
+                  style={{
+                    width: '100%',
+                    height: '4.5rem',
+                    objectFit: 'cover',
+                    borderRadius: 8,
+                    border: '1px solid #e2e8f0',
+                    background: '#f1f5f9',
+                  }}
+                />
+                <figcaption style={{ fontSize: '0.6875rem', color: '#64748b' }}>
+                  {index === 0 ? 'Main photo' : `Slide ${index + 1}`}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
 
         <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
           <legend style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>

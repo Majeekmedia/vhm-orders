@@ -1,12 +1,123 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_BRANDING,
+  MAX_COVER_IMAGES,
   contrastRatio,
   isSafeLogoUrl,
   planPublish,
   readBranding,
   validateBranding,
 } from './branding';
+
+/**
+ * Cover photos (FR-007).
+ *
+ * The cover is rendered as a BACKGROUND on the customer page, which makes it the most
+ * dangerous value an owner can set: a hostile one is not an odd-looking image, it is a
+ * way to load someone else's CSS or script into every guest's browser. These tests exist
+ * because "the owner would not do that" is not a security control.
+ */
+describe('branding - cover photos', () => {
+  const valid = {
+    primaryColor: '#0f172a',
+    secondaryColor: '#334155',
+    tagline: '',
+    logoUrl: '',
+    menuLayout: 'grid',
+  };
+
+  it('accepts https and root-relative addresses', () => {
+    const result = validateBranding({
+      ...valid,
+      coverImageUrls: 'https://images.example.com/room.jpg\n/hero-2.png',
+    });
+
+    expect(result.valid, JSON.stringify(result.errors)).toBe(true);
+    expect(result.value.coverImageUrl).toBe('https://images.example.com/room.jpg');
+    expect(result.value.coverImageUrls).toEqual(['/hero-2.png']);
+  });
+
+  it('rejects a javascript: address', () => {
+    const result = validateBranding({
+      ...valid,
+      coverImageUrls: 'javascript:alert(document.cookie)',
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors['coverImageUrls']).toBeTruthy();
+  });
+
+  it('rejects a data: URL, which can carry an SVG with script in it', () => {
+    const result = validateBranding({
+      ...valid,
+      coverImageUrls: 'data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+',
+    });
+
+    expect(result.valid).toBe(false);
+  });
+
+  it('rejects a protocol-relative //host address, which is external in disguise', () => {
+    const result = validateBranding({ ...valid, coverImageUrls: '//evil.test/a.jpg' });
+
+    expect(result.valid).toBe(false);
+  });
+
+  it('names the first bad entry so the owner knows which line to fix', () => {
+    const result = validateBranding({
+      ...valid,
+      coverImageUrls: 'https://ok.test/a.jpg\nbad-value\nhttps://ok.test/b.jpg',
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors['coverImageUrls']).toContain('bad-value');
+  });
+
+  it(`refuses more than ${MAX_COVER_IMAGES} photos`, () => {
+    const many = Array.from({ length: MAX_COVER_IMAGES + 1 }, (_, i) => `https://x.test/${i}.jpg`);
+    const result = validateBranding({ ...valid, coverImageUrls: many.join('\n') });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors['coverImageUrls']).toContain(String(MAX_COVER_IMAGES));
+  });
+
+  it('drops blank lines rather than reporting them as errors', () => {
+    const result = validateBranding({
+      ...valid,
+      coverImageUrls: '\nhttps://ok.test/a.jpg\n\n',
+    });
+
+    expect(result.valid, 'a trailing newline is not a mistake').toBe(true);
+    expect(result.value.coverImageUrl).toBe('https://ok.test/a.jpg');
+  });
+
+  it('an empty list means no hero photo, not an error', () => {
+    const result = validateBranding({ ...valid, coverImageUrls: '' });
+
+    expect(result.valid).toBe(true);
+    expect(result.value.coverImageUrl).toBeNull();
+    expect(result.value.coverImageUrls).toEqual([]);
+  });
+
+  it('reads cover columns back into a complete draft', () => {
+    const draft = readBranding({
+      primaryColor: '#0f172a',
+      secondaryColor: '#334155',
+      coverImageUrl: 'https://ok.test/cover.jpg',
+      coverImageUrls: ['https://ok.test/2.jpg', 'javascript:alert(1)'],
+    });
+
+    expect(draft.coverImageUrl).toBe('https://ok.test/cover.jpg');
+    // The hostile entry is dropped on read, so a bad row from older code cannot render.
+    expect(draft.coverImageUrls).toEqual(['https://ok.test/2.jpg']);
+  });
+
+  it('a missing cover reads as null, not undefined', () => {
+    const draft = readBranding({ primaryColor: '#0f172a', secondaryColor: '#334155' });
+
+    expect(draft.coverImageUrl).toBeNull();
+    expect(draft.coverImageUrls).toEqual([]);
+  });
+});
 
 /**
  * Branding is user-supplied data that ends up in CSS and in an `<img src>`.

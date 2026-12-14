@@ -178,6 +178,19 @@ describe('the gap audit adds up', () => {
   it('the header states the real FR count', () => {
     const stated = audit.match(/\*\*(\d+) functional requirements\*\* plus 10 NFRs/)?.[1];
     expect(stated, 'the header must state the FR count').toBeTruthy();
-    expect(Number(stated)).toBe(unique.size);
+
+    /*
+     * The header counts the CLIENT's requirements (71). The audit may hold rows of ours
+     * on top of them - FR-007a records a gap the requirement text implies but does not
+     * spell out - so the two figures are expected to differ by exactly the extra rows,
+     * not to be equal.
+     */
+    const clientFrCount = new Set(
+      [...requirements.matchAll(/^### (FR-\d+[a-z]?)\b/gm)].map((m) => m[1]),
+    ).size;
+    expect(Number(stated)).toBe(clientFrCount);
+
+    const ours = unique.size - clientFrCount;
+    expect(ours, 'audit rows that are not in requirements.md').toBeGreaterThanOrEqual(0);
   });
 });

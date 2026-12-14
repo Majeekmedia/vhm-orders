@@ -46,6 +46,8 @@ function readForm(formData: FormData): Record<string, unknown> {
     tagline: formData.get('tagline'),
     logoUrl: formData.get('logoUrl'),
     menuLayout: formData.get('menuLayout'),
+    // One URL per line. Validated and split in lib/branding.ts.
+    coverImageUrls: formData.get('coverImageUrls'),
   };
 }
 
@@ -106,9 +108,19 @@ export async function saveDraftAction(
   const supabase = getServiceClient();
   const { error } = await supabase
     .from('businesses')
-    // Draft only. `published_branding` is untouched, so customers keep seeing the
-    // current theme until Publish is pressed.
-    .update({ branding: validation.value })
+    /*
+     * Draft only. `published_branding` is untouched, so customers keep seeing the
+     * current theme until Publish is pressed.
+     *
+     * The cover images live in their own columns, not in the branding blob, so they are
+     * written in the same statement. `coverImageUrl` is "the cover" (the first photo)
+     * and `coverImageUrls` the extra slides - that split is what the hero reads.
+     */
+    .update({
+      branding: validation.value,
+      cover_image_url: validation.value.coverImageUrl,
+      cover_image_urls: validation.value.coverImageUrls,
+    })
     .eq('id', business.id);
 
   if (error) {
@@ -184,6 +196,13 @@ export async function publishAction(
       branding: validation.value,
       published_branding: validation.value,
       theme_version: nextVersion,
+      /*
+       * The cover is a column, not a branding key, and it has no draft/published pair.
+       * Publishing is what makes it live, so it is written only here - the same moment
+       * the colours become visible. Saving a draft leaves the live hero alone.
+       */
+      cover_image_url: validation.value.coverImageUrl,
+      cover_image_urls: validation.value.coverImageUrls,
     })
     .eq('id', business.id);
 
@@ -241,17 +260,34 @@ export async function loadBranding(businessId: string): Promise<{
   const supabase = getServiceClient();
   const { data } = await supabase
     .from('businesses')
-    .select('branding, published_branding, theme_version')
+    .select(
+      'branding, published_branding, theme_version, cover_image_url, cover_image_urls',
+    )
     .eq('id', businessId)
     .maybeSingle<{
       branding: Record<string, unknown> | null;
       published_branding: Record<string, unknown> | null;
       theme_version: number;
+      cover_image_url: string | null;
+      cover_image_urls: string[] | null;
     }>();
 
+  /*
+   * The cover images live in their own columns, so they are merged into the branding
+   * blob here. That way `readBranding` is the one function that knows how to read a
+   * theme, whether the value came from a JSON column or a text column - and the editor
+   * receives one complete draft rather than having to know the storage shape.
+   */
+  const cover = {
+    coverImageUrl: data?.cover_image_url ?? null,
+    coverImageUrls: data?.cover_image_urls ?? [],
+  };
+
   return {
-    draft: readBranding(data?.branding),
-    published: data?.published_branding ? readBranding(data.published_branding) : null,
+    draft: readBranding({ ...(data?.branding ?? {}), ...cover }),
+    published: data?.published_branding
+      ? readBranding({ ...data.published_branding, ...cover })
+      : null,
     themeVersion: data?.theme_version ?? 0,
   };
 }

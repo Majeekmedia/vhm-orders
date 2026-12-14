@@ -41,6 +41,16 @@ export interface BrandingDraft {
   readonly tagline: string;
   readonly logoUrl: string | null;
   readonly menuLayout: MenuLayout;
+  /**
+   * The hero photo, shown behind the business name on the customer menu (FR-007).
+   *
+   * Stored in its own column rather than in the branding blob because it is rendered as
+   * a background, and a column with a CHECK constraint is where "must be https" can be
+   * made impossible rather than merely discouraged.
+   */
+  readonly coverImageUrl: string | null;
+  /** Extra hero slides after the cover. Empty means a single-photo hero. */
+  readonly coverImageUrls: readonly string[];
 }
 
 export const DEFAULT_BRANDING: BrandingDraft = {
@@ -49,10 +59,16 @@ export const DEFAULT_BRANDING: BrandingDraft = {
   tagline: '',
   logoUrl: null,
   menuLayout: 'grid',
+  coverImageUrl: null,
+  coverImageUrls: [],
 };
 
 export const TAGLINE_MAX = 120;
 export const LOGO_URL_MAX = 500;
+export const COVER_URL_MAX = 500;
+
+/** A hero is a slideshow, so there is a ceiling. Five is plenty and keeps the page light. */
+export const MAX_COVER_IMAGES = 5;
 
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 
@@ -82,6 +98,20 @@ export function readBranding(raw: Record<string, unknown> | null | undefined): B
   const layout = asString(raw['menuLayout']);
   const logo = asString(raw['logoUrl']);
 
+  /*
+   * Cover images live in their own columns, but are read HERE so every caller gets a
+   * complete draft from one function. The caller passes `{ ...branding, coverImageUrl,
+   * coverImageUrls }`; a missing key reads as null or empty and is simply not offered.
+   */
+  const cover = asString(raw['coverImageUrl']);
+  const coverList = Array.isArray(raw['coverImageUrls'])
+    ? (raw['coverImageUrls'] as unknown[])
+        .filter((entry): entry is string => typeof entry === 'string')
+        .map((entry) => entry.trim())
+        .filter((entry) => isSafeLogoUrl(entry))
+        .slice(0, MAX_COVER_IMAGES - 1)
+    : [];
+
   return {
     primaryColor: HEX_COLOUR.test(primary) ? primary.toLowerCase() : DEFAULT_BRANDING.primaryColor,
     secondaryColor: HEX_COLOUR.test(secondary)
@@ -92,6 +122,8 @@ export function readBranding(raw: Record<string, unknown> | null | undefined): B
     menuLayout: (MENU_LAYOUTS as readonly string[]).includes(layout)
       ? (layout as MenuLayout)
       : DEFAULT_BRANDING.menuLayout,
+    coverImageUrl: isSafeLogoUrl(cover) ? cover : null,
+    coverImageUrls: coverList,
   };
 }
 
@@ -139,6 +171,18 @@ export function validateBranding(
   const logo = asString(input['logoUrl']);
   const layout = asString(input['menuLayout']);
 
+  /*
+   * Cover images arrive as one string per line from a textarea, which is the least
+   * fiddly control for pasting a handful of URLs. Blank lines are dropped rather than
+   * reported: a trailing newline is not an error the owner should have to fix.
+   */
+  const coverRaw = Array.isArray(input['coverImageUrls'])
+    ? (input['coverImageUrls'] as unknown[]).filter(
+        (entry): entry is string => typeof entry === 'string',
+      )
+    : asString(input['coverImageUrls']).split(/\r?\n/);
+  const coverList = coverRaw.map((entry) => entry.trim()).filter((entry) => entry !== '');
+
   if (!HEX_COLOUR.test(primary)) {
     errors['primaryColor'] = 'Primary colour must be a hex colour such as #1d4ed8.';
   }
@@ -156,6 +200,26 @@ export function validateBranding(
   }
   if (layout !== '' && !(MENU_LAYOUTS as readonly string[]).includes(layout)) {
     errors['menuLayout'] = 'Choose one of the three menu layouts.';
+  }
+
+  /*
+   * The first cover is the hero's opening slide, so it is the same safety rule as a logo:
+   * https or root-relative only. The rest are optional extra slides.
+   */
+  const cover = coverList[0] ?? '';
+  if (cover !== '' && !isSafeLogoUrl(cover)) {
+    errors['coverImageUrls'] = 'A photo address must be https:// or a path starting with /.';
+  }
+  if (coverList.length > MAX_COVER_IMAGES) {
+    errors['coverImageUrls'] = `Use at most ${MAX_COVER_IMAGES} photos.`;
+  }
+  const badCover = coverList.find((entry) => !isSafeLogoUrl(entry));
+  if (badCover !== undefined && errors['coverImageUrls'] === undefined) {
+    errors['coverImageUrls'] = `\"${badCover.slice(0, 60)}\" is not a usable address. Use https:// or a path starting with /.`;
+  }
+  const longCover = coverList.find((entry) => entry.length > COVER_URL_MAX);
+  if (longCover !== undefined) {
+    errors['coverImageUrls'] = `Each photo address must be ${COVER_URL_MAX} characters or fewer.`;
   }
 
   // Contrast is a warning-shaped rule, not a blocker, when the owner has deliberately
@@ -188,6 +252,8 @@ export function validateBranding(
       menuLayout: (MENU_LAYOUTS as readonly string[]).includes(layout)
         ? (layout as MenuLayout)
         : DEFAULT_BRANDING.menuLayout,
+      coverImageUrl: cover === '' ? null : cover,
+      coverImageUrls: coverList.slice(1, MAX_COVER_IMAGES),
     },
   };
 }
