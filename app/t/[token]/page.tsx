@@ -64,6 +64,9 @@ export default async function ScanPage({ params }: { params: Promise<{ token: st
         categories: menu.categories,
         charges: menu.charges,
         joinableBill: menu.joinableBill,
+        heroImages: menu.heroImages,
+        showFeatured: menu.showFeatured,
+        showMenuTabs: menu.showMenuTabs,
       }}
     />
   );

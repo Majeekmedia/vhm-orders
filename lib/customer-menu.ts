@@ -36,6 +36,12 @@ export interface CustomerMenuItem {
   /** Null when the item exists but cannot be ordered right now. */
   readonly priceKobo: number | null;
   readonly unavailableReason: string | null;
+  /** Photo, if the business has set one. https or root-relative, validated elsewhere. */
+  readonly imageUrl: string | null;
+  /** True for a chef's pick. Drives the featured row on the menu. */
+  readonly isFeatured: boolean;
+  /** Editorial badges such as "Signature". */
+  readonly tags: readonly string[];
   readonly variants: readonly {
     readonly id: string;
     readonly name: string;
@@ -101,8 +107,12 @@ export interface CustomerMenu {
     readonly itemCount: number;
     readonly totalFormatted: string;
     readonly openedBy: string;
-  } | null;
-}
+  } | null;  /** Hero photos in order: the cover first, then any extra slides (FR-007). */
+  readonly heroImages: readonly string[];
+  /** Whether the menu shows a chef's-picks row (businesses.show_featured). */
+  readonly showFeatured: boolean;
+  /** Whether the menu shows popular/new tabs (businesses.show_menu_tabs). */
+  readonly showMenuTabs: boolean;}
 
 interface ServicePointRow {
   id: string;
@@ -128,7 +138,9 @@ export async function loadMenuForServicePoint(
 
   const { data: business } = await supabase
     .from('businesses')
-    .select('id, slug, name, status, published_branding, branding, service_fee_kobo')
+    .select(
+      'id, slug, name, status, published_branding, branding, service_fee_kobo, cover_image_url, cover_image_urls',
+    )
     .eq('slug', slug)
     .maybeSingle<{
       id: string;
@@ -138,6 +150,8 @@ export async function loadMenuForServicePoint(
       published_branding: Record<string, unknown> | null;
       branding: Record<string, unknown> | null;
       service_fee_kobo: number;
+      cover_image_url: string | null;
+      cover_image_urls: string[] | null;
     }>();
 
   // A suspended or pending business must not serve a menu at all.
@@ -159,6 +173,13 @@ export async function loadMenuForServicePoint(
     const value = branding[key];
     return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   };
+
+  /*
+   * A presentation toggle. Defaults to TRUE: a business that has never opened the
+   * setting should get the richer menu, not the poorest one. Only an explicit `false`
+   * turns a section off.
+   */
+  const readFlag = (key: string): boolean => branding[key] !== false;
 
   /*
    * FR-016: a QR is not orderable until staff activate the point for a shift. The menu
@@ -215,6 +236,20 @@ export async function loadMenuForServicePoint(
           openedBy: existingBill.openedBy,
         }
       : null,
+    /*
+     * Hero slides: the cover first, then any extra photos, de-duplicated and filtered to
+     * safe URLs. An empty array is normal - the hero then renders as a tinted panel.
+     */
+    heroImages: [business.cover_image_url, ...(business.cover_image_urls ?? [])]
+      .filter((url): url is string => typeof url === 'string')
+      .filter((url) => /^https:\/\//.test(url) || url.startsWith('/'))
+      .filter((url, index, all) => all.indexOf(url) === index),
+    /*
+     * Both default true in the database, so a business that has never opened the setting
+     * still gets the richer menu. The owner can turn either off in the branding editor.
+     */
+    showFeatured: readFlag('showFeatured'),
+    showMenuTabs: readFlag('showMenuTabs'),
   };
 }
 
@@ -236,7 +271,7 @@ export async function loadMenu(
     supabase
       .from('menu_items')
       .select(
-        'id, name, description, base_price_kobo, status, is_stock_tracked, stock_qty, low_stock_threshold, sort_order, category_id, station_id, stations ( name )',
+        'id, name, description, base_price_kobo, status, is_stock_tracked, stock_qty, low_stock_threshold, sort_order, category_id, station_id, image_url, is_featured, tags, stations ( name )',
       )
       .eq('business_id', businessId)
       .neq('status', 'archived')
@@ -246,6 +281,9 @@ export async function loadMenu(
           id: string;
           name: string;
           description: string;
+          image_url: string | null;
+          is_featured: boolean;
+          tags: string[] | null;
           base_price_kobo: number;
           status: 'active' | 'hidden' | 'archived';
           is_stock_tracked: boolean;
@@ -392,6 +430,17 @@ export async function loadMenu(
       // The reason only; the customer-facing sentence is chosen in the component so the
       // wording can change without touching this loader.
       unavailableReason: availability.available ? null : availability.reason,
+      /*
+       * Only https or a root-relative path is passed on. A javascript: src in an img is
+       * a real injection, and this is the last place the value can be checked before it
+       * reaches the DOM.
+       */
+      imageUrl:
+        row.image_url !== null && (/^https:\/\//.test(row.image_url) || row.image_url.startsWith('/'))
+          ? row.image_url
+          : null,
+      isFeatured: row.is_featured,
+      tags: (row.tags ?? []).filter((tag) => typeof tag === 'string').slice(0, 3),
       variants: (variantsByItem.get(row.id) ?? []).map((variant) => ({
         id: variant.id,
         name: variant.name,

@@ -18,7 +18,11 @@
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { formatNaira } from '@/lib/money';
+import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
 import { placeOrderAction, initialCheckoutState } from './actions';
+import { Hero } from './hero';
+import { FeaturedRow } from './featured-row';
+import type { FeaturedItemView } from './featured-row.types';
 
 interface MenuVariant {
   readonly id: string;
@@ -50,6 +54,12 @@ interface MenuItem {
   readonly description: string;
   readonly priceKobo: number | null;
   readonly unavailableReason: string | null;
+  /** Photo, if the business set one. Null falls back to a monogram tile. */
+  readonly imageUrl: string | null;
+  /** A chef's pick. Drives the featured row. */
+  readonly isFeatured: boolean;
+  /** Editorial badges such as "Signature". */
+  readonly tags: readonly string[];
   readonly variants: readonly MenuVariant[];
   readonly modifierGroups: readonly MenuModifierGroup[];
 }
@@ -91,6 +101,12 @@ export interface CustomerOrderProps {
       readonly totalFormatted: string;
       readonly openedBy: string;
     } | null;
+    /** Hero photos in order: the cover first, then any extra slides (FR-007). */
+    readonly heroImages: readonly string[];
+    /** Whether to show the chef's-picks row. */
+    readonly showFeatured: boolean;
+    /** Whether to show the popular/new tab row. */
+    readonly showMenuTabs: boolean;
   };
 }
 
@@ -181,6 +197,47 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
     [basket],
   );
   const itemCount = useMemo(() => basket.reduce((sum, line) => sum + line.quantity, 0), [basket]);
+
+  /*
+   * The theme is derived from the business's own published colours, not from our tokens.
+   * Only typography and spacing are ours - this surface belongs to the tenant (FR-007).
+   * Derived in the component rather than the loader because the accent depends on the
+   * primary, and both are already in `menu`.
+   */
+  const theme = useMemo(
+    () =>
+      buildStorefrontTheme({
+        primaryColor: menu.primaryColor,
+        secondaryColor: menu.secondaryColor,
+        coverImageUrl: menu.heroImages[0] ?? null,
+        coverImageUrls: menu.heroImages.slice(1),
+      }),
+    [menu.primaryColor, menu.secondaryColor, menu.heroImages],
+  );
+
+  /** Flatten every dish once, so the featured row and the tabs share one list. */
+  const allItems = useMemo(
+    () => menu.categories.flatMap((category) => category.items),
+    [menu.categories],
+  );
+
+  const featured: FeaturedItemView[] = useMemo(
+    () =>
+      menu.showFeatured
+        ? allItems
+            .filter((item) => item.isFeatured)
+            .slice(0, 8)
+            .map((item) => ({
+              id: item.id,
+              name: item.name,
+              imageUrl: item.imageUrl,
+              priceKobo: item.priceKobo,
+              priceFormatted: item.priceKobo === null ? null : formatNaira(item.priceKobo),
+              tags: item.tags,
+            }))
+        : [],
+    [allItems, menu.showFeatured],
+  );
 
   function addLine(line: BasketLine) {
     setBasket((previous) => {
@@ -300,20 +357,23 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
     );
   }
 
-  // ── Menu ───────────────────────────────────────────────────────────────
+  // Menu
   return (
-    <main style={pageStyle}>
-      <header style={{ background: menu.primaryColor, color: '#fff', padding: '1.25rem' }}>
-        <p style={{ margin: 0, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.75 }}>
-          {menu.servicePointLabel ?? 'Ordering'}
-        </p>
-        <h1 style={{ margin: '0.25rem 0 0', fontSize: '1.375rem' }}>{menu.businessName}</h1>
-        {menu.tagline !== '' && (
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: menu.secondaryColor }}>
-            {menu.tagline}
-          </p>
-        )}
-      </header>
+    <main
+      style={{
+        ...pageStyle,
+        ...themeToCssVars(theme),
+        background: 'var(--sf-canvas)',
+        color: 'var(--sf-text)',
+        fontFamily: 'var(--font-body), system-ui, sans-serif',
+      }}
+    >
+      <Hero
+        businessName={menu.businessName}
+        tagline={menu.tagline}
+        servicePointLabel={menu.servicePointLabel}
+        slides={theme.heroImages.map((url) => ({ url, alt: '' }))}
+      />
 
       {!menu.orderable && (
         <div
@@ -321,11 +381,11 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           style={{
             margin: '1rem 1.25rem 0',
             padding: '0.875rem 1rem',
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: 8,
+            background: 'var(--sf-tint)',
+            border: '1px solid var(--sf-border)',
+            borderRadius: '0.75rem',
             fontSize: '0.875rem',
-            color: '#78350f',
+            color: 'var(--sf-text)',
           }}
         >
           {menu.closedReason}
@@ -340,7 +400,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
             padding: '0.875rem 1rem',
             background: '#fef2f2',
             border: '1px solid #fecaca',
-            borderRadius: 8,
+            borderRadius: '0.75rem',
             fontSize: '0.875rem',
             color: '#991b1b',
           }}
@@ -443,8 +503,34 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
         </section>
       )}
 
+      {menu.orderable && featured.length > 0 && (
+        <FeaturedRow
+          items={featured}
+          onSelect={(picked) => {
+            const item = allItems.find((candidate) => candidate.id === picked.id);
+            if (!item) return;
+            if (item.variants.length > 0 || item.modifierGroups.length > 0) {
+              setConfiguring(item);
+            } else if (item.priceKobo !== null) {
+              addLine({
+                key: `${item.id}-${Date.now()}`,
+                itemId: item.id,
+                name: item.name,
+                variantId: null,
+                variantName: null,
+                modifierIds: [],
+                modifierNames: [],
+                modifierQuantities: {},
+                quantity: 1,
+                unitPriceKobo: item.priceKobo,
+              });
+            }
+          }}
+        />
+      )}
+
       {menu.categories.length === 0 && (
-        <p style={{ padding: '2rem 1.25rem', fontSize: '0.9375rem', color: '#475569', textAlign: 'center' }}>
+        <p style={{ padding: '2rem 1.25rem', fontSize: '0.9375rem', color: 'var(--sf-text-muted)', textAlign: 'center' }}>
           This menu has no items available at the moment.
         </p>
       )}
@@ -452,11 +538,19 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
       <div style={{ padding: '1rem 1.25rem 7rem' }}>
         {menu.categories.map((category) => (
           <section key={category.id} style={{ marginBottom: '1.75rem' }}>
-            <h2 style={{ margin: '0 0 0.625rem', fontSize: '1.0625rem', color: '#0f172a' }}>
+            <h2
+              style={{
+                margin: '0 0 0.75rem',
+                fontFamily: 'var(--font-display), Georgia, serif',
+                fontSize: '1.375rem',
+                fontWeight: 700,
+                color: 'var(--sf-text)',
+              }}
+            >
               {category.name}
             </h2>
 
-            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}>
               {category.items.map((item) => {
                 const unavailable = item.priceKobo === null;
 
@@ -467,24 +561,89 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
                       display: 'flex',
                       alignItems: 'flex-start',
                       justifyContent: 'space-between',
-                      gap: '0.75rem',
-                      padding: '0.875rem',
-                      background: '#fff',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: 10,
+                      gap: '0.875rem',
+                      padding: '0.75rem',
+                      background: 'var(--sf-surface)',
+                      border: '1px solid var(--sf-border)',
+                      borderRadius: '1rem',
                       opacity: unavailable ? 0.6 : 1,
                     }}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600, color: '#0f172a' }}>
+                    {/*
+                      A real photo when the business set one, otherwise a tinted monogram
+                      tile. An empty rectangle would look like a broken image.
+                    */}
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        flex: '0 0 auto',
+                        width: '4.5rem',
+                        height: '4.5rem',
+                        borderRadius: '0.75rem',
+                        overflow: 'hidden',
+                        background: 'var(--sf-tint)',
+                      }}
+                    >
+                      {item.imageUrl !== null ? (
+                        <img
+                          src={item.imageUrl}
+                          alt=""
+                          width={144}
+                          height={144}
+                          loading="lazy"
+                          decoding="async"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      ) : (
+                        <span
+                          style={{
+                            display: 'grid',
+                            placeItems: 'center',
+                            width: '100%',
+                            height: '100%',
+                            fontFamily: 'var(--font-display), Georgia, serif',
+                            fontSize: '1.5rem',
+                            fontWeight: 700,
+                            color: 'var(--sf-primary)',
+                          }}
+                        >
+                          {(item.name[0] ?? '').toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600, color: 'var(--sf-text)' }}>
                         {item.name}
                       </p>
+                      {item.tags.length > 0 && (
+                        <p
+                          style={{
+                            margin: '0.25rem 0 0',
+                            fontSize: '0.625rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.08em',
+                            textTransform: 'uppercase',
+                            color: 'var(--sf-accent)',
+                          }}
+                        >
+                          {item.tags.join(' / ')}
+                        </p>
+                      )}
                       {item.description !== '' && (
-                        <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+                        <p style={{ margin: '0.1875rem 0 0', fontSize: '0.8125rem', color: 'var(--sf-text-muted)', lineHeight: 1.4 }}>
                           {item.description}
                         </p>
                       )}
-                      <p style={{ margin: '0.375rem 0 0', fontSize: '0.9375rem', fontWeight: 600, color: '#0f172a' }}>
+                      <p
+                        style={{
+                          margin: '0.4375rem 0 0',
+                          fontSize: '0.9375rem',
+                          fontWeight: 700,
+                          color: 'var(--sf-accent)',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
                         {unavailable
                           ? UNAVAILABLE_COPY[item.unavailableReason ?? ''] ?? 'Unavailable'
                           : formatNaira(item.priceKobo!)}
