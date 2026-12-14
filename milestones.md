@@ -22,7 +22,13 @@ now follow one rule and no softer one:
 Per-requirement detail lives in `.aidev/evidence/gap-audit.md`. That file is the authority
 on what is built; this file is the plan. When the two disagree, the audit is right.
 
-Current position: **26 of 77 functional requirements done (34%)**. Only M1 is `done`.
+Current position: **26 of 71 functional requirements done (37%)**; 31 of 81 including NFRs
+(38%). Only M1 is `done`.
+
+> The count comes from `.aidev/evidence/gap-audit.md` and is verifiable by running
+> `node scripts/count-gap-audit.mjs`. It has been out of date in this file before.
+> **If the two disagree, the audit is right** — update this line when the audit changes,
+> never the other way round.
 
 ## Rules
 
@@ -44,6 +50,17 @@ M1 foundation ──▶ M2 tenancy ──▶ M3 catalogue ──▶ M4 staff acc
                                                       │
                                             M6 is intentionally AFTER M5
 ```
+
+**Where the design work sits.** `M5.5` (design system and interface polish) and `M5.6`
+(customer-facing experience review) are **not** in that chain, because they close no
+functional requirement — they apply the decisions in `design.md` → Visual design to what
+is already built. Do them **after M5**, before M6, for one reason: M6 builds more screens
+(the station boards, the customer status page), and writing those against primitives that
+do not exist yet means writing them twice. M5.5 introduces the primitives; M6 consumes
+them.
+
+If they are deferred past M6, that is a legitimate choice — but say so here, because
+"we'll polish later" is how a prototype is still a prototype at go-live.
 
 **Hard gate on money.** M8 (payment, ledger, commission) was originally gated
 behind a Paystack question that is now **resolved**: VHM holds the licence and the
@@ -200,14 +217,17 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 ### M5 — Ordering: sessions, orders, state machine
 
 - **Status:** in-progress
-- **Gaps (see gap-audit.md):** FR-023 staff cannot take an order (the board only moves
-  existing ones); FR-017 has no join-or-order-separately choice; FR-022 has no phone
-  field, no discount, no pay-online choice and **no status page**; FR-025 shows no
-  discount, tax, service-charge or **service-fee** line; FR-019 has no idle auto-close;
-  FR-015 has no QR regenerate or print sheet; FR-018 has no unpaid-closure reason;
-  FR-024 captures no reason.
-- **Delivered:** schema, two-track state machine, server-side pricing, station tickets,
-  idempotency, the customer cart and the staff board.
+- **Gaps (see gap-audit.md — accurate as at 2026-12-14):** FR-022 has no phone field in
+  the UI, no discount code, no pay-online choice and **no customer status page** (FR-063);
+  FR-024 captures no reject/cancel reason and offers no refund decision; FR-019 has no
+  idle auto-close sweep; FR-015 has no QR regenerate or print sheet. **All other owned
+  requirements are done** — FR-017, FR-018, FR-020a/b/c, FR-023, FR-025 and the join half
+  of FR-026 landed 2026-12-13 and 2026-12-14 and are proven in `M5-verification.md`.
+- **Delivered:** schema, two-track state machine, server-side pricing and persisted service
+  fee, station tickets, idempotency (both the order itself and a joined round), the
+  customer cart with join-or-separate and the full breakdown, the staff board with the
+  payment gate and unpaid-close reason, staff take-an-order, and the customer/staff pricing
+  parity that keeps both channels charging the same money.
 - **Requirements:** FR-015, FR-016, FR-017, FR-018, FR-019, FR-020, FR-021,
   FR-022, FR-023, FR-024, FR-025, FR-026, FR-037
 - **Deliverable:** QR entry binding a service point; staff activation; sessions
@@ -223,6 +243,80 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 - **Acceptance:** a guest scans a table QR, orders, and the order lands with
   correct totals and correct station tickets, on both a phone and a desktop.
 - **Risk:** high — the core of the product.
+
+### M5.5 — Design system and interface polish
+
+- **Status:** todo
+- **Why this milestone exists.** No functional requirement in `requirements.md` asks for
+  appearance, and no NFR covers design quality — so nothing did. The screens were built with
+  inline styles and the system font stack, which was the right call while the priority was
+  proving the logic. It is now the largest visible gap: the console looks unfinished to a
+  client, and each screen carries its own copy of `inputStyle` / `primaryButtonStyle`, so
+  spacing and weights already differ subtly between them. The decisions live in
+  `design.md` → **Visual design**; this milestone applies them.
+- **Not a functional milestone.** It changes no behaviour, adds no requirement ID, and must
+  not be used to smuggle feature work. Every existing test must still pass unchanged.
+- **Requirements:** none of its own. It *delivers* NFR-006 (accessibility) for the console,
+  and the visual half of **FR-008** (the three menu layouts currently render identically).
+- **Deliverable:**
+  1. A `components/ui/` primitive set — `Button`, `Field`, `Input`, `Select`, `Card`, `Table`,
+     `Badge`, `Dialog`, `EmptyState` — replacing the per-screen inline styles.
+  2. CSS custom properties (tokens) for the console palette, spacing, radii and type scale,
+     exactly as recorded in `design.md`.
+  3. `next/font` with **Plus Jakarta Sans** (console/admin) and **Playfair Display SC +
+     Karla** (customer menu), self-hosted, `display: swap`.
+  4. Every console screen migrated to the primitives: `/console`, `/console/orders`,
+     `/console/orders/take`, `/console/menu`, `/console/stock`, `/console/venues`,
+     `/console/staff`, `/console/roles`, `/console/branding`, `/console/extras`,
+     `/console/addons`.
+  5. **The three customer menu layouts made visually distinct** (FR-008) — grid, list and
+     gallery. This is the one requirement gap this milestone closes.
+  6. Tabular figures on every money column; status shown as word + colour, never colour
+     alone; visible focus rings; 44 px minimum tap targets on the menu; reduced-motion
+     honoured.
+- **Tests:** no new behaviour, so the gate is: **the full existing suite passes unchanged**
+  (typecheck, unit, live, build); an **axe scan with no critical violations** at 320 / 768 /
+  1440 (NFR-006); a **visual check of every console screen in a browser at three widths**,
+  including the **empty state** of each list — a screen is only signed off once its empty
+  state has been looked at (L-051); p95 TTFB under 1.5 s on Fast 3G still holds with the
+  fonts self-hosted (NFR-001).
+- **Review:** **human views every console screen and signs off the look.** This is the one
+  milestone whose acceptance is genuinely subjective, and the only honest way to accept it
+  is for a person to look at it.
+- **Evidence:** `.aidev/evidence/M5.5-verification.md` — must include screenshots of each
+  console screen (empty and populated) and the axe output.
+- **Acceptance:** the console looks like a finished product rather than a prototype, no
+  screen uses an inline `style={{}}` for anything a token covers, the three menu layouts
+  look different from one another, and no functional test changed.
+- **Risk:** medium — the risk is not technical, it is scope creep and regression. A restyle
+  that quietly changes a button's meaning, or that hides a permission check behind a
+  prettier component, is the failure to guard against. Keep every `allows(...)` and every
+  server-side check exactly where it is.
+
+### M5.6 — Customer-facing experience review
+
+- **Status:** todo
+- **Why this milestone exists.** M5.5 makes the interface consistent and professional. This
+  is the separate, later pass that makes the **customer's** few minutes feel exceptional —
+  the photographs, the featured items, the transitions, the "delight" factor. Splitting it
+  from M5.5 keeps the polish milestone small and testable, and stops the two being declared
+  done together when only one has been finished.
+- **Non-ambiguous scope.** Depends on M5.5 primitives being in place; do not start before
+  then, or the components will be written twice.
+- **Deliverable (indicative, confirm before starting):**
+  - Cover image and logo upload (the branding editor currently takes a URL only — M2 gap).
+  - Featured items and a popular/new tab row (data already exists: `menu_items.is_featured`,
+    `businesses.show_featured`, `show_menu_tabs`).
+  - Category imagery and a gallery/index view for the customer menu.
+  - Micro-interactions on the cart and basket bar: add-to-cart feedback, count animation.
+  - The customer status page (FR-063) styled to match.
+- **Tests:** still axe-clean at three widths; still p95 < 1.5 s on Fast 3G with images
+  (lazy-loaded, sized); no layout shift from images (explicit width/height).
+- **Review:** human looks at it on a real phone and says so.
+- **Evidence:** `.aidev/evidence/M5.6-verification.md` with phone screenshots.
+- **Acceptance:** a guest's first scan feels like a real restaurant's site, not a form.
+- **Risk:** medium — images are the usual cause of a TTFB or CLS regression; measure, do not
+  assume.
 
 ### M6 — Kitchen and staff boards, realtime, notifications
 

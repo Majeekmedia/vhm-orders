@@ -1197,6 +1197,7 @@ written down.
 | D7 | **An add-on can be switched off** when stock runs out, and disappears from every dish offering it. | 2026-12-13 | FR-011 |
 | D8 | **Platform service fee is a visible separate line**, stored on the order, never folded into prices. | 2026-12-13 | FR-025 |
 | D9 | **A business is provisioned by VHM; no self-serve signup at launch.** | 2026-12-13 | FR-005 (still to build the request form) |
+| D10 | **The platform must look finished, and this is now a tracked milestone.** No FR or NFR asked for interface quality; that omission is why the console is still prototype-styled. Appearance is owned by `milestones.md` **M5.5** (design system + console polish) and **M5.6** (customer experience). Decisions recorded in `design.md` → Visual design. | 2026-12-14 | M5.5, M5.6 |
 
 ## Risks
 

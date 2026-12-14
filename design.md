@@ -496,6 +496,107 @@ in any client bundle.
   for that reference → `ledger_entries` by `order_id`. No webhook means the fault
   is upstream; a `mismatched` webhook means an amount reconciliation problem.
 
+## Visual design
+
+> **Status: decided 2026-12-14. Not yet implemented.** No state in `requirements.md`
+> specified appearance, and no milestone owned it — so the console has been built with
+> inline styles and the system font stack. This section records the decisions so they are
+> not lost, and `milestones.md` M5.5 is the work that applies them.
+
+### Two surfaces, not one palette
+
+The platform has **two audiences with opposite needs**, and one design system cannot serve
+both well. They share tokens; they do not share density.
+
+| Surface | Audience | Wants | Density |
+|---|---|---|---|
+| **Customer menu** (`/<slug>/t/<token>`) | A guest, standing, one hand | Appetite, trust in the business's brand | **Looser** — large tap targets, photography, generous spacing |
+| **Staff console** (`/console/**`) | A waiter or owner, rushed, mid-service | Scannability under pressure, dense data, no decoration | **Tighter** — compact rows, tabular numbers, minimal padding |
+| **Platform admin** (`/admin/**`) | VHM, infrequent | Sameness as the console | Inherits console |
+
+The customer surface therefore uses **each business's own colours** as its primary palette
+(FR-007) and only its *typography and spacing* come from our system. Our brand colours are
+used on the console and admin, where consistency beats expressiveness.
+
+### Tokens — staff console and platform admin
+
+| Role | Token | Value | Note |
+|---|---|---|---|
+| Primary | `--primary` | `#0F172A` | Dark navy. Already the accent used across `/console`. |
+| On primary | `--on-primary` | `#FFFFFF` | |
+| Secondary | `--secondary` | `#334155` | Slate. Secondary text and metadata. |
+| Accent / CTA | `--accent` | `#0369A1` | Blue. Reserve for the one primary action per view. |
+| Background | `--bg` | `#F8FAFC` | Off-white. Already used on `/console`. |
+| Surface | `--card` | `#FFFFFF` | |
+| Muted surface | `--muted` | `#E8ECF1` | Section headers, table zebra. |
+| Muted text | `--muted-fg` | `#475569` | |
+| Border | `--border` | `#E2E8F0` | |
+| Destructive | `--destructive` | `#DC2626` | Reject, delete, unpaid. |
+| Focus ring | `--ring` | `#0F172A` | 3–4 px, always visible on keyboard focus. |
+
+**Why this palette and not a new one.** The console is *already* using these values inline
+(`#0f172a` headings, `#f8fafc` backgrounds, `#1d4ed8` links, `#e2e8f0` borders). Promoting
+the existing colours to tokens makes the polish work a refactor rather than a restyle, and
+means every screen stays recognisably the same product throughout. a new palette would make
+every screenshot stale for no gain.
+
+### Tokens — customer menu surface
+
+The base palette comes from the design-system generator for **Restaurant/Food Service** and
+is the one previously fetched and *not recorded* — recorded now so it is not lost again:
+
+| Role | Value | Note |
+|---|---|---|
+| Primary | `#DC2626` | Appetising red. **Overridden per business** by its published theme (FR-007). |
+| Accent | `#A16207` | Warm gold. Accent adjusted from `#CA8A04` for contrast. |
+| Neutral dark | `#450A0A` | Warm near-black for body text on the menu. |
+| Background | `#FEF2F2` | Only before a business publishes a theme; a business's own background wins after. |
+
+### Typography
+
+| Surface | Heading | Body | Why |
+|---|---|---|---|
+| **Console / admin** | **Plus Jakarta Sans** 600–700 | **Plus Jakarta Sans** 400 | One geometric family, built for B2B dashboards. Legible at 13–14 px, which is where a dense table lives. |
+| **Customer menu** | **Playfair Display SC** 400–700 | **Karla** 300–700 | Playfair reads as hospitality; Karla stays legible on a cheap phone in sunlight. |
+
+Money and quantities use `font-variant-numeric: tabular-nums` so figures in a column align
+digit-for-digit. This is not optional: a mis-aligned ₦ column is what makes an interface look
+amateur.
+
+**Font loading.** Two families per surface, both from Google Fonts via `next/font` (self-hosted
+at build, no runtime request — NFR-001 is a 1.5 s TTFB on Fast 3G). `display: swap`. Do not use
+`@import` in a stylesheet in production.
+
+### Component rules
+
+1. **No inline `style={{}}` in new code.** The console's current inline styles are the debt
+   this milestone repays — each manager component now carries its own `inputStyle`,
+   `primaryButtonStyle`. Move to one `components/ui/` set: `Button`, `Field`, `Input`,
+   `Select`, `Card`, `Table`, `Badge`, `Dialog`, `EmptyState`.
+2. **One primary action per screen.** The board's Accept button and the take-order screen's
+   Send button are it. Everything else is secondary or a link.
+3. **Empty states are written, not blank.** Every list has a sentence saying what to do next.
+4. **Density is a token, not a guess.** Console rows 36 px, padding 8–12 px, body 13–14 px.
+   The menu uses 44 px minimum tap targets (NFR-006).
+5. **Money is never truncated.** Wrap or widen; never `text-overflow: ellipsis` on a figure.
+6. **Status colours pair with text, never colour alone** — `unpaid` is Word + colour, not a
+   red dot. NFR-006 and colour-blind users.
+7. **Focus rings are visible** on every interactive element (3–4 px, `--ring`).
+8. **`prefers-reduced-motion` is respected** on every transition.
+
+### What we deliberately rejected
+
+- **A dark theme for v1.** The console is used in a lit restaurant. Recorded as a phase-2
+  candidate; tokens make it a low-cost add later.
+- **A component library with a heavier runtime** (shadcn/Radix, MUI). NFR-001 on Nigerian
+  mobile data; the screens are simple enough that the shared primitives are ~20 small
+  components. Reconsider if the component count grows past ~40.
+- **An icon font.** Inline SVG only — an icon font blocks first paint and adds a request.
+- **Restyling the customer menu with VHM's own colours.** It is white-label; the business's
+  published theme is the palette (FR-007). Our typography is the only thing we impose.
+- **Glassmorphism / AI-purple gradients** on either surface. Anti-pattern from the style
+  research: a trust surface (money, orders) earns nothing from decoration.
+
 ## Deployment implications
 
 Derived from `hosting-capability.md`, not from assumptions.

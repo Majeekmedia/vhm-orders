@@ -1,10 +1,21 @@
 # Gap audit — every requirement, honest status
 
-- **Date:** 2026-12-13
-- **Requirement source:** `requirements.md` (68 functional requirements, 8 sub-lettered)
+- **Date:** 2026-12-14 (updated after FR-017, FR-018, FR-020a/b/c, FR-023, FR-025)
+- **Requirement source:** `requirements.md` — **71 functional requirements** plus 10 NFRs =
+  **81 requirement items**, counted from the rows in this file by
+  `node scripts/count-gap-audit.mjs`. An earlier header said "68 functional requirements",
+  and the summary table then claimed 80 FRs — both were wrong. The script is now the
+  authority; do not hand-count.
 - **Purpose:** the client asked whether earlier milestones had also skipped work. They had.
   This file is the single record of what is genuinely done, what is partial, and what is
   not started, so nothing is discovered late or reported as complete when it is not.
+
+> **A note on appearance (added 2026-12-14).** Nothing in this audit measures whether the
+> interface *looks* finished — no FR or NFR covers it. That omission is recorded as decision
+> **D10** in `requirements.md`, and the work is now owned by `milestones.md` **M5.5**
+> (design system and console polish) and **M5.6** (customer experience). The console is
+> deliberately still prototype-styled until then; this audit does not count it as a gap
+> because no requirement creates one, but it is the most visible debt in the product.
 
 ## How to read this
 
@@ -15,29 +26,71 @@
 | **MISSING** | Not built at all |
 
 A milestone is **not** "done" unless every requirement it owns is DONE. Using that rule,
-**no milestone is fully done**. M1–M3 are close; M4 and M5 are substantially delivered but
-have real gaps; M6–M9 have not started.
+**only M1 is fully done**. M2–M4 are close; M5 is substantially delivered; M6–M9 have not
+started.
+
+**Correction, 2026-12-14.** The paragraph above previously ended "no milestone is fully
+done". That was wrong — M1 has all 3 of its requirements DONE. The mistake was in the
+prose, not the tables. Corrected so the prose agrees with the summary table.
 
 ---
 
 ## Summary by milestone
 
-| Milestone | Requirements | Done | Partial | Missing | Honest status |
+Counted from the rows in this file by `node scripts/count-gap-audit.mjs` on 2026-12-14.
+Re-run it after editing any row. **Do not hand-edit these numbers** — the previous version
+of this table was hand-maintained and disagreed with its own detail rows in six of ten
+lines, claiming 80 functional requirements when there are 71.
+
+### Functional requirements (71)
+
+| Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
-| M1 Foundation | 3 | 3 | 0 | 0 | **done** |
-| M2 Tenancy | 10 | 7 | 1 | 2 | **partial** |
-| M3 Catalogue | 8 | 5 | 2 | 1 | **partial** |
-| M4 Staff & access | 9 | 5 | 1 | 3 | **partial** |
-| M5 Ordering | 16 | 12 | 3 | 2 | **partial** |
-| M6 Boards & realtime | 7 | 0 | 1 | 6 | **not started** |
-| M7 Bookings & loyalty | 6 | 0 | 0 | 6 | **not started** |
-| M8 Money | 12 | 0 | 0 | 12 | **not started** |
-| M9 Reports & release | 9 | 0 | 1 | 8 | **not started** |
-| **Total** | **80** | **33** | **8** | **40** | **~41% complete** |
+| M1 Foundation | 1 | 1 | 0 | 0 | **done** |
+| M2 Tenancy | 10 | 6 | 2 | 2 | **partial** |
+| M3 Catalogue | 8 | 5 | 3 | 0 | **partial** |
+| M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
+| M5 Ordering | 16 | 12 | 3 | 1 | **partial** |
+| M6 Boards & realtime | 7 | 0 | 0 | 7 | **not started** |
+| M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
+| M8 Money | 11 | 0 | 0 | 11 | **not started** |
+| M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
+| **FR total** | **71** | **26** | **11** | **34** | **37% of FRs done** |
+
+### Non-functional requirements (10)
+
+| Status | Count | Which |
+|---|---|---|
+| **DONE** | 5 | NFR-002 (MFA), NFR-003 (no escalation), NFR-004 (integer money), NFR-007 (backup/restore), NFR-010 (env validation) |
+| **PARTIAL** | 1 | NFR-008 (deployment — live on Vercel, no rollback drill) |
+| **MISSING** | 4 | NFR-001 (accessibility), NFR-005 (webhooks), NFR-006 (performance), NFR-009 (monitoring) |
+
+### Combined
+
+**81 requirement items** (71 FR + 10 NFR). **31 DONE (38%), 12 PARTIAL, 38 MISSING.**
+
+> `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
+> in this audit — no requirement is silently untracked.
+
+### Corrections made 2026-12-14
+
+| Row | Was | Actually | Cause |
+|---|---|---|---|
+| M2 | 10 / 7 / 1 / 2 | 10 / 6 / 2 / 2 | two rows misread; FR-001 belongs to M1 |
+| M3 | 8 / 5 / 2 / 1 | 8 / 5 / 3 / 0 | FR-048 is PARTIAL; nothing is missing |
+| M4 | 9 / 5 / 1 / 3 | 7 / 2 / 1 / 4 | NFR-002/003 were counted as FRs |
+| M5 | 16 / 12 / 3 / 2 | 16 / 12 / 3 / 1 | FR-019 is the only open gap |
+| M7 | 6 / 0 / 0 / 6 | 5 / 0 / 0 / 5 | FR-053 is listed under M6 |
+| M8 | 12 / 0 / 0 / 12 | 11 / 0 / 0 / 11 | FR-058 is listed under M9 |
+| M9 | 9 / 0 / 1 / 8 | 6 / 0 / 2 / 4 | the NFR row was counted as one requirement |
+
+None of this changes what has been built. It changes what the audit *says*, which is the
+point of an audit — an audit whose own arithmetic does not add up cannot be trusted on the
+entries underneath it.
 
 ---
 
-## M1 — Foundation (3/3 done)
+## M1 — Foundation (1 FR + 2 NFR · all done)
 
 | FR | Requirement | Status | Evidence |
 |---|---|---|---|
@@ -47,7 +100,7 @@ have real gaps; M6–M9 have not started.
 
 ---
 
-## M2 — Tenancy, branding, provisioning (7 done · 1 partial · 2 missing)
+## M2 — Tenancy, branding, provisioning (6 done · 2 partial · 2 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -65,7 +118,7 @@ have real gaps; M6–M9 have not started.
 
 ---
 
-## M3 — Catalogue (5 done · 2 partial · 1 missing)
+## M3 — Catalogue (5 done · 3 partial · 0 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -84,7 +137,7 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M4 — Staff, roles, access (5 done · 1 partial · 3 missing)
+## M4 — Staff, roles, access (2 done · 1 partial · 4 missing · plus 2 NFR done)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -103,7 +156,7 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M5 — Ordering (12 done · 3 partial · 2 missing)
+## M5 — Ordering (12 done · 3 partial · 1 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -126,7 +179,7 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M6 — Boards and realtime (0 done · 1 partial · 6 missing) — **not started**
+## M6 — Boards and realtime (0 done · 0 partial · 7 missing) — **not started**
 
 | FR | Requirement | Status |
 |---|---|---|
@@ -140,7 +193,7 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M7 — Bookings, discounts, loyalty (0/6) — **not started**
+## M7 — Bookings, discounts, loyalty (0/5) — **not started**
 
 FR-051 bookable resources · FR-052 double-booking impossible · FR-054 loyalty accrual ·
 FR-055 discount codes with limits · FR-056 discount validation server-side ·
@@ -151,7 +204,7 @@ no code path sets it. That is scaffolding, not the feature.
 
 ---
 
-## M8 — Money (0/12) — **not started**
+## M8 — Money (0/11) — **not started**
 
 FR-027 Paystack · FR-028 webhook verification · FR-029 append-only ledger ·
 FR-030 tiered commission · FR-031 VHM bears gateway fee · FR-031a margin visibility ·
@@ -165,7 +218,7 @@ card on the console links to a page that does not exist.
 
 ---
 
-## M9 — Reports, platform console, release (0 done · 1 partial · 8 missing)
+## M9 — Reports, platform console, release (0 done · 2 partial · 4 missing)
 
 | FR | Requirement | Status |
 |---|---|---|
@@ -199,28 +252,36 @@ card on the console links to a page that does not exist.
 
 ## What this means
 
-**26 of 77 functional requirements are genuinely done.** The foundation is sound: tenancy,
-authorisation, catalogue pricing, order placement and the state machine are real and tested.
-Everything that makes it operable by a real business day to day — staff taking orders at a
-table, realtime boards, payments, bookings, reports, and the signup journey — is not built.
+**26 of 71 functional requirements are genuinely done (37%)**, plus 5 of 10 NFRs. The
+foundation is sound: tenancy, authorisation, catalogue pricing, order placement, the state
+machine, the payment gate and staff order-taking are real and tested.
+
+What is still missing is everything that makes it *operable by a real business day to day*:
+realtime boards, payments and the ledger, bookings and loyalty, reports, and the signup
+journey.
 
 ## The 10 highest-impact gaps, in order
 
+**Corrected 2026-12-14.** Four of the previous ten gaps (FR-023, FR-017, FR-025, FR-018)
+are now DONE, so they are removed rather than left in a list that would mislead. The list is
+now the genuinely open ten.
+
 | # | Gap | Why it matters |
 |---|---|---|
-| 1 | **FR-023 staff take an order** | A waiter cannot take an order. That is most of a real restaurant's volume. |
-| 2 | **FR-038 realtime board** | Staff must refresh. Unusable on a busy shift. |
-| 3 | **FR-027/028 payment** | No online payment at all. Cash only. |
-| 4 | **FR-017 join or order separately** | Two parties at one table cannot both be served correctly. |
-| 5 | **FR-025 full breakdown** | The platform service fee is never shown. That is a commercial and legal gap. |
-| 6 | **FR-011 variant/modifier UI** | A manager cannot create "Full / Half" without SQL. |
-| 7 | **FR-013 per-venue pricing UI** | Built in the database, unreachable by a manager. |
-| 8 | **FR-005/006 signup + approval** | No business can ask to join. |
-| 9 | **FR-019 idle auto-close** | Tables stay open forever, blocking the next guest. |
-| 10 | **FR-063 customer status page** | A guest has a reference and no way to check it. |
+| 1 | **FR-038 realtime board** | Staff must refresh to see new orders. Unusable on a busy shift. |
+| 2 | **FR-027/028 payment** | No online payment at all. Cash only, and no ledger. |
+| 3 | **FR-063 customer status page** | A guest has a reference and no way to check it (also blocks FR-022). |
+| 4 | **FR-011 variant/modifier UI** | A manager cannot create "Full / Half" without SQL. |
+| 5 | **FR-013 per-venue pricing UI** | Built in the database, unreachable by a manager. |
+| 6 | **FR-005/006 signup + approval** | No business can ask to join. |
+| 7 | **FR-019 idle auto-close** | Tables stay open forever, blocking the next guest. |
+| 8 | **FR-015 QR regenerate + print sheet** | A damaged sticker cannot be replaced without SQL. |
+| 9 | **FR-024 reject/cancel with a reason** | A rejected order has no explanation and no refund decision. |
+| 10 | **FR-042 venue assignment UI** | `member_venues` exists and is enforced; nobody can assign. |
 
 ## Recommendation
 
-Finish M5 properly before M6 — specifically FR-023, FR-017, FR-022 (phone + status page),
-FR-025, FR-015 (regenerate + print), FR-018 (unpaid reason). Those are all small and they
-close the loop a real restaurant needs. Then M6 (realtime) makes it usable on a shift.
+Finish M5 before M6 — what is left there is small: FR-022 (phone + status page), FR-015
+(regenerate + print), FR-024 (reason), FR-019 (idle sweep). Then **M5.5 design system and
+polish**, because M6 builds more screens and they should be built on primitives that exist.
+Then M6 (realtime) makes it usable on a shift.
