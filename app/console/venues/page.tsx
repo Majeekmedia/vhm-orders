@@ -27,6 +27,9 @@ interface VenueRow {
   kind: VenueKind;
   is_active: boolean;
   sort_order: number;
+  slug: string | null;
+  description: string;
+  cover_image_url: string | null;
 }
 
 interface PointRow {
@@ -51,7 +54,7 @@ export default async function VenuesPage() {
   const [{ data: venueRows }, { data: pointRows }] = await Promise.all([
     supabase
       .from('venues')
-      .select('id, name, kind, is_active, sort_order')
+      .select('id, name, kind, is_active, sort_order, slug, description, cover_image_url')
       .eq('business_id', business.id)
       .order('sort_order')
       .returns<VenueRow[]>(),
@@ -85,6 +88,9 @@ export default async function VenuesPage() {
     name: row.name,
     kind: row.kind,
     isActive: row.is_active,
+    slug: row.slug,
+    description: row.description,
+    coverImageUrl: row.cover_image_url,
     points: pointsByVenue.get(row.id) ?? [],
   }));
 

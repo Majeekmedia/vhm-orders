@@ -37,6 +37,7 @@ let server: ChildProcess | null = null;
 let admin: SupabaseClient;
 let businessId: string | null = null;
 let openToken: string | null = null;
+let openPointLabel: string | null = null;
 let closedPointId: string | null = null;
 let closedToken: string | null = null;
 let jollofId: string | null = null;
@@ -77,6 +78,12 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
 
     const openPoint = (points ?? []).find((point) => point.status === 'active');
     openToken = openPoint?.qr_token ?? null;
+    /*
+     * The label of the point this test actually picked, so the page assertion does not
+     * assume every point is called "Table N". A business can have a "Bar Counter 1" too,
+     * and it sorts before "Table 1" alphabetically.
+     */
+    openPointLabel = openPoint?.label ?? null;
 
     /*
      * A second point, deliberately deactivated, to prove FR-016. Created here rather
@@ -167,8 +174,8 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     // The real seeded menu, not placeholder copy.
     expect(html).toContain('Jollof Rice');
     expect(html).toContain('Chapman');
-    // And the table the QR belongs to.
-    expect(html).toContain('Table');
+    // And the label of the service point the QR belongs to.
+    expect(html, 'the page must name the point this token belongs to').toContain(openPointLabel!);
   });
 
   it('a malformed token is a 404, not an empty menu', async () => {

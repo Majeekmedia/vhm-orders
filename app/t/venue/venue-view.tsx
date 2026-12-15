@@ -1,0 +1,282 @@
+'use client';
+
+/**
+ * One venue's own page (FR-009a).
+ *
+ * ## What this page is
+ *
+ * The venue's shop window with the ordering door on it: a hero using the venue's own
+ * photograph, its name and kind, its description, its table picker, and its full menu.
+ *
+ * ## Why the table picker lives here and not on `/zema`
+ *
+ * On the business landing page a guest has not chosen a product yet. Here they have:
+ * they are looking at the restaurant, or the court, or the bar. So this is the right
+ * place to ask "which table?" - and the answer is scoped to this venue's tables.
+ *
+ * ## Why a table link, not a form
+ *
+ * Confirming links to `/<business>/t/<token>`, the exact URL printed on the sticker, so
+ * there is one ordering experience rather than a second parallel one.
+ */
+
+import { useMemo } from 'react';
+import { formatNaira } from '@/lib/money';
+import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
+import { Hero } from '../[token]/hero';
+import { TablePicker } from '../landing/table-picker';
+import type { VenuePage } from '@/lib/landing-page';
+
+const VENUE_KIND_LABEL: Record<string, string> = {
+  restaurant: 'Restaurant',
+  bar: 'Bar',
+  hotel: 'Hotel',
+  court: 'Court',
+};
+
+export function VenueView({ page }: { page: VenuePage }) {
+  const theme = useMemo(
+    () =>
+      buildStorefrontTheme({
+        primaryColor: page.primaryColor,
+        secondaryColor: page.secondaryColor,
+        /*
+         * The venue's own photo is the hero when it has one - this page is about this
+         * venue, so its photograph should be the largest image. The business hero is the
+         * fallback, so a venue without a photo still looks deliberate.
+         */
+        coverImageUrl: page.venue.coverImageUrl ?? page.heroImages[0] ?? null,
+        coverImageUrls:
+          page.venue.coverImageUrl !== null ? page.heroImages.slice(0, 2) : page.heroImages.slice(1),
+      }),
+    [page.primaryColor, page.secondaryColor, page.heroImages, page.venue.coverImageUrl],
+  );
+
+  const kindLabel = VENUE_KIND_LABEL[page.venue.kind] ?? 'Venue';
+  const itemCount = page.categories.reduce((sum, category) => sum + category.items.length, 0);
+
+  return (
+    <main
+      style={{
+        ...themeToCssVars(theme),
+        minHeight: '100vh',
+        background: 'var(--sf-canvas)',
+        color: 'var(--sf-text)',
+        fontFamily: 'var(--font-body), system-ui, sans-serif',
+      }}
+    >
+      <Hero
+        businessName={page.venue.name}
+        tagline={page.venue.description !== '' ? page.venue.description : page.businessName}
+        servicePointLabel={kindLabel}
+        slides={theme.heroImages.map((url) => ({ url, alt: '' }))}
+      />
+
+      <div style={{ padding: '1.25rem 1.25rem 0' }}>
+        <a
+          href={`/${page.businessSlug}`}
+          className="sf-focus"
+          style={{
+            display: 'inline-block',
+            fontSize: '0.8125rem',
+            color: 'var(--sf-accent)',
+            textDecoration: 'none',
+            fontWeight: 600,
+          }}
+        >
+          ← All of {page.businessName}
+        </a>
+      </div>
+
+      {page.orderable ? (
+        <div style={{ paddingTop: '1rem' }}>
+          <TablePicker slug={page.businessSlug} tables={page.tables} />
+        </div>
+      ) : (
+        <div
+          role="status"
+          style={{
+            margin: '1rem 1.25rem 0',
+            padding: '1rem',
+            borderRadius: '0.75rem',
+            background: 'var(--sf-tint)',
+            border: '1px solid var(--sf-border)',
+            fontSize: '0.875rem',
+          }}
+        >
+          <p style={{ margin: 0, fontWeight: 600 }}>Ordering is not open right now</p>
+          <p style={{ margin: '0.25rem 0 0', color: 'var(--sf-text-muted)' }}>
+            {page.closedReason ?? 'This venue is not taking orders at the moment.'}
+          </p>
+        </div>
+      )}
+
+      {page.categories.length > 0 && (
+        <div style={{ padding: '1.5rem 1.25rem 4rem' }}>
+          <h2
+            style={{
+              margin: '0 0 1rem',
+              fontFamily: 'var(--font-display), Georgia, serif',
+              fontSize: '1.5rem',
+              fontWeight: 700,
+            }}
+          >
+            The menu
+            <span
+              style={{
+                marginLeft: '0.5rem',
+                fontFamily: 'var(--font-body), system-ui, sans-serif',
+                fontSize: '0.8125rem',
+                fontWeight: 400,
+                color: 'var(--sf-text-muted)',
+              }}
+            >
+              {itemCount} {itemCount === 1 ? 'dish' : 'dishes'}
+            </span>
+          </h2>
+
+          {page.categories.map((category) => (
+            <section key={category.id} style={{ marginBottom: '1.75rem' }}>
+              <h3
+                style={{
+                  margin: '0 0 0.75rem',
+                  fontFamily: 'var(--font-display), Georgia, serif',
+                  fontSize: '1.1875rem',
+                  fontWeight: 700,
+                }}
+              >
+                {category.name}
+              </h3>
+
+              <ul
+                style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}
+              >
+                {category.items.map((item) => {
+                  const unavailable = item.priceKobo === null;
+                  return (
+                    <li
+                      key={item.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '0.875rem',
+                        padding: '0.75rem',
+                        background: 'var(--sf-surface)',
+                        border: '1px solid var(--sf-border)',
+                        borderRadius: '1rem',
+                        opacity: unavailable ? 0.6 : 1,
+                      }}
+                    >
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          flex: '0 0 auto',
+                          width: '4.5rem',
+                          height: '4.5rem',
+                          borderRadius: '0.75rem',
+                          overflow: 'hidden',
+                          background: 'var(--sf-tint)',
+                        }}
+                      >
+                        {item.imageUrl !== null ? (
+                          <img
+                            src={item.imageUrl}
+                            alt=""
+                            width={144}
+                            height={144}
+                            loading="lazy"
+                            decoding="async"
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              display: 'block',
+                            }}
+                          />
+                        ) : (
+                          <span
+                            style={{
+                              display: 'grid',
+                              placeItems: 'center',
+                              width: '100%',
+                              height: '100%',
+                              fontFamily: 'var(--font-display), Georgia, serif',
+                              fontSize: '1.5rem',
+                              fontWeight: 700,
+                              color: 'var(--sf-primary)',
+                            }}
+                          >
+                            {(item.name[0] ?? '').toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>
+                          {item.name}
+                        </p>
+                        {item.tags.length > 0 && (
+                          <p
+                            style={{
+                              margin: '0.25rem 0 0',
+                              fontSize: '0.625rem',
+                              fontWeight: 700,
+                              letterSpacing: '0.08em',
+                              textTransform: 'uppercase',
+                              color: 'var(--sf-accent)',
+                            }}
+                          >
+                            {item.tags.join(' / ')}
+                          </p>
+                        )}
+                        {item.description !== '' && (
+                          <p
+                            style={{
+                              margin: '0.1875rem 0 0',
+                              fontSize: '0.8125rem',
+                              color: 'var(--sf-text-muted)',
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {item.description}
+                          </p>
+                        )}
+                        <p
+                          style={{
+                            margin: '0.4375rem 0 0',
+                            fontSize: '0.9375rem',
+                            fontWeight: 700,
+                            color: 'var(--sf-accent)',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <footer
+        style={{
+          padding: '1.5rem 1.25rem 2.5rem',
+          borderTop: '1px solid var(--sf-border)',
+          fontSize: '0.75rem',
+          color: 'var(--sf-text-muted)',
+          textAlign: 'center',
+        }}
+      >
+        {/*
+          FR-009: the platform attribution is mandatory and no business setting removes it.
+          Rendered server-side so it is in the served HTML, not injected by JavaScript.
+        */}
+        Powered by <strong>Village Headmaster</strong>
+      </footer>
+    </main>
+  );
+}

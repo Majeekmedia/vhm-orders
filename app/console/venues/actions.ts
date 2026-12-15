@@ -60,6 +60,9 @@ export async function createVenueAction(
   const validation = validateVenue({
     name: String(formData.get('name') ?? ''),
     kind: String(formData.get('kind') ?? ''),
+    slug: String(formData.get('slug') ?? ''),
+    description: String(formData.get('description') ?? ''),
+    coverImageUrl: String(formData.get('coverImageUrl') ?? ''),
   });
 
   if (!validation.valid) {
@@ -67,10 +70,34 @@ export async function createVenueAction(
   }
 
   const supabase = getServiceClient();
+
+  /*
+   * Slugs are unique per business (the index is on business_id + slug), so a collision is
+   * a real thing the owner must be told about - "two venues called bar" is a mistake, not
+   * something to silently rename.
+   */
+  const { data: clash } = await supabase
+    .from('venues')
+    .select('id')
+    .eq('business_id', guardResult.businessId)
+    .eq('slug', validation.slug)
+    .maybeSingle<{ id: string }>();
+
+  if (clash) {
+    return {
+      status: 'error',
+      message: 'Nothing was saved.',
+      fieldErrors: { slug: 'Another venue already uses that address. Pick a different one.' },
+    };
+  }
+
   const { error } = await supabase.from('venues').insert({
     business_id: guardResult.businessId,
     name: validation.name,
     kind: validation.kind,
+    slug: validation.slug,
+    description: validation.description,
+    cover_image_url: validation.coverImageUrl,
   });
 
   if (error) {

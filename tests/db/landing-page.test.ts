@@ -1,23 +1,22 @@
 /**
- * FR-009a - the business landing page, and the hand-off to a table.
+ * FR-009a - the business landing page, venue pages, and the hand-off to a table.
  *
  * ## What this proves
  *
  *   1. The bare tenant URL renders the landing page, not the old milestone placeholder.
- *      That placeholder shipped for weeks and nobody noticed, because nothing asserted
- *      what `/zema` should contain.
- *   2. The landing page offers a table picker built from real, usable tables.
- *   3. Each option carries that table's OWN QR token, so confirming leads to the same
- *      ordering path a scan opens - not a second, parallel way to order.
- *   4. No placeholder text survives.
- *   5. A business with no usable tables states that ordering is closed rather than
- *      rendering an empty dropdown.
+ *   2. The landing page shows a **card per venue**, not one fused menu - a business with a
+ *      restaurant and a bar shows both, each with its own link.
+ *   3. Each card links to that venue's own page (`/<business>/v/<slug>`).
+ *   4. A venue page has that venue's own tables and its own table picker, and each option
+ *      carries that table's OWN QR token.
+ *   5. A business with no usable venues says so rather than rendering an empty grid.
+ *   6. The QR route is untouched: `/<business>/t/<token>` still resolves.
  *
  * ## Why the assertions are on served HTML
  *
- * The picker is a client component, but its options are rendered from server data, so a
- * `select` containing the table labels appears in the HTML. Checking the HTML means the
- * test fails if the loader stops returning tables, which is the failure that matters.
+ * The picker and the cards are client components, but their content is rendered from
+ * server data, so the labels and links appear in the HTML. Checking the HTML means the
+ * test fails if the loader stops returning venues or tables - the failure that matters.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -35,8 +34,9 @@ const SLUG = 'zema';
 
 let server: ChildProcess | null = null;
 let admin: SupabaseClient;
-let tables: { label: string; qr_token: string }[] = [];
-/** Created for the "no tables" case, and removed afterwards. */
+let venues: { slug: string; name: string }[] = [];
+let firstVenueTables: { label: string; qr_token: string }[] = [];
+/** Created for the "no venues" case, and removed afterwards. */
 let emptyBusinessSlug: string | null = null;
 let emptyBusinessId: string | null = null;
 
@@ -53,7 +53,7 @@ async function waitForServer(): Promise<void> {
   throw new Error('server did not start');
 }
 
-describeIfConfigured('FR-009a - landing page and table hand-off', () => {
+describeIfConfigured('FR-009a - landing page, venue pages and table hand-off', () => {
   beforeAll(async () => {
     admin = createClient(url!, serviceKey!, { auth: { persistSession: false } });
 
@@ -64,22 +64,37 @@ describeIfConfigured('FR-009a - landing page and table hand-off', () => {
       .maybeSingle<{ id: string }>();
 
     if (business) {
-      const { data: points } = await admin
-        .from('service_points')
-        .select('label, qr_token, status')
+      const { data: venueRows } = await admin
+        .from('venues')
+        .select('id, slug, name, is_active')
         .eq('business_id', business.id)
-        .eq('status', 'active')
-        .order('label');
+        .eq('is_active', true)
+        .order('name');
 
-      tables = (points ?? [])
-        .filter((row) => typeof row.qr_token === 'string' && row.qr_token !== '')
-        .map((row) => ({ label: row.label, qr_token: row.qr_token }));
+      venues = (venueRows ?? [])
+        .filter((row) => typeof row.slug === 'string' && row.slug !== '')
+        .map((row) => ({ slug: row.slug, name: row.name }));
+
+      const firstVenueId = venueRows?.[0]?.id ?? null;
+      if (firstVenueId) {
+        const { data: points } = await admin
+          .from('service_points')
+          .select('label, qr_token')
+          .eq('business_id', business.id)
+          .eq('venue_id', firstVenueId)
+          .eq('status', 'active')
+          .order('label');
+
+        firstVenueTables = (points ?? [])
+          .filter((row) => typeof row.qr_token === 'string' && row.qr_token !== '')
+          .map((row) => ({ label: row.label, qr_token: row.qr_token }));
+      }
     }
 
     /*
-     * A second business with a venue but NO active table, to prove the page says
-     * "ordering is closed" instead of showing an empty dropdown. Created here and
-     * removed in afterAll so the demo data does not accumulate test tenants.
+     * A second business with a venue that has NO tables, to prove the venuc page says
+     * "ordering is closed" instead of showing an empty dropdown. Created here and removed
+     * in afterAll so the demo data does not accumulate test tenants.
      */
     const suffix = Date.now().toString(36);
     emptyBusinessSlug = `zz-landing-${suffix}`;
@@ -95,6 +110,7 @@ describeIfConfigured('FR-009a - landing page and table hand-off', () => {
         business_id: emptyBusinessId,
         name: 'Quiet Room',
         kind: 'restaurant',
+        slug: 'quiet-room',
         is_active: true,
       });
     }
@@ -128,8 +144,8 @@ describeIfConfigured('FR-009a - landing page and table hand-off', () => {
     server?.kill();
   });
 
-  it('the demo business has active tables to choose from', () => {
-    expect(tables.length, 'seed-demo-menu.mjs must have run').toBeGreaterThan(0);
+  it('the demo business has at least one venue with a slug', () => {
+    expect(venues.length, 'venues need slugs - run the venue migration').toBeGreaterThan(0);
   });
 
   it('the bare tenant URL is the landing page, not the old placeholder', async () => {
@@ -150,54 +166,68 @@ describeIfConfigured('FR-009a - landing page and table hand-off', () => {
     );
 
     // And the real experience is present.
-    expect(html).toContain('Order from your table');
+    expect(html).toContain('What we offer');
     expect(html).toContain('Powered by');
   });
 
-  it('the picker lists every usable table', async () => {
+  it('the landing page shows one card per venue, each linking to its own page', async () => {
     const response = await fetch(`${BASE}/${SLUG}`, { headers: { host: HOST } });
     const html = await response.text();
 
-    for (const table of tables) {
-      expect(html, `${table.label} should be offered`).toContain(table.label);
+    for (const venue of venues) {
+      expect(html, `${venue.name} should have a card`).toContain(venue.name);
+      expect(html, `${venue.name} should link to its own page`).toContain(
+        `/${SLUG}/v/${venue.slug}`,
+      );
     }
   });
 
-  it('each table hands off to its own QR token, so there is one ordering path', async () => {
-    const response = await fetch(`${BASE}/${SLUG}`, { headers: { host: HOST } });
+  it('a venue page shows that venue, its tables and its own QR tokens', async () => {
+    const venue = venues[0]!;
+    const response = await fetch(`${BASE}/${SLUG}/v/${venue.slug}`, { headers: { host: HOST } });
+    expect(response.status).toBe(200);
+
     const html = await response.text();
+
+    expect(html).toContain(venue.name);
+    expect(html).toContain('Order from your table');
+
+    for (const table of firstVenueTables) {
+      expect(html, `${table.label} should be offered on its venue page`).toContain(table.label);
+    }
 
     /*
-     * The token is in the DOM because each option carries it. If the landing page invented
-     * its own route instead, this would fail - which is the point: a guest who chooses a
-     * table must land on exactly the page a scan opens.
+     * Each option carries its table's OWN QR token, so confirming leads to the same
+     * ordering path a scan opens - one ordering experience, not two.
      */
-    const present = tables.filter((table) => html.includes(table.qr_token));
-    expect(present.length, 'at least one table token must be in the page').toBeGreaterThan(0);
+    const tokensPresent = firstVenueTables.filter((table) => html.includes(table.qr_token));
+    expect(tokensPresent.length, 'table tokens must be in the venue page HTML').toBeGreaterThan(0);
   });
 
-  it('the menu and prices are visible before a table is chosen', async () => {
-    const response = await fetch(`${BASE}/${SLUG}`, { headers: { host: HOST } });
-    const html = await response.text();
-
-    // A shop window that hides the menu until a table is picked is not a shop window.
-    expect(html).toContain('The menu');
-    expect(html).toContain('Jollof Rice');
-    expect(html).toContain('Chef&#x27;s picks');
-  });
-
-  it('a business with no usable tables says ordering is closed', async () => {
+  it('a venue page with no tables says ordering is closed', async () => {
     expect(emptyBusinessSlug).toBeTruthy();
 
-    const response = await fetch(`${BASE}/${emptyBusinessSlug}`, {
+    const response = await fetch(`${BASE}/${emptyBusinessSlug}/v/quiet-room`, {
       headers: { host: HOST },
     });
     expect(response.status).toBe(200);
 
     const html = await response.text();
     expect(html).toContain('Ordering is not open right now');
-    // No dropdown, because there is nothing to choose.
     expect(html, 'no picker when there are no tables').not.toContain('id="tableChoice"');
+  });
+
+  it('the QR route still works and is unchanged', async () => {
+    const table = firstVenueTables[0];
+    if (!table) return;
+
+    const response = await fetch(`${BASE}/${SLUG}/t/${table.qr_token}`, {
+      headers: { host: HOST },
+    });
+    expect(response.status, 'the QR path must still resolve').toBe(200);
+
+    const html = await response.text();
+    expect(html).toContain(table.label);
   });
 
   it('a slug that is not a business is still a 404', async () => {

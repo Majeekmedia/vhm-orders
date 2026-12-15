@@ -10,7 +10,75 @@ import {
   servicePointUrl,
   validateServicePoint,
   validateVenue,
+  venuePageUrl,
+  venueSlugFromName,
 } from './venues';
+
+/**
+ * Venue slugs (FR-009a).
+ *
+ * A venue slug is a URL segment and is generated from the venue name when the owner leaves
+ * it blank, so "Main Restaurant" must become "main-restaurant" without a stray leading or
+ * trailing hyphen, and a name that is all punctuation must still produce something usable.
+ */
+describe('venue slugs', () => {
+  it('derives a slug from the venue name', () => {
+    expect(venueSlugFromName('Main Restaurant')).toBe('main-restaurant');
+    expect(venueSlugFromName('  Roof Top  ')).toBe('roof-top');
+  });
+
+  it('never produces a leading or trailing hyphen', () => {
+    expect(venueSlugFromName('---Bar---')).toBe('bar');
+  });
+
+  it('falls back to a usable slug when the name has no letters', () => {
+    expect(venueSlugFromName('!!!')).toBe('venue');
+    expect(venueSlugFromName('')).toBe('venue');
+  });
+
+  it('keeps a valid slug the owner typed', () => {
+    const result = validateVenue({ name: 'Main Restaurant', kind: 'restaurant', slug: 'grill' });
+    expect(result.valid).toBe(true);
+    expect(result.slug).toBe('grill');
+  });
+
+  it('rejects a slug with capitals or spaces', () => {
+    expect(validateVenue({ name: 'Bar', kind: 'bar', slug: 'Main Bar' }).errors['slug']).toBeTruthy();
+    expect(validateVenue({ name: 'Bar', kind: 'bar', slug: 'MAIN' }).errors['slug']).toBeTruthy();
+  });
+
+  it('rejects a slug that is too short', () => {
+    expect(validateVenue({ name: 'Bar', kind: 'bar', slug: 'ab' }).errors['slug']).toBeTruthy();
+  });
+
+  it('accepts a cover photo as https or root-relative only', () => {
+    const ok = validateVenue({
+      name: 'Bar',
+      kind: 'bar',
+      coverImageUrl: 'https://example.com/bar.jpg',
+    });
+    expect(ok.valid, JSON.stringify(ok.errors)).toBe(true);
+    expect(ok.coverImageUrl).toBe('https://example.com/bar.jpg');
+
+    const bad = validateVenue({
+      name: 'Bar',
+      kind: 'bar',
+      coverImageUrl: 'javascript:alert(1)',
+    });
+    expect(bad.valid).toBe(false);
+    expect(bad.errors['coverImageUrl']).toBeTruthy();
+  });
+
+  it('truncates an over-long description instead of failing', () => {
+    const result = validateVenue({ name: 'Bar', kind: 'bar', description: 'x'.repeat(400) });
+    expect(result.valid).toBe(true);
+    expect(result.description.length).toBe(280);
+  });
+
+  it('builds the venue page URL under /v/', () => {
+    expect(venuePageUrl('zema', 'main-restaurant')).toBe('/zema/v/main-restaurant');
+  });
+});
 
 /**
  * QR tokens are physical. A sticker that encodes the wrong URL, or a token that can be

@@ -45,6 +45,12 @@ export const VENUE_KIND_LABELS: Record<VenueKind, string> = {
 export interface VenueInput {
   readonly name: string;
   readonly kind: string;
+  /** URL segment for the venue page. Generated from the name when absent. */
+  readonly slug?: string;
+  /** One or two sentences for the venue card. */
+  readonly description?: string;
+  /** Card photograph. https or root-relative. */
+  readonly coverImageUrl?: string;
 }
 
 export interface ServicePointInput {
@@ -58,8 +64,27 @@ export interface ValidationResult {
   readonly errors: Readonly<Record<string, string>>;
   readonly name: string;
   readonly kind: string;
+  readonly slug: string;
+  readonly description: string;
+  readonly coverImageUrl: string | null;
 }
 
+/** Turn a venue name into a usable URL segment. "Main Restaurant" -> "main-restaurant". */
+export function venueSlugFromName(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return base.length >= 3 ? base : 'venue';
+}
+
+/**
+ * Validate a venue.
+ *
+ * `slug` is optional; when absent it is derived from the name. The caller must still
+ * check uniqueness within the business - this function cannot see other rows.
+ */
 export function validateVenue(input: VenueInput): ValidationResult {
   const errors: Record<string, string> = {};
   const name = input.name.trim();
@@ -71,7 +96,44 @@ export function validateVenue(input: VenueInput): ValidationResult {
     errors['kind'] = 'Choose a venue type.';
   }
 
-  return { valid: Object.keys(errors).length === 0, errors, name, kind: input.kind };
+  /*
+   * The slug is a URL segment, so it has the same grammar as a business slug: lowercase
+   * letters, digits and single hyphens. Derived from the name when the owner leaves it
+   * blank.
+   *
+   * A typed slug is NOT lowercased silently. `lib/slug.ts` makes the same choice for
+   * business slugs: if someone types "MAIN", the UI should show them what is wrong, not
+   * quietly rewrite what they asked for. The derived slug from the name IS lowercased,
+   * because nobody typed it.
+   */
+  const typedSlug = (input.slug ?? '').trim();
+  const slug = typedSlug === '' ? venueSlugFromName(name) : typedSlug;
+
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    errors['slug'] = 'Use lowercase letters, numbers and hyphens only.';
+  } else if (slug.length < 3 || slug.length > 40) {
+    errors['slug'] = 'Slug must be between 3 and 40 characters.';
+  }
+
+  const description = (input.description ?? '').trim().slice(0, 280);
+  const coverImageUrl = (input.coverImageUrl ?? '').trim();
+  if (
+    coverImageUrl !== '' &&
+    !/^https:\/\/[^\s]+$/i.test(coverImageUrl) &&
+    !(coverImageUrl.startsWith('/') && !coverImageUrl.startsWith('//'))
+  ) {
+    errors['coverImageUrl'] = 'Photo must be an https:// address or a path starting with /.';
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    name,
+    kind: input.kind,
+    slug,
+    description,
+    coverImageUrl: coverImageUrl === '' ? null : coverImageUrl,
+  };
 }
 
 export function validateServicePoint(input: ServicePointInput): ValidationResult {
@@ -90,7 +152,20 @@ export function validateServicePoint(input: ServicePointInput): ValidationResult
     errors['capacity'] = 'Capacity must be a whole number between 0 and 100.';
   }
 
-  return { valid: Object.keys(errors).length === 0, errors, name: label, kind: input.kind };
+  /*
+   * A service point has no slug or description - those are venue-level. The shared
+   * ValidationResult carries them because a venue needs them, so they are returned empty
+   * here rather than making a second result type for one caller.
+   */
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    name: label,
+    kind: input.kind,
+    slug: '',
+    description: '',
+    coverImageUrl: null,
+  };
 }
 
 /**
@@ -119,6 +194,17 @@ export function servicePointUrl(
 ): string {
   const root = baseUrl.replace(/\/+$/, '');
   return `${root}/${slug}/t/${qrToken}`;
+}
+
+/**
+ * The public URL of a venue's own page: `<business>/v/<venue-slug>` (FR-009a).
+ *
+ * The `/v/` prefix is deliberate: `/zema/t/<token>` already uses the first segment for the
+ * QR route, so a venue slug there could collide with a token prefix (a venue named "t"
+ * would shadow the QR path). The prefix makes the two impossible to confuse.
+ */
+export function venuePageUrl(businessSlug: string, venueSlug: string): string {
+  return `/${businessSlug}/v/${venueSlug}`;
 }
 
 /**

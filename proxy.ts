@@ -159,7 +159,22 @@ async function resolveAndRoute(request: NextRequest): Promise<NextResponse> {
      * A remainder is preserved, so `/zema/t/<token>` still becomes `/t/<token>` - the QR
      * path is unchanged and goes straight to that table's menu.
      */
-    const target = byPath.rest === '/' ? '/t/landing' : byPath.rest;
+    /*
+     * Route the remainder:
+     *   /          -> /t/landing            the business shop window (FR-009a)
+     *   /v/<slug>  -> /t/venue/<slug>       one venue's own page (FR-009a)
+     *   /t/<token> -> unchanged             the QR entry
+     *
+     * The /v/ prefix is why a venue page can never collide with the QR route: a venue
+     * slug lives under /v/, a QR token lives under /t/.
+     */
+    const venueMatch = /^\/v\/([^/]+)\/?$/.exec(byPath.rest);
+    const target =
+      byPath.rest === '/'
+        ? '/t/landing'
+        : venueMatch !== null
+          ? `/t/venue/${venueMatch[1]!}`
+          : byPath.rest;
     const rewriteUrl = request.nextUrl.clone();
     rewriteUrl.pathname = target;
 

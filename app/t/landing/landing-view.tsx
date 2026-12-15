@@ -1,39 +1,40 @@
 'use client';
 
 /**
- * The business landing page (FR-009a).
+ * The business landing page (FR-009a): a shop window showing one card per venue.
  *
- * ## What this page is for
+ * ## Why venue cards and not one long menu
  *
- * A guest arriving from Instagram, a Google search or a friend's link has no QR code. They
- * are not "at a table" as far as the system knows. So this page does two jobs in order:
+ * A business like Zema sells three different things under one name - a restaurant, a
+ * hotel and a basketball court. A single table dropdown and one menu would make a guest
+ * wonder which product they were looking at. A card per venue answers that immediately:
+ * here is the restaurant, here is the court, pick one.
  *
- *   1. **Convince them.** Photographs, the brand, the tagline, the dishes that are worth
- *      coming for. This is the shop window.
- *   2. **Get them to a table.** A picker that asks which table they are at and confirms it
- *      before opening a session.
+ * ## What a card carries
  *
- * ## Why browsing is allowed without a table
+ * Its photograph, its name and type, a sentence about it, how many tables are open right
+ * now, and the dishes the owner starred for that venue. Tapping the card goes to that
+ * venue's own page, which has the full menu and its own table picker.
  *
- * The menu and prices are visible immediately. Ordering is the only thing that needs a
- * table. Hiding the menu until a table is chosen would make the page useless as a shop
- * window, which is the whole reason it exists.
+ * ## What it deliberately does NOT do
  *
- * ## Why the dish cards here do not add to a basket
- *
- * There is no session yet, so there is nothing to add to. A card that opened a cart would
- * have to either invent a table or drop the item silently. Tapping a dish here scrolls to
- * the picker, which is honest about the one thing the guest still has to do.
+ * There is no table picker on this page any more. A guest standing in front of a
+ * business's front door does not have a table number - they have not chosen a product yet.
+ * The picker lives on the venue page, where one product has been chosen.
  */
 
 import { useMemo } from 'react';
 import { formatNaira } from '@/lib/money';
 import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
 import { Hero } from '../[token]/hero';
-import { FeaturedRow } from '../[token]/featured-row';
-import type { FeaturedItemView } from '../[token]/featured-row.types';
-import type { LandingPage } from '@/lib/landing-page';
-import { TablePicker } from './table-picker';
+import type { LandingPage, VenueCard } from '@/lib/landing-page';
+
+const VENUE_KIND_LABEL: Record<string, string> = {
+  restaurant: 'Restaurant',
+  bar: 'Bar',
+  hotel: 'Hotel',
+  court: 'Court',
+};
 
 export function LandingView({ page }: { page: LandingPage }) {
   const theme = useMemo(
@@ -46,35 +47,6 @@ export function LandingView({ page }: { page: LandingPage }) {
       }),
     [page.primaryColor, page.secondaryColor, page.heroImages],
   );
-
-  const allItems = useMemo(
-    () => page.categories.flatMap((category) => category.items),
-    [page.categories],
-  );
-
-  const featured: FeaturedItemView[] = useMemo(
-    () =>
-      page.showFeatured
-        ? allItems
-            .filter((item) => item.isFeatured)
-            .slice(0, 8)
-            .map((item) => ({
-              id: item.id,
-              name: item.name,
-              imageUrl: item.imageUrl,
-              priceKobo: item.priceKobo,
-              priceFormatted: item.priceKobo === null ? null : formatNaira(item.priceKobo),
-              tags: item.tags,
-            }))
-        : [],
-    [allItems, page.showFeatured],
-  );
-
-  /** Tapping a dish sends the guest to the one thing still missing: their table. */
-  const goToPicker = () => {
-    const node = document.getElementById('choose-table');
-    if (node) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
 
   return (
     <main
@@ -108,18 +80,21 @@ export function LandingView({ page }: { page: LandingPage }) {
         </div>
       )}
 
-      {page.available && (
-        <div id="choose-table" style={{ paddingTop: '1.25rem' }}>
-          <TablePicker slug={page.businessSlug} tables={page.tables} />
-        </div>
+      {page.available && page.venues.length === 0 && (
+        <p
+          style={{
+            margin: '2rem 1.25rem',
+            fontSize: '0.9375rem',
+            color: 'var(--sf-text-muted)',
+            textAlign: 'center',
+          }}
+        >
+          This business has no venues open yet.
+        </p>
       )}
 
-      {page.available && featured.length > 0 && (
-        <FeaturedRow items={featured} onSelect={goToPicker} />
-      )}
-
-      {page.categories.length > 0 && (
-        <div style={{ padding: '1.25rem 1.25rem 4rem' }}>
+      {page.venues.length > 0 && (
+        <section style={{ padding: '1.5rem 1.25rem 4rem' }}>
           <h2
             style={{
               margin: '0 0 1rem',
@@ -128,145 +103,21 @@ export function LandingView({ page }: { page: LandingPage }) {
               fontWeight: 700,
             }}
           >
-            The menu
+            What we offer
           </h2>
 
-          {page.categories.map((category) => (
-            <section key={category.id} style={{ marginBottom: '1.75rem' }}>
-              <h3
-                style={{
-                  margin: '0 0 0.75rem',
-                  fontFamily: 'var(--font-display), Georgia, serif',
-                  fontSize: '1.1875rem',
-                  fontWeight: 700,
-                }}
-              >
-                {category.name}
-              </h3>
-
-              <ul
-                style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}
-              >
-                {category.items.map((item) => {
-                  const unavailable = item.priceKobo === null;
-
-                  return (
-                    <li
-                      key={item.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '0.875rem',
-                        padding: '0.75rem',
-                        background: 'var(--sf-surface)',
-                        border: '1px solid var(--sf-border)',
-                        borderRadius: '1rem',
-                        opacity: unavailable ? 0.6 : 1,
-                      }}
-                    >
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          flex: '0 0 auto',
-                          width: '4.5rem',
-                          height: '4.5rem',
-                          borderRadius: '0.75rem',
-                          overflow: 'hidden',
-                          background: 'var(--sf-tint)',
-                        }}
-                      >
-                        {item.imageUrl !== null ? (
-                          <img
-                            src={item.imageUrl}
-                            alt=""
-                            width={144}
-                            height={144}
-                            loading="lazy"
-                            decoding="async"
-                            style={{
-                              width: '100%',
-                              height: '100%',
-                              objectFit: 'cover',
-                              display: 'block',
-                            }}
-                          />
-                        ) : (
-                          <span
-                            style={{
-                              display: 'grid',
-                              placeItems: 'center',
-                              width: '100%',
-                              height: '100%',
-                              fontFamily: 'var(--font-display), Georgia, serif',
-                              fontSize: '1.5rem',
-                              fontWeight: 700,
-                              color: 'var(--sf-primary)',
-                            }}
-                          >
-                            {(item.name[0] ?? '').toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>
-                          {item.name}
-                        </p>
-                        {item.description !== '' && (
-                          <p
-                            style={{
-                              margin: '0.1875rem 0 0',
-                              fontSize: '0.8125rem',
-                              color: 'var(--sf-text-muted)',
-                              lineHeight: 1.4,
-                            }}
-                          >
-                            {item.description}
-                          </p>
-                        )}
-                        <p
-                          style={{
-                            margin: '0.4375rem 0 0',
-                            fontSize: '0.9375rem',
-                            fontWeight: 700,
-                            color: 'var(--sf-accent)',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}
-                        </p>
-                      </div>
-
-                      {page.available && page.tables.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={goToPicker}
-                          disabled={unavailable}
-                          className="sf-focus"
-                          style={{
-                            flex: '0 0 auto',
-                            alignSelf: 'center',
-                            padding: '0.5rem 0.875rem',
-                            borderRadius: '0.625rem',
-                            border: '1px solid var(--sf-primary)',
-                            background: unavailable ? 'transparent' : 'var(--sf-primary)',
-                            color: unavailable ? 'var(--sf-text-muted)' : 'var(--sf-on-primary)',
-                            fontSize: '0.8125rem',
-                            fontWeight: 700,
-                            fontFamily: 'inherit',
-                            cursor: unavailable ? 'not-allowed' : 'pointer',
-                          }}
-                        >
-                          Order
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
+          <div
+            style={{
+              display: 'grid',
+              gap: '1rem',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(17rem, 1fr))',
+            }}
+          >
+            {page.venues.map((venue) => (
+              <VenueCardView key={venue.id} venue={venue} businessSlug={page.businessSlug} />
+            ))}
+          </div>
+        </section>
       )}
 
       <footer
@@ -285,5 +136,134 @@ export function LandingView({ page }: { page: LandingPage }) {
         Powered by <strong>Village Headmaster</strong>
       </footer>
     </main>
+  );
+}
+
+function VenueCardView({ venue, businessSlug }: { venue: VenueCard; businessSlug: string }) {
+  const kindLabel = VENUE_KIND_LABEL[venue.kind] ?? 'Venue';
+
+  return (
+    <article
+      style={{
+        background: 'var(--sf-surface)',
+        border: '1px solid var(--sf-border)',
+        borderRadius: '1.25rem',
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      {/* Photo, or a monogram tile when the owner has not set one. */}
+      <div
+        aria-hidden="true"
+        style={{
+          width: '100%',
+          aspectRatio: '16 / 9',
+          background: 'var(--sf-tint)',
+          overflow: 'hidden',
+        }}
+      >
+        {venue.coverImageUrl !== null ? (
+          <img
+            src={venue.coverImageUrl}
+            alt=""
+            width={640}
+            height={360}
+            loading="lazy"
+            decoding="async"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+        ) : (
+          <span
+            style={{
+              display: 'grid',
+              placeItems: 'center',
+              width: '100%',
+              height: '100%',
+              fontFamily: 'var(--font-display), Georgia, serif',
+              fontSize: '2.25rem',
+              fontWeight: 700,
+              color: 'var(--sf-primary)',
+            }}
+          >
+            {(venue.name[0] ?? '').toUpperCase()}
+          </span>
+        )}
+      </div>
+
+      <div style={{ padding: '0.875rem 1rem 1rem', display: 'grid', gap: '0.375rem', flex: 1 }}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: '0.625rem',
+            fontWeight: 700,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            color: 'var(--sf-accent)',
+          }}
+        >
+          {kindLabel}
+        </p>
+        <h3
+          style={{
+            margin: 0,
+            fontFamily: 'var(--font-display), Georgia, serif',
+            fontSize: '1.1875rem',
+            fontWeight: 700,
+            color: 'var(--sf-text)',
+          }}
+        >
+          {venue.name}
+        </h3>
+
+        {venue.description !== '' && (
+          <p
+            style={{
+              margin: '0.125rem 0 0',
+              fontSize: '0.8125rem',
+              lineHeight: 1.45,
+              color: 'var(--sf-text-muted)',
+            }}
+          >
+            {venue.description}
+          </p>
+        )}
+
+        {venue.featured.length > 0 && (
+          <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: 'var(--sf-text-muted)' }}>
+            {venue.featured
+              .map((item) =>
+                item.priceKobo === null ? item.name : `${item.name} ${formatNaira(item.priceKobo)}`,
+              )
+              .join('  ·  ')}
+          </p>
+        )}
+
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: 'var(--sf-text-muted)' }}>
+          {venue.openCount === 0
+            ? 'Not open for ordering right now'
+            : `${venue.openCount} ${venue.openCount === 1 ? 'spot' : 'spots'} open for ordering`}
+        </p>
+
+        <a
+          href={`/${businessSlug}/v/${venue.slug}`}
+          className="sf-focus"
+          style={{
+            display: 'block',
+            marginTop: '0.625rem',
+            padding: '0.75rem 1rem',
+            borderRadius: '0.75rem',
+            background: 'var(--sf-primary)',
+            color: 'var(--sf-on-primary)',
+            fontSize: '0.875rem',
+            fontWeight: 700,
+            textAlign: 'center',
+            textDecoration: 'none',
+          }}
+        >
+          See the {kindLabel.toLowerCase()} menu
+        </a>
+      </div>
+    </article>
   );
 }

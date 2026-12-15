@@ -36,6 +36,10 @@ export interface VenueView {
   readonly name: string;
   readonly kind: VenueKind;
   readonly isActive: boolean;
+  /** URL segment for this venue's own page: /<business>/v/<slug>. */
+  readonly slug: string | null;
+  readonly description: string;
+  readonly coverImageUrl: string | null;
   readonly points: readonly ServicePointView[];
 }
 
@@ -116,6 +120,12 @@ function VenueCard({ venue }: { venue: VenueView }) {
             {venue.points.length} {venue.points.length === 1 ? 'point' : 'points'}
             {venue.points.length > 0 && ` · ${openCount} open for ordering`}
           </p>
+          {venue.slug !== null && (
+            <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+              Venue page:{' '}
+              <code style={{ fontFamily: 'ui-monospace, monospace' }}>/v/{venue.slug}</code>
+            </p>
+          )}
         </div>
         <button type="button" onClick={() => setAdding((value) => !value)} style={secondaryButtonStyle}>
           {adding ? 'Cancel' : 'Add table / room'}
@@ -305,6 +315,61 @@ function NewVenueForm({ onDone }: { onDone: () => void }) {
             ))}
           </select>
         </div>
+      </div>
+
+      {/*
+        The address segment for this venue's own page: /<business>/v/<slug>. Optional; when
+        left blank the server derives one from the name. Shown because an owner may want
+        "restaurant" rather than the automatic "main-restaurant".
+      */}
+      <div style={{ display: 'grid', gap: '0.25rem' }}>
+        <label htmlFor="venue-slug" style={labelStyle}>
+          Web address <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+        </label>
+        <input
+          id="venue-slug"
+          name="slug"
+          placeholder="restaurant"
+          aria-describedby="venue-slug-hint"
+          style={inputStyle(Boolean(state.fieldErrors['slug']))}
+        />
+        <p id="venue-slug-hint" style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>
+          Lowercase letters, numbers and hyphens. Left blank, it is made from the name.
+        </p>
+        {state.fieldErrors['slug'] !== undefined && <p style={errorStyle}>{state.fieldErrors['slug']}</p>}
+      </div>
+
+      <div style={{ display: 'grid', gap: '0.25rem' }}>
+        <label htmlFor="venue-description" style={labelStyle}>
+          About this venue <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+        </label>
+        <textarea
+          id="venue-description"
+          name="description"
+          rows={2}
+          maxLength={280}
+          placeholder="Smoky grills and cold drinks, served all day."
+          style={{ ...inputStyle(Boolean(state.fieldErrors['description'])), resize: 'vertical' }}
+        />
+        {state.fieldErrors['description'] !== undefined && (
+          <p style={errorStyle}>{state.fieldErrors['description']}</p>
+        )}
+      </div>
+
+      <div style={{ display: 'grid', gap: '0.25rem' }}>
+        <label htmlFor="venue-cover" style={labelStyle}>
+          Cover photo <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+        </label>
+        <input
+          id="venue-cover"
+          name="coverImageUrl"
+          inputMode="url"
+          placeholder="https://example.com/restaurant.jpg"
+          style={inputStyle(Boolean(state.fieldErrors['coverImageUrl']))}
+        />
+        {state.fieldErrors['coverImageUrl'] !== undefined && (
+          <p style={errorStyle}>{state.fieldErrors['coverImageUrl']}</p>
+        )}
       </div>
 
       <div style={{ display: 'flex', gap: '0.5rem' }}>
