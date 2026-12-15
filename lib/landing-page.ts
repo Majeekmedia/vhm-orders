@@ -27,6 +27,7 @@
 
 import { getServiceClient } from './supabase';
 import { loadMenu, type CustomerMenuCategory } from './customer-menu';
+import { flattenCategoryItems } from './menu-tree';
 
 /** A table a guest can choose from the landing page or a venue page. */
 export interface SelectableTable {
@@ -306,8 +307,7 @@ export async function loadLandingPage(slug: string): Promise<LandingPage | null>
 
   for (const venue of venues) {
     const menu = await loadMenu(business.id, venue.id);
-    const featured: LandingFeaturedItem[] = menu
-      .flatMap((category) => category.items)
+    const featured: LandingFeaturedItem[] = flattenCategoryItems(menu)
       .filter((item) => item.isFeatured)
       .slice(0, 4)
       .map((item) => ({

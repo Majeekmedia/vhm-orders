@@ -184,3 +184,25 @@ export function IconMenuBook({ size }: IconProps) {
     </Svg>
   );
 }
+
+/** A list - rows with a bullet. The list view toggle. */
+export function IconList({ size }: IconProps) {
+  return (
+    <Svg size={size}>
+      <path d="M8 6h12M8 12h12M8 18h12" />
+      <path d="M4 6h.01M4 12h.01M4 18h.01" />
+    </Svg>
+  );
+}
+
+/** A 2x2 grid - the grid view toggle. */
+export function IconGrid({ size }: IconProps) {
+  return (
+    <Svg size={size}>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+    </Svg>
+  );
+}

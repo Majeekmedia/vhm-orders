@@ -37,9 +37,25 @@ const body = Karla({
   variable: '--font-body',
 });
 
+/**
+ * The horizontal gutter for the whole customer surface.
+ *
+ * One value, one variable: every section - hero, chips, list, grid, featured rail, sheets
+ * - aligns to it, so nothing can drift to a different edge and look misaligned. 16px is
+ * the phone-standard margin; the client asked for the featured cards to move in from the
+ * edge and the rest to come slightly closer, and this is the value both meet at.
+ */
+const GUTTER = '1rem';
+
 export default function StorefrontLayout({ children }: { children: ReactNode }) {
   return (
-    <div className={`${display.variable} ${body.variable}`} style={{ minHeight: '100vh' }}>
+    <div
+      className={`${display.variable} ${body.variable}`}
+      style={{
+        minHeight: '100vh',
+        ['--sf-gutter' as string]: GUTTER,
+      }}
+    >
       {/* Scoped, because a console page must never inherit a serif or a rounded button. */}
       <style>{`
         .sf-focus:focus-visible {
@@ -58,22 +74,18 @@ export default function StorefrontLayout({ children }: { children: ReactNode }) 
           display: none;
         }
         /*
-          The dish grid is 2-up on a phone, which is where a menu is read. On a wider
-          screen two columns would stretch a card past comfortable reading width, so the
-          grid gains columns rather than stretching the cards.
+          The dish grid is 2-up on a phone. Above that it adds COLUMNS rather than
+          stretching cards: a grid card is a thumbnail plus a name, and a thumbnail that
+          grows to a third of a desktop screen is no longer a thumbnail. auto-fill with a
+          fixed minimum is what caps the card size regardless of viewport.
         */
-        @media (min-width: 640px) {
+        @media (min-width: 40rem) {
           .sf-grid {
-            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)) !important;
           }
         }
-        /*
-          On a desktop, 4 columns across a wide monitor would still stretch. Cap the
-          grid's own width and centre it rather than letting it sprawl edge to edge.
-        */
-        @media (min-width: 1024px) {
+        @media (min-width: 64rem) {
           .sf-grid {
-            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
             max-width: 72rem;
             margin-inline: auto !important;
           }

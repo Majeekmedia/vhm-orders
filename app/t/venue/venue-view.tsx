@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 /**
  * One venue's own page (FR-009a).
@@ -23,6 +23,8 @@
 import { useMemo } from 'react';
 import { formatNaira } from '@/lib/money';
 import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
+import { flattenCategoryItems } from '@/lib/menu-tree';
+import type { CustomerMenuItem } from '@/lib/customer-menu';
 import { Hero } from '../[token]/hero';
 import { TablePicker } from '../landing/table-picker';
 import type { VenuePage } from '@/lib/landing-page';
@@ -63,7 +65,7 @@ export function VenueView({ page }: { page: VenuePage }) {
    */
   const eyebrow = page.venue.name.toLowerCase() === kindLabel.toLowerCase() ? '' : kindLabel;
 
-  const itemCount = page.categories.reduce((sum, category) => sum + category.items.length, 0);
+  const itemCount = flattenCategoryItems(page.categories).length;
 
   return (
     <main
@@ -96,7 +98,7 @@ export function VenueView({ page }: { page: VenuePage }) {
           paddingTop: '1.5rem',
         }}
       >
-        <div style={{ padding: '0 1.25rem' }}>
+        <div style={{ padding: '0 var(--sf-gutter)' }}>
           <a
             href={`/${page.businessSlug}`}
             className="sf-focus"
@@ -121,7 +123,7 @@ export function VenueView({ page }: { page: VenuePage }) {
         <div
           role="status"
           style={{
-            margin: '1rem 1.25rem 0',
+            margin: '1rem var(--sf-gutter) 0',
             padding: '1rem',
             borderRadius: '0.75rem',
             background: 'var(--sf-tint)',
@@ -137,7 +139,7 @@ export function VenueView({ page }: { page: VenuePage }) {
       )}
 
       {page.categories.length > 0 && (
-        <div style={{ padding: '1.5rem 1.25rem 4rem' }}>
+        <div style={{ padding: '1.5rem var(--sf-gutter) 4rem' }}>
           <h2
             style={{
               margin: '0 0 1rem',
@@ -173,115 +175,44 @@ export function VenueView({ page }: { page: VenuePage }) {
                 {category.name}
               </h3>
 
-              <ul
-                style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}
-              >
-                {category.items.map((item) => {
-                  const unavailable = item.priceKobo === null;
-                  return (
-                    <li
-                      key={item.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '0.875rem',
-                        padding: '0.75rem',
-                        background: 'var(--sf-surface)',
-                        border: '1px solid var(--sf-border)',
-                        borderRadius: '1rem',
-                        opacity: unavailable ? 0.6 : 1,
-                      }}
-                    >
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          flex: '0 0 auto',
-                          width: '4.5rem',
-                          height: '4.5rem',
-                          borderRadius: '0.75rem',
-                          overflow: 'hidden',
-                          background: 'var(--sf-tint)',
-                        }}
-                      >
-                        {item.imageUrl !== null ? (
-                          <img
-                            src={item.imageUrl}
-                            alt=""
-                            width={144}
-                            height={144}
-                            loading="lazy"
-                            decoding="async"
-                            style={{
-                              width: '100%',
-                              height: '100%',
-                              objectFit: 'cover',
-                              display: 'block',
-                            }}
-                          />
-                        ) : (
-                          <span
-                            style={{
-                              display: 'grid',
-                              placeItems: 'center',
-                              width: '100%',
-                              height: '100%',
-                              fontFamily: 'var(--font-display), Georgia, serif',
-                              fontSize: '1.5rem',
-                              fontWeight: 700,
-                              color: 'var(--sf-primary)',
-                            }}
-                          >
-                            {(item.name[0] ?? '').toUpperCase()}
-                          </span>
-                        )}
-                      </div>
+              {/*
+                A parent category may hold its own dishes AND sub-categories (Drinks >
+                Alcoholic). Its own dishes are listed first, then each child under its own
+                heading, so nothing is hidden behind a heading with no dishes under it.
+              */}
+              {category.items.length > 0 && (
+                <ul
+                  style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}
+                >
+                  {category.items.map((item) => (
+                    <VenueDish key={item.id} item={item} />
+                  ))}
+                </ul>
+              )}
 
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>
-                          {item.name}
-                        </p>
-                        {item.tags.length > 0 && (
-                          <p
-                            style={{
-                              margin: '0.25rem 0 0',
-                              fontSize: '0.625rem',
-                              fontWeight: 700,
-                              letterSpacing: '0.08em',
-                              textTransform: 'uppercase',
-                              color: 'var(--sf-accent)',
-                            }}
-                          >
-                            {item.tags.join(' / ')}
-                          </p>
-                        )}
-                        {item.description !== '' && (
-                          <p
-                            style={{
-                              margin: '0.1875rem 0 0',
-                              fontSize: '0.8125rem',
-                              color: 'var(--sf-text-muted)',
-                              lineHeight: 1.4,
-                            }}
-                          >
-                            {item.description}
-                          </p>
-                        )}
-                        <p
-                          style={{
-                            margin: '0.4375rem 0 0',
-                            fontSize: '0.9375rem',
-                            fontWeight: 700,
-                            color: 'var(--sf-accent)',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              {(category.children ?? []).map((child) => (
+                <div key={child.id} style={{ marginTop: '1.25rem' }}>
+                  <h4
+                    style={{
+                      margin: '0 0 0.5rem',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.14em',
+                      textTransform: 'uppercase',
+                      color: 'var(--sf-text-muted)',
+                    }}
+                  >
+                    {child.name}
+                  </h4>
+                  <ul
+                    style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}
+                  >
+                    {child.items.map((item) => (
+                      <VenueDish key={item.id} item={item} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </section>
           ))}
         </div>
@@ -289,7 +220,7 @@ export function VenueView({ page }: { page: VenuePage }) {
 
       <footer
         style={{
-          padding: '1.5rem 1.25rem 2.5rem',
+          padding: '1.5rem var(--sf-gutter) 2.5rem',
           borderTop: '1px solid var(--sf-border)',
           fontSize: '0.75rem',
           color: 'var(--sf-text-muted)',
@@ -303,5 +234,111 @@ export function VenueView({ page }: { page: VenuePage }) {
         Powered by <strong>Village Headmaster</strong>
       </footer>
     </main>
+  );
+}
+
+/**
+ * One dish on the venue page.
+ *
+ * Extracted so a parent category and each of its sub-categories render dishes with
+ * exactly the same markup - the alternative was the item list duplicated per nesting
+ * level, which is how two levels end up looking different.
+ */
+function VenueDish({ item }: { item: CustomerMenuItem }) {
+  const unavailable = item.priceKobo === null;
+
+  return (
+    <li
+      style={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: '0.875rem',
+        padding: '0.75rem',
+        background: 'var(--sf-surface)',
+        border: '1px solid var(--sf-border)',
+        borderRadius: '1rem',
+        opacity: unavailable ? 0.6 : 1,
+      }}
+    >
+      <div
+        aria-hidden="true"
+        style={{
+          flex: '0 0 auto',
+          width: '4.5rem',
+          height: '4.5rem',
+          borderRadius: '0.75rem',
+          overflow: 'hidden',
+          background: 'var(--sf-tint)',
+        }}
+      >
+        {item.imageUrl !== null ? (
+          <img
+            src={item.imageUrl}
+            alt=""
+            width={144}
+            height={144}
+            loading="lazy"
+            decoding="async"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+        ) : (
+          <span
+            style={{
+              display: 'grid',
+              placeItems: 'center',
+              width: '100%',
+              height: '100%',
+              fontFamily: 'var(--font-display), Georgia, serif',
+              fontSize: '1.5rem',
+              fontWeight: 700,
+              color: 'var(--sf-primary)',
+            }}
+          >
+            {(item.name[0] ?? '').toUpperCase()}
+          </span>
+        )}
+      </div>
+
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>{item.name}</p>
+        {item.tags.length > 0 && (
+          <p
+            style={{
+              margin: '0.25rem 0 0',
+              fontSize: '0.625rem',
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: 'var(--sf-accent)',
+            }}
+          >
+            {item.tags.join(' / ')}
+          </p>
+        )}
+        {item.description !== '' && (
+          <p
+            style={{
+              margin: '0.1875rem 0 0',
+              fontSize: '0.8125rem',
+              color: 'var(--sf-text-muted)',
+              lineHeight: 1.4,
+            }}
+          >
+            {item.description}
+          </p>
+        )}
+        <p
+          style={{
+            margin: '0.4375rem 0 0',
+            fontSize: '0.9375rem',
+            fontWeight: 700,
+            color: 'var(--sf-accent)',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}
+        </p>
+      </div>
+    </li>
   );
 }

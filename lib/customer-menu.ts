@@ -20,6 +20,7 @@
 
 import { getServiceClient } from './supabase';
 import { findJoinableBill } from './sessions';
+import { buildCategoryTree, pruneEmptyCategories } from './menu-tree';
 import {
   resolveAvailability,
   type CatalogueItem,
@@ -67,7 +68,16 @@ export interface CustomerMenuItem {
 export interface CustomerMenuCategory {
   readonly id: string;
   readonly name: string;
+  /**
+   * The parent category when this is a sub-category (Drinks > Alcoholic), else null.
+   *
+   * Retrieved from the row so the customer menu can nest chips one level, and so the
+   * console and staff screens can indent. One level only - the database refuses deeper.
+   */
+  readonly parentId: string | null;
   readonly items: readonly CustomerMenuItem[];
+  /** Sub-categories, in menu order. Empty for a leaf or a flat menu. */
+  readonly children: readonly CustomerMenuCategory[];
 }
 
 export interface CustomerMenu {
@@ -263,11 +273,11 @@ export async function loadMenu(
   const [{ data: categories }, { data: itemRows }, { data: overrideRows }] = await Promise.all([
     supabase
       .from('menu_categories')
-      .select('id, name, status, sort_order')
+      .select('id, name, status, sort_order, parent_id')
       .eq('business_id', businessId)
       .neq('status', 'archived')
       .order('sort_order')
-      .returns<{ id: string; name: string; status: 'active' | 'hidden' | 'archived'; sort_order: number }[]>(),
+      .returns<{ id: string; name: string; status: 'active' | 'hidden' | 'archived'; sort_order: number; parent_id: string | null }[]>(),
     supabase
       .from('menu_items')
       .select(
@@ -472,13 +482,29 @@ export async function loadMenu(
    * empty. Closing "Breakfast" at 11am should remove it, not leave a heading with
    * nothing under it — and its items are already marked unavailable by the resolver, so
    * omitting the heading loses no safety.
+   *
+   * Nesting is applied after the filter, so a sub-category whose parent is hidden is
+   * promoted to top level by `buildCategoryTree` rather than disappearing with its
+   * parent. Its items were already marked unavailable above.
    */
-  return (categories ?? [])
-    .filter((category) => category.status === 'active')
-    .map((category) => ({
+  const active = (categories ?? []).filter((category) => category.status === 'active');
+
+  const tree = buildCategoryTree(
+    active.map((category) => ({
       id: category.id,
       name: category.name,
+      parentId: category.parent_id,
       items: itemsByCategory.get(category.id) ?? [],
-    }))
-    .filter((category) => category.items.length > 0);
+    })),
+  );
+
+  return pruneEmptyCategories(tree).map(function toMenuCategory(node): CustomerMenuCategory {
+    return {
+      id: node.id,
+      name: node.name,
+      parentId: node.parentId,
+      items: node.items,
+      children: node.children.map(toMenuCategory),
+    };
+  });
 }

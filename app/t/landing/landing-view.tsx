@@ -158,7 +158,7 @@ export function LandingView({ page }: { page: LandingPage }) {
           <div
             role="status"
             style={{
-              margin: '0 1.25rem 1rem',
+              margin: '0 var(--sf-gutter) 1rem',
               padding: '1rem',
               borderRadius: '0.75rem',
               background: 'var(--sf-tint)',
@@ -172,7 +172,7 @@ export function LandingView({ page }: { page: LandingPage }) {
         {page.available && page.venues.length === 0 && (
           <p
             style={{
-              margin: '0 1.25rem 1rem',
+              margin: '0 var(--sf-gutter) 1rem',
               fontSize: '0.9375rem',
               color: 'var(--sf-text-muted)',
               textAlign: 'center',
@@ -189,7 +189,7 @@ export function LandingView({ page }: { page: LandingPage }) {
               style={{
                 display: 'flex',
                 gap: '0.875rem',
-                padding: '0 1.25rem',
+                padding: '0 var(--sf-gutter)',
                 overflowX: 'auto',
                 overscrollBehaviorX: 'contain',
                 WebkitOverflowScrolling: 'touch',
@@ -259,7 +259,7 @@ export function LandingView({ page }: { page: LandingPage }) {
 
       <footer
         style={{
-          padding: '1.5rem 1.25rem 2.5rem',
+          padding: '1.5rem var(--sf-gutter) 2.5rem',
           borderTop: '1px solid var(--sf-border)',
           fontSize: '0.75rem',
           color: 'var(--sf-text-muted)',
@@ -296,7 +296,7 @@ function VenueFeaturedSection({
           alignItems: 'baseline',
           justifyContent: 'space-between',
           gap: '0.75rem',
-          padding: '0 1.25rem',
+          padding: '0 var(--sf-gutter)',
           marginBottom: '0.625rem',
         }}
       >
@@ -350,7 +350,7 @@ function VenueFeaturedSection({
         <p
           style={{
             margin: '0 0 0.875rem',
-            padding: '0 1.25rem',
+            padding: '0 var(--sf-gutter)',
             fontSize: '0.875rem',
             lineHeight: 1.5,
             color: 'var(--sf-text-muted)',
@@ -370,13 +370,14 @@ function VenueFeaturedSection({
           className="sf-rail"
           style={{
             margin: 0,
-            padding: '0 1.25rem 0.5rem',
+            padding: '0 var(--sf-gutter) 0.5rem',
             listStyle: 'none',
             display: 'flex',
             gap: '0.75rem',
             overflowX: 'auto',
             overscrollBehaviorX: 'contain',
             scrollSnapType: 'x proximity',
+            scrollPaddingInline: 'var(--sf-gutter)',
             WebkitOverflowScrolling: 'touch',
             scrollbarWidth: 'none',
           }}
@@ -394,7 +395,7 @@ function VenueFeaturedSection({
         <p
           style={{
             margin: '0 0 0.5rem',
-            padding: '0 1.25rem',
+            padding: '0 var(--sf-gutter)',
             fontSize: '0.8125rem',
             color: 'var(--sf-text-muted)',
           }}

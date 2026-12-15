@@ -42,7 +42,11 @@ export interface MenuCategoryView {
   readonly id: string;
   readonly name: string;
   readonly status: 'active' | 'hidden' | 'archived';
+  /** Parent category id when this is a sub-category (Drinks > Alcoholic), else null. */
+  readonly parentId?: string | null;
   readonly items: readonly MenuItemView[];
+  /** Sub-categories, in menu order. Absent or empty means a leaf. */
+  readonly children?: readonly MenuCategoryView[];
 }
 
 export interface MenuStation {
@@ -61,7 +65,23 @@ export function MenuManager({
 }) {
   const [showNewCategory, setShowNewCategory] = useState(categories.length === 0);
 
-  const itemCount = categories.reduce((sum, category) => sum + category.items.length, 0);
+  const countItems = (list: readonly MenuCategoryView[]): number =>
+    list.reduce(
+      (sum, category) =>
+        sum + category.items.length + countItems(category.children ?? []),
+      0,
+    );
+  const countCategories = (list: readonly MenuCategoryView[]): number =>
+    list.reduce((sum, category) => sum + 1 + countCategories(category.children ?? []), 0);
+
+  const itemCount = countItems(categories);
+  const categoryCount = countCategories(categories);
+
+  /*
+   * Only top-level categories can be a parent, because the database allows one level
+   * only. Offering a sub-category in this list would invite a save the trigger refuses.
+   */
+  const parentOptions = categories.map((category) => ({ id: category.id, name: category.name }));
 
   return (
     <div style={{ display: 'grid', gap: '2rem' }}>
@@ -78,7 +98,7 @@ export function MenuManager({
           <h2 style={{ margin: 0, fontSize: '1.125rem' }}>
             Categories and items
             <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
-              {categories.length} categories · {itemCount} items
+              {categoryCount} categories · {itemCount} items
             </span>
           </h2>
           {canEdit && !showNewCategory && (
@@ -92,7 +112,12 @@ export function MenuManager({
           )}
         </div>
 
-        {showNewCategory && canEdit && <NewCategoryForm onDone={() => setShowNewCategory(false)} />}
+        {showNewCategory && canEdit && (
+          <NewCategoryForm
+            parents={parentOptions}
+            onDone={() => setShowNewCategory(false)}
+          />
+        )}
 
         {categories.length === 0 && !showNewCategory && (
           <p style={{ fontSize: '0.875rem', color: '#475569' }}>
@@ -103,14 +128,39 @@ export function MenuManager({
 
         <div style={{ display: 'grid', gap: '1rem', marginTop: '1rem' }}>
           {categories.map((category, index) => (
-            <CategorySection
-              key={category.id}
-              category={category}
-              stations={stations}
-              canEdit={canEdit}
-              isFirst={index === 0}
-              isLast={index === categories.length - 1}
-            />
+            <div key={category.id} style={{ display: 'grid', gap: '0.75rem' }}>
+              <CategorySection
+                category={category}
+                stations={stations}
+                canEdit={canEdit}
+                isFirst={index === 0}
+                isLast={index === categories.length - 1}
+              />
+
+              {/* Sub-categories, indented under their parent so the hierarchy reads. */}
+              {(category.children ?? []).length > 0 && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gap: '0.75rem',
+                    marginLeft: '1.25rem',
+                    paddingLeft: '0.75rem',
+                    borderLeft: '2px solid #e2e8f0',
+                  }}
+                >
+                  {(category.children ?? []).map((child) => (
+                    <CategorySection
+                      key={child.id}
+                      category={child}
+                      stations={stations}
+                      canEdit={canEdit}
+                      isFirst
+                      isLast
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           ))}
         </div>
       </section>
@@ -287,7 +337,14 @@ function ItemRow({ item, canEdit }: { item: MenuItemView; canEdit: boolean }) {
   );
 }
 
-function NewCategoryForm({ onDone }: { onDone: () => void }) {
+function NewCategoryForm({
+  onDone,
+  parents,
+}: {
+  onDone: () => void;
+  /** Top-level categories that could be the parent of the new category. */
+  parents: readonly { readonly id: string; readonly name: string }[];
+}) {
   const [state, action, pending] = useActionState(createCategoryAction, initialMenuState);
 
   // Collapse the form after a successful save. In an effect, not during render:
@@ -329,6 +386,36 @@ function NewCategoryForm({ onDone }: { onDone: () => void }) {
           </p>
         )}
       </div>
+
+      {/*
+        Parent category. Empty means top level. Only top-level categories are offered,
+        because the database allows one level of nesting and a sub-category listed here
+        would produce a save the trigger refuses.
+      */}
+      {parents.length > 0 && (
+        <div style={{ flex: '1 1 12rem', display: 'grid', gap: '0.25rem' }}>
+          <label htmlFor="new-category-parent" style={labelStyle}>
+            Parent category <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+          </label>
+          <select
+            id="new-category-parent"
+            name="parentId"
+            defaultValue=""
+            style={inputStyle(Boolean(state.fieldErrors['parentId']))}
+          >
+            <option value="">None - top-level category</option>
+            {parents.map((parent) => (
+              <option key={parent.id} value={parent.id}>
+                {parent.name}
+              </option>
+            ))}
+          </select>
+          {state.fieldErrors['parentId'] !== undefined && (
+            <p style={errorStyle}>{state.fieldErrors['parentId']}</p>
+          )}
+        </div>
+      )}
+
       <div style={{ display: 'flex', gap: '0.5rem', paddingTop: '1.25rem' }}>
         <button type="submit" disabled={pending} style={primaryButtonStyle}>
           {pending ? 'Adding…' : 'Add'}

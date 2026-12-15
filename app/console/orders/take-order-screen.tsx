@@ -61,6 +61,13 @@ export interface TakeOrderCategory {
   readonly id: string;
   readonly name: string;
   readonly items: readonly TakeOrderItem[];
+  /**
+   * 0 for a top-level category, 1 for a sub-category (Drinks > Alcoholic).
+   *
+   * The waiter screen is a flat list of sections, so the depth is what indents a
+   * sub-category under its parent instead of promoting it to a peer.
+   */
+  readonly depth?: number;
 }
 
 interface BasketLine {
@@ -282,8 +289,17 @@ export function TakeOrder({
 
       <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {categories.map((category) => (
-          <section key={category.id}>
-            <h3 style={{ margin: '0 0 0.5rem', fontSize: '0.9375rem', color: '#0f172a' }}>
+          <section key={category.id} style={{ marginLeft: (category.depth ?? 0) > 0 ? '1.25rem' : 0 }}>
+            <h3
+              style={{
+                margin: '0 0 0.5rem',
+                fontSize: (category.depth ?? 0) > 0 ? '0.8125rem' : '0.9375rem',
+                fontWeight: (category.depth ?? 0) > 0 ? 600 : 700,
+                color: (category.depth ?? 0) > 0 ? '#64748b' : '#0f172a',
+                letterSpacing: (category.depth ?? 0) > 0 ? '0.1em' : undefined,
+                textTransform: (category.depth ?? 0) > 0 ? 'uppercase' : undefined,
+              }}
+            >
               {category.name}
             </h3>
             <ul

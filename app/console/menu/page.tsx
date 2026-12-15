@@ -26,6 +26,7 @@ interface CategoryRow {
   name: string;
   status: 'active' | 'hidden' | 'archived';
   sort_order: number;
+  parent_id: string | null;
 }
 
 interface ItemRow {
@@ -58,7 +59,7 @@ export default async function MenuPage() {
   const [{ data: categories }, { data: items }, { data: stations }] = await Promise.all([
     supabase
       .from('menu_categories')
-      .select('id, name, status, sort_order')
+      .select('id, name, status, sort_order, parent_id')
       .eq('business_id', business.id)
       .neq('status', 'archived')
       .order('sort_order')
@@ -104,12 +105,43 @@ export default async function MenuPage() {
     else itemsByCategory.set(item.category_id, [view]);
   }
 
-  const categoryViews: MenuCategoryView[] = (categories ?? []).map((category) => ({
-    id: category.id,
-    name: category.name,
-    status: category.status,
-    items: itemsByCategory.get(category.id) ?? [],
-  }));
+  const rows = categories ?? [];
+  const categoryViews: MenuCategoryView[] = rows
+    .filter((category) => category.parent_id === null)
+    .map((category) => ({
+      id: category.id,
+      name: category.name,
+      status: category.status,
+      items: itemsByCategory.get(category.id) ?? [],
+      children: rows
+        .filter((child) => child.parent_id === category.id)
+        .map((child) => ({
+          id: child.id,
+          name: child.name,
+          status: child.status,
+          items: itemsByCategory.get(child.id) ?? [],
+          children: [],
+        })),
+    }));
+
+  /*
+   * A sub-category whose parent is archived or missing must still be reachable in the
+   * editor, otherwise its dishes would be editable only by SQL. It is promoted to top
+   * level, the same rule the customer loader applies.
+   */
+  const topIds = new Set(categoryViews.map((category) => category.id));
+  for (const category of rows) {
+    if (category.parent_id === null) continue;
+    if (rows.some((row) => row.id === category.parent_id)) continue;
+    if (topIds.has(category.id)) continue;
+    categoryViews.push({
+      id: category.id,
+      name: category.name,
+      status: category.status,
+      items: itemsByCategory.get(category.id) ?? [],
+      children: [],
+    });
+  }
 
   const noStations = stationList.length === 0;
 

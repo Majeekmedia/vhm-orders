@@ -86,16 +86,55 @@ export async function createCategoryAction(
   if (!guardResult.ok) return guardResult.state;
 
   const name = String(formData.get('name') ?? '').trim();
+  const parentRaw = String(formData.get('parentId') ?? '').trim();
   const errors: Record<string, string> = {};
 
   if (name.length === 0) errors['name'] = 'A category name is required.';
   if (name.length > 80) errors['name'] = 'Category name must be 80 characters or fewer.';
+
+  let parentId: string | null = null;
+  if (parentRaw !== '') {
+    if (!/^[0-9a-f-]{36}$/i.test(parentRaw)) {
+      errors['parentId'] = 'Choose a parent category.';
+    } else {
+      parentId = parentRaw;
+    }
+  }
 
   if (Object.keys(errors).length > 0) {
     return { status: 'error', message: 'Nothing was saved.', fieldErrors: errors };
   }
 
   const supabase = getServiceClient();
+
+  /*
+   * The parent must belong to this business and be top-level. The database trigger
+   * enforces both, but checking here turns a constraint violation into a readable
+   * message instead of a crash.
+   */
+  if (parentId !== null) {
+    const { data: parent } = await supabase
+      .from('menu_categories')
+      .select('id, parent_id')
+      .eq('id', parentId)
+      .eq('business_id', guardResult.businessId)
+      .maybeSingle<{ id: string; parent_id: string | null }>();
+
+    if (!parent) {
+      return {
+        status: 'error',
+        message: 'That parent category does not exist.',
+        fieldErrors: { parentId: 'Choose a parent category.' },
+      };
+    }
+    if (parent.parent_id !== null) {
+      return {
+        status: 'error',
+        message: 'Categories can only be nested one level deep.',
+        fieldErrors: { parentId: 'Choose a top-level category as the parent.' },
+      };
+    }
+  }
 
   // Append to the end rather than guessing a sort_order: a new category appearing in
   // the middle of a menu reorders a manager's work without them asking.
@@ -110,6 +149,7 @@ export async function createCategoryAction(
   const { error } = await supabase.from('menu_categories').insert({
     business_id: guardResult.businessId,
     name,
+    parent_id: parentId,
     sort_order: (last?.sort_order ?? -1) + 1,
   });
 

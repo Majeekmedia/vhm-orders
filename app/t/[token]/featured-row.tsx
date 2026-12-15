@@ -37,7 +37,7 @@ export function FeaturedRow({
           display: 'flex',
           alignItems: 'baseline',
           justifyContent: 'space-between',
-          padding: '0 1.25rem',
+          padding: '0 var(--sf-gutter)',
           marginBottom: '0.75rem',
         }}
       >
@@ -58,15 +58,25 @@ export function FeaturedRow({
       </div>
 
       <ul
+        /*
+         * `scrollPaddingInline` is what keeps the first card aligned with everything else.
+         *
+         * Without it the browser snaps the first card to the scrollport's edge and
+         * discards the list's own left padding, so the card sits ~16px further left than
+         * the heading above it and the menu below it - which is exactly what the client
+         * saw. With it, the snap target is the padded edge, so the gutter survives a
+         * scroll.
+         */
         style={{
           margin: 0,
-          padding: '0 1.25rem 0.5rem',
+          padding: '0 var(--sf-gutter) 0.5rem',
           listStyle: 'none',
           display: 'flex',
           gap: '0.75rem',
           overflowX: 'auto',
           overscrollBehaviorX: 'contain',
           scrollSnapType: 'x proximity',
+          scrollPaddingInline: 'var(--sf-gutter)',
           WebkitOverflowScrolling: 'touch',
           scrollbarWidth: 'none',
         }}

@@ -33,11 +33,18 @@
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { formatNaira } from '@/lib/money';
 import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
+import { flattenCategoryItems, flattenCategories, selectCategoryItems } from '@/lib/menu-tree';
 import { placeOrderAction, initialCheckoutState } from './actions';
 import { Hero } from './hero';
 import { FeaturedRow } from './featured-row';
 import type { FeaturedItemView } from './featured-row.types';
-import { IconChevronLeft, IconMinus, IconPlus } from '../parts/icons';
+import {
+  IconChevronLeft,
+  IconGrid,
+  IconList,
+  IconMinus,
+  IconPlus,
+} from '../parts/icons';
 
 interface MenuVariant {
   readonly id: string;
@@ -79,10 +86,20 @@ interface MenuItem {
   readonly modifierGroups: readonly MenuModifierGroup[];
 }
 
+/**
+ * The category shape the menu loader hands down. Mirrors `CustomerMenuCategory`.
+ *
+ * `parentId` and `children` are REQUIRED (not optional) so this component can use the
+ * shared tree helpers directly, and so "absent" never means "forgot to load it".
+ */
 interface MenuCategory {
   readonly id: string;
   readonly name: string;
+  /** The parent category when this is a sub-category (Drinks > Alcoholic), else null. */
+  readonly parentId: string | null;
   readonly items: readonly MenuItem[];
+  /** Sub-categories, in menu order. Empty means a leaf. */
+  readonly children: readonly MenuCategory[];
 }
 
 export interface CustomerOrderProps {
@@ -174,8 +191,18 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
   const [configuring, setConfiguring] = useState<MenuItem | null>(null);
   /** The dish whose detail sheet is open, if any. */
   const [viewing, setViewing] = useState<MenuItem | null>(null);
-  /** `null` means "All". Otherwise the id of the chosen category. */
+  /** The chosen top-level chip. `null` means "All". */
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  /** The chosen sub-chip under `activeCategory`. `null` means "all of this parent". */
+  const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
+  /**
+   * List or grid. LIST IS THE DEFAULT.
+   *
+   * The client asked for the list first: it is one tappable line per dish with a
+   * readable description and price, which is what someone standing at a table wants.
+   * The grid is the photo-led view a guest switches to when browsing.
+   */
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [showBasket, setShowBasket] = useState(false);
   /**
    * The token for the bill this browser opened, remembered per QR sticky.
@@ -246,25 +273,55 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
 
   /** Flatten every dish once, so the featured row, the chips and the grid share one list. */
   const allItems = useMemo(
-    () => menu.categories.flatMap((category) => category.items),
+    () => flattenCategoryItems(menu.categories),
     [menu.categories],
   );
 
-  /*
-   * Categories that actually contain something. A chip leading to an empty grid is a dead
-   * end, so a category with nothing available is not offered as a filter.
+  /** Every category, flat and in menu order, including sub-categories. */
+  const allCategories = useMemo(
+    () => flattenCategories(menu.categories).map((entry) => entry.node),
+    [menu.categories],
+  );
+
+  /** Top-level chips only. Sub-categories appear as a second row under the active parent. */
+  const topCategories = useMemo(
+    () =>
+      menu.categories.filter(
+        (category) => category.items.length > 0 || category.children.length > 0,
+      ),
+    [menu.categories],
+  );
+
+  /** The chosen top-level category, or null for "All". */
+  const chosenCategory = useMemo(
+    () =>
+      activeCategory === null
+        ? null
+        : allCategories.find((category) => category.id === activeCategory) ?? null,
+    [activeCategory, allCategories],
+  );
+
+  /**
+   * The sub-chips under the chosen top-level category.
+   *
+   * Empty for a leaf category - a second chip row with nothing under it would be a
+   * confusing empty control. Only children that actually hold dishes get a chip.
    */
-  const categories = useMemo(
-    () => menu.categories.filter((category) => category.items.length > 0),
-    [menu.categories],
+  const subCategories = useMemo(
+    () => chosenCategory?.children.filter((child) => child.items.length > 0) ?? [],
+    [chosenCategory],
   );
 
-  /** The dishes the grid shows for the active filter. */
-  const visibleItems = useMemo(() => {
-    if (activeCategory === null) return allItems;
-    const chosen = menu.categories.find((category) => category.id === activeCategory);
-    return chosen?.items ?? allItems;
-  }, [activeCategory, allItems, menu.categories]);
+  /**
+   * The dishes the menu shows for the active filter.
+   *
+   * The rule lives in `lib/menu-tree.ts#selectCategoryItems` so it is unit tested: a
+   * wrong answer here means a guest never sees a dish that is on the menu.
+   */
+  const visibleItems = useMemo(
+    () => selectCategoryItems(menu.categories, activeCategory, activeSubCategory),
+    [menu.categories, activeCategory, activeSubCategory],
+  );
 
   const featured: FeaturedItemView[] = useMemo(
     () =>
@@ -366,7 +423,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           style={{
             maxWidth: '32rem',
             margin: '0 auto',
-            padding: '2.5rem 1.25rem',
+            padding: '2.5rem var(--sf-gutter)',
             textAlign: 'center',
           }}
         >
@@ -493,7 +550,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
         <div
           role="status"
           style={{
-            margin: '1rem 1.25rem 0',
+            margin: '1rem var(--sf-gutter) 0',
             padding: '0.875rem 1rem',
             background: 'var(--sf-chip)',
             border: '1px solid var(--sf-border)',
@@ -510,7 +567,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
         <div
           role="alert"
           style={{
-            margin: '1rem 1.25rem 0',
+            margin: '1rem var(--sf-gutter) 0',
             padding: '0.875rem 1rem',
             background: 'var(--sf-chip)',
             border: '1px solid var(--sf-border)',
@@ -536,7 +593,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
         <section
           aria-label="Shared bill"
           style={{
-            margin: '1rem 1.25rem 0',
+            margin: '1rem var(--sf-gutter) 0',
             padding: '0.875rem 1rem',
             background: 'var(--sf-surface)',
             border: '1px solid var(--sf-border)',
@@ -623,19 +680,23 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           onSelect={(picked) => {
             const item = allItems.find((candidate) => candidate.id === picked.id);
             if (!item) return;
-            if (hasChoices(item)) {
-              setConfiguring(item);
-            } else {
-              addSimple(item, 1);
-            }
+            /*
+             * Open the dish's details - NOT add it to the cart.
+             *
+             * Tapping a featured dish should show the guest what it is (photo, description,
+             * price, options) before anything enters their order. Adding to the basket
+             * stays the job of the round + button on the menu, so a stray tap on a
+             * "Chef's picks" card never silently charges the guest.
+             */
+            setViewing(item);
           }}
         />
       )}
 
-      {categories.length === 0 && (
+      {topCategories.length === 0 && (
         <p
           style={{
-            padding: '2rem 1.25rem',
+            padding: '2rem var(--sf-gutter)',
             fontSize: '0.9375rem',
             color: 'var(--sf-text-muted)',
             textAlign: 'center',
@@ -645,7 +706,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
         </p>
       )}
 
-      {categories.length > 0 && (
+      {topCategories.length > 0 && (
         <>
           {/*
             The filter chips. Horizontal scroll is deliberate and contained: the page
@@ -654,54 +715,167 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           <div
             role="group"
             aria-label="Menu categories"
-            className="sf-rail"
+            className="sf-rail sf-rail--padded"
             style={{
               display: 'flex',
               gap: '0.5rem',
-              padding: '1.25rem 1.25rem 0.875rem',
+              padding: '1.25rem var(--sf-gutter) 0.875rem',
               overflowX: 'auto',
               overscrollBehaviorX: 'contain',
               WebkitOverflowScrolling: 'touch',
               scrollbarWidth: 'none',
             }}
           >
-            <Chip active={activeCategory === null} onClick={() => setActiveCategory(null)}>
+            <Chip
+              active={activeCategory === null}
+              onClick={() => {
+                setActiveCategory(null);
+                setActiveSubCategory(null);
+              }}
+            >
               All
             </Chip>
-            {categories.map((category) => (
+            {topCategories.map((category) => (
               <Chip
                 key={category.id}
                 active={activeCategory === category.id}
-                onClick={() => setActiveCategory(category.id)}
+                onClick={() => {
+                  setActiveCategory(category.id);
+                  setActiveSubCategory(null);
+                }}
               >
                 {category.name}
               </Chip>
             ))}
           </div>
 
-          <ul
-            className="sf-grid"
+          {/*
+            Sub-category chips: a second row under the chosen parent only. Shown only when
+            the parent has sub-categories, so a leaf menu is unchanged.
+          */}
+          {subCategories.length > 0 && (
+            <div
+              role="group"
+              aria-label="Sub-categories"
+              className="sf-rail sf-rail--padded"
+              style={{
+                display: 'flex',
+                gap: '0.5rem',
+                padding: '0 var(--sf-gutter) 0.875rem',
+                overflowX: 'auto',
+                overscrollBehaviorX: 'contain',
+                WebkitOverflowScrolling: 'touch',
+                scrollbarWidth: 'none',
+              }}
+            >
+              <Chip
+                active={activeSubCategory === null}
+                onClick={() => setActiveSubCategory(null)}
+                small
+              >
+                All
+              </Chip>
+              {subCategories.map((child) => (
+                <Chip
+                  key={child.id}
+                  active={activeSubCategory === child.id}
+                  onClick={() => setActiveSubCategory(child.id)}
+                  small
+                >
+                  {child.name}
+                </Chip>
+              ))}
+            </div>
+          )}
+
+          {/* The list / grid switch. Two small icon buttons, list first and default. */}
+          <div
             style={{
-              margin: 0,
-              marginBottom: '7rem',
-              padding: '0 1.25rem',
-              listStyle: 'none',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
               gap: '0.75rem',
+              padding: '0 var(--sf-gutter) 0.75rem',
             }}
           >
-            {visibleItems.map((item) => (
-              <li key={item.id}>
-                <DishCard
-                  item={item}
-                  orderable={menu.orderable}
-                  onOpen={() => setViewing(item)}
-                  onQuickAdd={() => addSimple(item, 1)}
-                />
-              </li>
-            ))}
-          </ul>
+            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--sf-text-muted)' }}>
+              {visibleItems.length} {visibleItems.length === 1 ? 'dish' : 'dishes'}
+            </span>
+            <div
+              role="group"
+              aria-label="Menu view"
+              style={{
+                display: 'inline-flex',
+                padding: '0.1875rem',
+                borderRadius: '999px',
+                background: 'var(--sf-chip)',
+                border: '1px solid var(--sf-border)',
+              }}
+            >
+              <ViewModeButton
+                active={viewMode === 'list'}
+                label="List view"
+                onClick={() => setViewMode('list')}
+              >
+                <IconList size={16} />
+              </ViewModeButton>
+              <ViewModeButton
+                active={viewMode === 'grid'}
+                label="Grid view"
+                onClick={() => setViewMode('grid')}
+              >
+                <IconGrid size={16} />
+              </ViewModeButton>
+            </div>
+          </div>
+
+          {viewMode === 'list' ? (
+            <ul
+              style={{
+                margin: 0,
+                marginBottom: '7rem',
+                padding: '0 var(--sf-gutter)',
+                listStyle: 'none',
+                display: 'grid',
+                gap: '0.5rem',
+              }}
+            >
+              {visibleItems.map((item) => (
+                <li key={item.id}>
+                  <DishRow
+                    item={item}
+                    orderable={menu.orderable}
+                    onOpen={() => setViewing(item)}
+                    onQuickAdd={() => addSimple(item, 1)}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul
+              className="sf-grid"
+              style={{
+                margin: 0,
+                marginBottom: '7rem',
+                padding: '0 var(--sf-gutter)',
+                listStyle: 'none',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: '0.75rem',
+              }}
+            >
+              {visibleItems.map((item) => (
+                <li key={item.id}>
+                  <DishCard
+                    item={item}
+                    orderable={menu.orderable}
+                    onOpen={() => setViewing(item)}
+                    onQuickAdd={() => addSimple(item, 1)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
 
@@ -731,7 +905,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
             right: 0,
             bottom: 0,
             zIndex: 20,
-            padding: '0.75rem 1.25rem 0.875rem',
+            padding: '0.75rem var(--sf-gutter) 0.875rem',
             background: 'var(--sf-surface)',
             borderTop: '1px solid var(--sf-border)',
             boxShadow: '0 -4px 16px rgba(30,22,12,0.06)',
@@ -796,10 +970,13 @@ function Chip({
   active,
   onClick,
   children,
+  small = false,
 }: {
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
+  /** Sub-category chips are drawn a touch smaller so the two rows are distinguishable. */
+  small?: boolean;
 }) {
   return (
     <button
@@ -809,13 +986,13 @@ function Chip({
       className="sf-focus"
       style={{
         flex: '0 0 auto',
-        minHeight: '2.75rem',
-        padding: '0 0.9rem',
+        minHeight: small ? '2.375rem' : '2.75rem',
+        padding: small ? '0 0.7rem' : '0 0.9rem',
         borderRadius: '999px',
         border: 'none',
         cursor: 'pointer',
         fontFamily: 'inherit',
-        fontSize: '0.75rem',
+        fontSize: small ? '0.6875rem' : '0.75rem',
         fontWeight: 700,
         whiteSpace: 'nowrap',
         background: active ? 'var(--sf-primary)' : 'var(--sf-chip)',
@@ -824,6 +1001,222 @@ function Chip({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * One button in the list/grid switch.
+ *
+ * An icon-only control, so it carries an `aria-label` and `aria-pressed`. The visible
+ * area is 2.375rem square (inside a pill), which meets the 44px target when the
+ * segmented control's own padding is counted.
+ */
+function ViewModeButton({
+  active,
+  label,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={label}
+      className="sf-focus"
+      style={{
+        display: 'grid',
+        placeItems: 'center',
+        width: '2.375rem',
+        height: '2.375rem',
+        padding: 0,
+        border: 'none',
+        borderRadius: '999px',
+        cursor: 'pointer',
+        background: active ? 'var(--sf-surface)' : 'transparent',
+        color: active ? 'var(--sf-primary)' : 'var(--sf-text-muted)',
+        boxShadow: active ? '0 1px 2px rgba(30,22,12,0.12)' : 'none',
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * One dish in LIST view (the default).
+ *
+ * A single tappable row: a small square thumbnail on the left, then the name, the
+ * description and the price, with a round add button on the right. The thumbnail is
+ * deliberately small (3.75rem) - it is a reminder of what the dish looks like, not the
+ * dish itself; the detail sheet is where the photograph gets its space.
+ */
+function DishRow({
+  item,
+  orderable,
+  onOpen,
+  onQuickAdd,
+}: {
+  item: MenuItem;
+  orderable: boolean;
+  onOpen: () => void;
+  onQuickAdd: () => void;
+}) {
+  const unavailable = item.priceKobo === null || !orderable;
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'stretch',
+        gap: '0.75rem',
+        padding: '0.625rem',
+        borderRadius: '1rem',
+        background: 'var(--sf-surface)',
+        border: '1px solid var(--sf-border)',
+        boxShadow: '0 1px 3px rgba(30,22,12,0.05)',
+        opacity: item.priceKobo === null ? 0.6 : 1,
+      }}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        className="sf-focus"
+        aria-label={`View ${item.name}`}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          flex: 1,
+          minWidth: 0,
+          padding: 0,
+          border: 'none',
+          background: 'none',
+          textAlign: 'left',
+          cursor: 'pointer',
+          fontFamily: 'inherit',
+          color: 'inherit',
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            flex: '0 0 auto',
+            width: '3.75rem',
+            height: '3.75rem',
+            borderRadius: '0.75rem',
+            overflow: 'hidden',
+            background: 'var(--sf-chip)',
+            display: 'grid',
+            placeItems: 'center',
+          }}
+        >
+          {item.imageUrl !== null ? (
+            <img
+              src={item.imageUrl}
+              alt=""
+              width={120}
+              height={120}
+              loading="lazy"
+              decoding="async"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          ) : (
+            <span
+              style={{
+                fontFamily: 'var(--font-display), Georgia, serif',
+                fontSize: '1.375rem',
+                fontWeight: 700,
+                color: 'var(--sf-primary)',
+              }}
+            >
+              {(item.name[0] ?? '').toUpperCase()}
+            </span>
+          )}
+        </span>
+
+        <span style={{ minWidth: 0, flex: 1, display: 'grid', gap: '0.1875rem' }}>
+          <span
+            style={{
+              fontSize: '0.9375rem',
+              fontWeight: 700,
+              lineHeight: 1.25,
+              color: 'var(--sf-text)',
+            }}
+          >
+            {item.name}
+          </span>
+          {item.tags.length > 0 && (
+            <span
+              style={{
+                fontSize: '0.5625rem',
+                fontWeight: 700,
+                letterSpacing: '0.14em',
+                textTransform: 'uppercase',
+                color: 'var(--sf-accent)',
+              }}
+            >
+              {item.tags[0]}
+            </span>
+          )}
+          {item.description !== '' && (
+            <span
+              style={{
+                fontSize: '0.75rem',
+                lineHeight: 1.4,
+                color: 'var(--sf-text-muted)',
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+              }}
+            >
+              {item.description}
+            </span>
+          )}
+          <span
+            style={{
+              marginTop: '0.125rem',
+              fontSize: '0.875rem',
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+              color: 'var(--sf-text)',
+            }}
+          >
+            {item.priceKobo === null ? unavailableLabel(item) : formatNaira(item.priceKobo)}
+          </span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onQuickAdd}
+        disabled={unavailable}
+        aria-label={`Add ${item.name} to the order`}
+        className="sf-focus"
+        style={{
+          flex: '0 0 auto',
+          alignSelf: 'center',
+          display: 'grid',
+          placeItems: 'center',
+          width: '2.75rem',
+          height: '2.75rem',
+          padding: 0,
+          border: 'none',
+          borderRadius: '50%',
+          cursor: unavailable ? 'not-allowed' : 'pointer',
+          background: unavailable ? 'var(--sf-chip)' : 'var(--sf-primary)',
+          color: unavailable ? 'var(--sf-text)' : 'var(--sf-on-primary)',
+        }}
+      >
+        <IconPlus size={16} />
+      </button>
+    </div>
   );
 }
 
@@ -853,8 +1246,8 @@ function DishCard({
       style={{
         display: 'grid',
         gap: '0.25rem',
-        padding: '0.5rem 0.5rem 0.625rem',
-        borderRadius: '1rem',
+        padding: '0.375rem 0.375rem 0.5rem',
+        borderRadius: '0.875rem',
         background: 'var(--sf-surface)',
         border: '1px solid var(--sf-border)',
         boxShadow: '0 1px 3px rgba(30,22,12,0.06)',
@@ -868,7 +1261,7 @@ function DishCard({
         aria-label={`View ${item.name}`}
         style={{
           display: 'grid',
-          gap: '0.375rem',
+          gap: '0.25rem',
           width: '100%',
           padding: 0,
           border: 'none',
@@ -879,11 +1272,16 @@ function DishCard({
           color: 'inherit',
         }}
       >
+        {/*
+          The thumbnail is deliberately SHORT (16:9 rather than 4:3). The grid is the
+          browse-by-photo view, but a tall photo makes two cards fill the screen and buries
+          the name and price. A shorter crop keeps the row of cards scannable.
+        */}
         <div
           style={{
             width: '100%',
-            aspectRatio: '4 / 3',
-            borderRadius: '0.75rem',
+            aspectRatio: '16 / 9',
+            borderRadius: '0.625rem',
             overflow: 'hidden',
             background: 'var(--sf-chip)',
           }}
@@ -893,7 +1291,7 @@ function DishCard({
               src={item.imageUrl}
               alt=""
               width={360}
-              height={270}
+              height={203}
               loading="lazy"
               decoding="async"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
@@ -907,7 +1305,7 @@ function DishCard({
                 width: '100%',
                 height: '100%',
                 fontFamily: 'var(--font-display), Georgia, serif',
-                fontSize: '1.75rem',
+                fontSize: '1.5rem',
                 fontWeight: 700,
                 color: 'var(--sf-primary)',
               }}
@@ -944,7 +1342,7 @@ function DishCard({
       >
         <span
           style={{
-            fontSize: '0.875rem',
+            fontSize: '0.8125rem',
             fontWeight: 700,
             fontVariantNumeric: 'tabular-nums',
             color: 'var(--sf-text)',
@@ -963,9 +1361,9 @@ function DishCard({
             flex: '0 0 auto',
             display: 'grid',
             placeItems: 'center',
-            width: '2.75rem',
-            height: '2.75rem',
-            margin: '-0.625rem -0.5rem -0.625rem 0',
+            width: '2.5rem',
+            height: '2.5rem',
+            margin: '-0.375rem -0.375rem -0.375rem 0',
             padding: 0,
             border: 'none',
             borderRadius: '50%',
@@ -974,7 +1372,7 @@ function DishCard({
             color: unavailable ? 'var(--sf-text)' : 'var(--sf-on-primary)',
           }}
         >
-          <IconPlus size={16} />
+          <IconPlus size={15} />
         </button>
       </div>
     </div>
@@ -1030,7 +1428,7 @@ function DishSheet({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '0.75rem 1.25rem 0.5rem',
+          padding: '0.75rem var(--sf-gutter) 0.5rem',
         }}
       >
         <button
@@ -1055,7 +1453,7 @@ function DishSheet({
         </button>
       </div>
 
-      <div style={{ padding: '0 1.25rem 1rem', display: 'grid', gap: '0.875rem' }}>
+      <div style={{ padding: '0 var(--sf-gutter) 1rem', display: 'grid', gap: '0.875rem' }}>
         {/* The photo is a card on the cream page, not a full-bleed hero. */}
         <div
           style={{
@@ -1163,7 +1561,7 @@ function DishSheet({
           display: 'flex',
           alignItems: 'center',
           gap: '0.625rem',
-          padding: '0.75rem 1.25rem 1rem',
+          padding: '0.75rem var(--sf-gutter) 1rem',
           background: 'var(--sf-canvas)',
           borderTop: '1px solid var(--sf-border)',
         }}
@@ -1691,7 +2089,7 @@ function BasketSheet({
           background: 'var(--sf-surface)',
           borderTopLeftRadius: '1.25rem',
           borderTopRightRadius: '1.25rem',
-          padding: '1.25rem 1.25rem 1.5rem',
+          padding: '1.25rem var(--sf-gutter) 1.5rem',
           color: 'var(--sf-text)',
         }}
       >

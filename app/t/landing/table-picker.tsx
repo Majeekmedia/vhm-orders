@@ -45,7 +45,7 @@ export function TablePicker({
       <section
         aria-label="Ordering"
         style={{
-          margin: '0 1.25rem',
+          margin: '0 var(--sf-gutter)',
           padding: '1rem',
           borderRadius: '1rem',
           background: 'var(--sf-tint)',
@@ -67,7 +67,7 @@ export function TablePicker({
     <section
       aria-label="Order from your table"
       style={{
-        margin: '0 1.25rem',
+        margin: '0 var(--sf-gutter)',
         padding: '1.25rem',
         borderRadius: '1rem',
         background: 'var(--sf-surface)',

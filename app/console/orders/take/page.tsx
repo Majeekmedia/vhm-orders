@@ -106,9 +106,19 @@ export default async function TakeOrderPage() {
 
   const menu = await loadMenu(business.id, firstVenueId);
 
-  const categories: TakeOrderCategory[] = menu.map((category) => ({
+  /*
+   * Flatten the category tree into a section list, sub-categories after their parent
+   * and one level deeper. The waiter screen is a single column of sections, so a
+   * sub-category must be a peer section (indented) rather than nested JSX - there is no
+   * room for a second column of chips on a tablet in a waiter's hand.
+   */
+  const toSection = (
+    category: (typeof menu)[number],
+    depth: number,
+  ): TakeOrderCategory => ({
     id: category.id,
     name: category.name,
+    depth,
     items: category.items.map((item) => ({
       id: item.id,
       name: item.name,
@@ -135,7 +145,12 @@ export default async function TakeOrderPage() {
         })),
       })),
     })),
-  }));
+  });
+
+  const categories: TakeOrderCategory[] = menu.flatMap((category) => [
+    toSection(category, 0),
+    ...category.children.map((child) => toSection(child, 1)),
+  ]);
 
   const { data: businessRow } = await supabase
     .from('businesses')

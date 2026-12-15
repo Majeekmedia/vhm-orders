@@ -138,7 +138,7 @@ export function Hero({
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: '1rem 1.25rem 2.5rem',
+        padding: '1rem var(--sf-gutter) 2.5rem',
         overflow: 'hidden',
         background: 'var(--sf-primary)',
         color: '#ffffff',
