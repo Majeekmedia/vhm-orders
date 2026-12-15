@@ -53,6 +53,16 @@ export function VenueView({ page }: { page: VenuePage }) {
   );
 
   const kindLabel = VENUE_KIND_LABEL[page.venue.kind] ?? 'Venue';
+
+  /*
+   * The eyebrow and the headline must never say the same thing. A venue named "Bar"
+   * with kind "bar" would otherwise render "BAR" as the micro-label and "Bar" as the
+   * title - a duplicated line that reads like a rendering bug. When they collide the
+   * eyebrow is dropped: the wordmark already carries the business name, so saying it
+   * twice would just move the duplication.
+   */
+  const eyebrow = page.venue.name.toLowerCase() === kindLabel.toLowerCase() ? '' : kindLabel;
+
   const itemCount = page.categories.reduce((sum, category) => sum + category.items.length, 0);
 
   return (
@@ -66,26 +76,41 @@ export function VenueView({ page }: { page: VenuePage }) {
       }}
     >
       <Hero
-        businessName={page.venue.name}
-        tagline={page.venue.description !== '' ? page.venue.description : page.businessName}
-        servicePointLabel={kindLabel}
+        variant="editorial"
+        wordmark={page.businessName}
+        /* An empty string is how `Hero` already means "no eyebrow", and it avoids
+           `eyebrow={undefined}` which `exactOptionalPropertyTypes` rejects. */
+        eyebrow={eyebrow}
+        headline={page.venue.name}
+        /* Spread so an absent description is absent, not `undefined` - the flag is on. */
+        {...(page.venue.description !== '' ? { body: page.venue.description } : {})}
         slides={theme.heroImages.map((url) => ({ url, alt: '' }))}
       />
 
-      <div style={{ padding: '1.25rem 1.25rem 0' }}>
-        <a
-          href={`/${page.businessSlug}`}
-          className="sf-focus"
-          style={{
-            display: 'inline-block',
-            fontSize: '0.8125rem',
-            color: 'var(--sf-accent)',
-            textDecoration: 'none',
-            fontWeight: 600,
-          }}
-        >
-          ← All of {page.businessName}
-        </a>
+      <div
+        style={{
+          position: 'relative',
+          marginTop: '-1.5rem',
+          borderRadius: '1.75rem 1.75rem 0 0',
+          background: 'var(--sf-canvas)',
+          paddingTop: '1.5rem',
+        }}
+      >
+        <div style={{ padding: '0 1.25rem' }}>
+          <a
+            href={`/${page.businessSlug}`}
+            className="sf-focus"
+            style={{
+              display: 'inline-block',
+              fontSize: '0.8125rem',
+              color: 'var(--sf-accent)',
+              textDecoration: 'none',
+              fontWeight: 700,
+            }}
+          >
+            All of {page.businessName}
+          </a>
+        </div>
       </div>
 
       {page.orderable ? (

@@ -36,8 +36,16 @@ export interface StorefrontTheme {
   readonly accent: Hex;
   /** Text colour that is readable ON the primary. White or near-black, chosen by contrast. */
   readonly onPrimary: Hex;
-  /** A very light tint of the primary, for section backgrounds and chips. */
+  /** A very light tint of the primary, for section backgrounds. */
   readonly tint: Hex;
+  /**
+   * The pale inactive chip: the primary mixed most of the way toward the canvas.
+   *
+   * Separate from `tint` because a chip sits ON the cream canvas rather than on white,
+   * so mixing toward the canvas keeps it warm. Measured from the reference design, where
+   * the inactive chip reads `#e4dfd2` against the `#f8f3eb` page.
+   */
+  readonly chip: Hex;
   /** Border colour derived from the primary at low opacity. */
   readonly border: Hex;
   /** Warm neutral page background. Photography sits on this, so it is not white. */
@@ -53,7 +61,24 @@ export interface StorefrontTheme {
 }
 
 const WHITE = '#ffffff';
-const NEAR_BLACK = '#1a1410';
+/**
+ * The warm ink used for body text.
+ *
+ * Not pure black: on a cream page pure black reads as hardware, not as print. Chosen to
+ * match the reference design's measured `#1e160c`.
+ */
+const NEAR_BLACK = '#1e160c';
+
+/**
+ * The default surfaces: a warm cream page with a slightly darker sheet.
+ *
+ * These are SURFACE decisions, not brand decisions - they are the same for every business
+ * so the storefront reads as paper rather than as a white form. A tenant's own colours
+ * drive `primary`/`accent`; nothing here needs to match them, which is why this stays a
+ * single fixed default rather than a derived value.
+ */
+const DEFAULT_CANVAS = '#f8f3eb';
+const DEFAULT_SURFACE = '#f7f2e8';
 
 /** Parse #rrggbb into channels. Returns null for anything else. */
 function channels(hex: string): [number, number, number] | null {
@@ -118,12 +143,22 @@ function tint(hex: string, amount: number): string {
   return toHex(r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount);
 }
 
-/** Mix a colour toward black by `amount` (0 to 1). */
-function shade(hex: string, amount: number): string {
-  const rgb = channels(hex);
-  if (!rgb) return hex;
-  const [r, g, b] = rgb;
-  return toHex(r * (1 - amount), g * (1 - amount), b * (1 - amount));
+/**
+ * Mix `a` toward `b` by `amount` (0 to 1).
+ *
+ * Used to make the inactive chip: the brand colour pulled almost all the way to the
+ * canvas, so the chip reads as a quiet version of the brand on cream rather than a
+ * grey that belongs to no palette.
+ */
+function mix(a: string, b: string, amount: number): string {
+  const ca = channels(a);
+  const cb = channels(b);
+  if (!ca || !cb) return a;
+  return toHex(
+    ca[0] + (cb[0] - ca[0]) * amount,
+    ca[1] + (cb[1] - ca[1]) * amount,
+    ca[2] + (cb[2] - ca[2]) * amount,
+  );
 }
 
 /** Only https or a root-relative path. A javascript: src is a classic injection. */
@@ -136,6 +171,16 @@ export interface ThemeInput {
   readonly secondaryColor: string;
   readonly coverImageUrl: string | null;
   readonly coverImageUrls: readonly string[];
+  /**
+   * Optional surface overrides, already validated as `#rrggbb`.
+   *
+   * Absent means use the engine's cream default. A caller that needs a different page
+   * colour (a themed preview, a future per-business layout) passes it here rather than
+   * forking the whole theme; anything that is not a valid hex falls back to the default.
+   */
+  readonly canvas?: string;
+  readonly surface?: string;
+  readonly text?: string;
 }
 
 /**
@@ -149,6 +194,17 @@ export function buildStorefrontTheme(input: ThemeInput): StorefrontTheme {
 
   const primary = hex.test(input.primaryColor) ? input.primaryColor.toLowerCase() : '#dc2626';
   const accent = hex.test(input.secondaryColor) ? input.secondaryColor.toLowerCase() : '#a16207';
+
+  /*
+   * Surface overrides are accepted only when they are a valid hex, for the same reason
+   * the two brand colours are: nothing from the database reaches CSS unvalidated.
+   */
+  const pick = (value: string | undefined, fallback: string): string =>
+    value !== undefined && hex.test(value) ? value.toLowerCase() : fallback;
+
+  const canvas = pick(input.canvas, DEFAULT_CANVAS);
+  const surface = pick(input.surface, DEFAULT_SURFACE);
+  const text = pick(input.text, NEAR_BLACK);
 
   /*
    * The hero list: the cover first (it is "the business's photo"), then any extras.
@@ -167,15 +223,25 @@ export function buildStorefrontTheme(input: ThemeInput): StorefrontTheme {
      * quiet enough that food photography is the loudest thing on the page.
      */
     tint: tint(primary, 0.92),
+    /*
+     * The inactive chip: the brand colour pulled 88% toward the CANVAS (not white), so
+     * it picks up the cream and stays in the palette. Measured against the reference's
+     * `#e4dfd2` chip on `#f8f3eb` cream.
+     */
+    chip: mix(primary, canvas, 0.88),
     border: tint(primary, 0.78),
-    // A warm off-white. Pure white behind a food photo looks like a form; this looks
-    // like paper, which is what a menu is.
-    canvas: '#fdfbf7',
-    surface: '#ffffff',
-    text: NEAR_BLACK,
-    // Derived from the text colour rather than a fixed grey, so it stays in the same
-    // warm family as the rest of the page.
-    textMuted: shade(primary, 0.45),
+    canvas,
+    surface,
+    text,
+    /*
+     * Muted text is the INK pulled 32% toward the canvas, not a darkened primary.
+     *
+     * Deriving it from the brand broke for light brands: a pale yellow primary darkened
+     * 45% is still a mid-yellow, which fails AA on cream. Mixing the ink toward the
+     * canvas guarantees a reading colour whatever the brand colour is, and keeps it in
+     * the same warm family as the page.
+     */
+    textMuted: mix(text, canvas, 0.32),
     heroImages,
   };
 }
@@ -187,6 +253,7 @@ export function themeToCssVars(theme: StorefrontTheme): React.CSSProperties {
     ['--sf-accent' as string]: theme.accent,
     ['--sf-on-primary' as string]: theme.onPrimary,
     ['--sf-tint' as string]: theme.tint,
+    ['--sf-chip' as string]: theme.chip,
     ['--sf-border' as string]: theme.border,
     ['--sf-canvas' as string]: theme.canvas,
     ['--sf-surface' as string]: theme.surface,

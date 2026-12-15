@@ -116,7 +116,7 @@ entries underneath it.
 | FR-006a | Short share links | **DONE** | `/s/[key]` + atomic counter |
 | FR-007 | Business controls its theme | **PARTIAL** | **Corrected 2026-12-14 - this was marked DONE and was not.** The requirement names **nine** theme controls: logo, primary colour, secondary colour, cover image, tagline, **about text, opening hours, contact phone, social links**. Built: logo, both colours, tagline, menu layout (not named in FR-007 but required by FR-008), and cover images (2026-12-14). **Not built: about text, opening hours, contact phone, social links** - four of the nine, and four of the four that make the page a brochure rather than a colour scheme. Draft/publish and preview all work. |
 | FR-007a | Tenant landing page is a real shop window | **DONE** | **Was MISSING; built 2026-12-14.** `/zema` rendered a milestone placeholder ("the menu and ordering arrive with the catalogue milestone" plus an example price). It now renders `/t/landing`: hero photos, tagline, chef's picks and the full menu. Proven live. |
-| FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, and the preview shows it, but the **customer menu does not yet render three distinct layouts.** All three currently look the same. |
+| FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, but the **customer menu does not yet render three distinct layouts.** All three currently look the same. (The old `app/t/reference` preview was deleted on 2026-12-15: it could never render, because `t` is a reserved path so the proxy 404s any bare `/t/...`.) |
 | FR-009 | VHM attribution not removable | **DONE** | Server-rendered footer, asserted in two tests |
 
 ---

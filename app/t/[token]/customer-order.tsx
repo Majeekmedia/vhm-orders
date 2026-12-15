@@ -1,19 +1,33 @@
 'use client';
 
 /**
- * The customer ordering experience.
+ * The customer ordering experience, laid out to the reference design.
+ *
+ * ## The shape, top to bottom
+ *
+ *   hero        a SHORT photo header - the table label as a letter-spaced micro-label
+ *               over "Our Menu". Short because the menu below IS the page.
+ *   chips       a horizontal filter row, one chip per category. Active = brand primary,
+ *               inactive = the pale chip.
+ *   grid        a TWO-COLUMN card grid: photo on top (4:3), name, price, and a round add
+ *               button in the bottom-right corner.
+ *   detail      tapping a card opens the dish sheet: a cream page with the photo in a
+ *               rounded card, the serif name, the price, the description, and a sticky
+ *               bottom bar with a quantity stepper and an "Add to Order" pill.
  *
  * ## Design decisions, and why
  *
- *   - **Phone-first, one column.** This is used standing up, at a table, often on a
- *     cheap Android. Everything is a single tappable column; nothing needs a hover.
+ *   - **Phone-first.** This is used standing up, at a table, often on a cheap Android.
+ *     Every control is at least 44px; nothing needs a hover.
  *   - **The basket is always visible.** A floating bar shows the count and total, so a
  *     guest never has to scroll back to remember what they picked.
  *   - **Prices shown are for reassurance only.** The server recomputes at checkout and
- *     its total is the one charged. If they ever disagree, the server is right — that is
+ *     its total is the one charged. If they ever disagree, the server is right - that is
  *     deliberate, not a bug.
  *   - **Unavailable items stay visible but cannot be added.** Hiding them entirely makes
  *     a guest think the menu is broken; showing "Sold out" answers the question.
+ *   - **No invented data.** The reference shows a rating, calories and ingredient chips;
+ *     none of those are stored, so none are shown. A fake 4.8 would be a lie.
  */
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
@@ -23,6 +37,7 @@ import { placeOrderAction, initialCheckoutState } from './actions';
 import { Hero } from './hero';
 import { FeaturedRow } from './featured-row';
 import type { FeaturedItemView } from './featured-row.types';
+import { IconChevronLeft, IconMinus, IconPlus } from '../parts/icons';
 
 interface MenuVariant {
   readonly id: string;
@@ -91,7 +106,7 @@ export interface CustomerOrderProps {
     /**
      * Another party's open bill at this table, if there is one (FR-017).
      *
-     * Carries no token — see `lib/sessions.ts` for why joining needs proof of possession
+     * Carries no token - see `lib/sessions.ts` for why joining needs proof of possession
      * rather than merely the QR.
      */
     readonly joinableBill: {
@@ -110,7 +125,7 @@ export interface CustomerOrderProps {
   };
 }
 
-/** One configured line. Holds ids only — never a price that will be trusted. */
+/** One configured line. Holds ids only - never a price that will be trusted. */
 interface BasketLine {
   readonly key: string;
   readonly itemId: string;
@@ -144,9 +159,23 @@ const UNAVAILABLE_COPY: Record<string, string> = {
   not_found: 'No longer available',
 };
 
+/** A dish has options when a variant or a modifier group is offered. */
+function hasChoices(item: MenuItem): boolean {
+  return item.variants.length > 0 || item.modifierGroups.length > 0;
+}
+
+/** The label to show instead of a price when a dish cannot be ordered. */
+function unavailableLabel(item: MenuItem): string {
+  return UNAVAILABLE_COPY[item.unavailableReason ?? ''] ?? 'Unavailable';
+}
+
 export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [configuring, setConfiguring] = useState<MenuItem | null>(null);
+  /** The dish whose detail sheet is open, if any. */
+  const [viewing, setViewing] = useState<MenuItem | null>(null);
+  /** `null` means "All". Otherwise the id of the chosen category. */
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [showBasket, setShowBasket] = useState(false);
   /**
    * The token for the bill this browser opened, remembered per QR sticky.
@@ -156,7 +185,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
    * shared phone at the table must not leave the next guest holding someone's bill.
    */
   const [ownGuestToken, setOwnGuestToken] = useState<string | null>(null);
-  /* Default to adding to your own bill — a guest ordering a second round almost always
+  /* Default to adding to your own bill - a guest ordering a second round almost always
      means the same bill. The alternative is one tap away. */
   const [addToBill, setAddToBill] = useState(true);
 
@@ -215,11 +244,27 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
     [menu.primaryColor, menu.secondaryColor, menu.heroImages],
   );
 
-  /** Flatten every dish once, so the featured row and the tabs share one list. */
+  /** Flatten every dish once, so the featured row, the chips and the grid share one list. */
   const allItems = useMemo(
     () => menu.categories.flatMap((category) => category.items),
     [menu.categories],
   );
+
+  /*
+   * Categories that actually contain something. A chip leading to an empty grid is a dead
+   * end, so a category with nothing available is not offered as a filter.
+   */
+  const categories = useMemo(
+    () => menu.categories.filter((category) => category.items.length > 0),
+    [menu.categories],
+  );
+
+  /** The dishes the grid shows for the active filter. */
+  const visibleItems = useMemo(() => {
+    if (activeCategory === null) return allItems;
+    const chosen = menu.categories.find((category) => category.id === activeCategory);
+    return chosen?.items ?? allItems;
+  }, [activeCategory, allItems, menu.categories]);
 
   const featured: FeaturedItemView[] = useMemo(
     () =>
@@ -263,6 +308,37 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
     setConfiguring(null);
   }
 
+  /**
+   * Add a dish with no options chosen yet, at the given quantity.
+   *
+   * A dish WITH variants or modifiers cannot be added blind - the guest must pick. That
+   * is what opens the configuration sheet rather than adding a line the kitchen cannot
+   * make.
+   */
+  function addSimple(item: MenuItem, quantity: number) {
+    if (item.priceKobo === null) return;
+
+    if (hasChoices(item)) {
+      setViewing(null);
+      setConfiguring(item);
+      return;
+    }
+
+    addLine({
+      key: `${item.id}-${Date.now()}`,
+      itemId: item.id,
+      name: item.name,
+      variantId: null,
+      variantName: null,
+      modifierIds: [],
+      modifierNames: [],
+      modifierQuantities: {},
+      quantity,
+      unitPriceKobo: item.priceKobo,
+    });
+    setViewing(null);
+  }
+
   function changeQuantity(key: string, delta: number) {
     setBasket((previous) =>
       previous
@@ -273,15 +349,24 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
     );
   }
 
-  // ── Confirmation ───────────────────────────────────────────────────────
+  // -- Confirmation --------------------------------------------------------
   if (state.status === 'placed') {
     return (
-      <main style={pageStyle}>
+      <main
+        style={{
+          ...themeToCssVars(theme),
+          minHeight: '100vh',
+          margin: 0,
+          background: 'var(--sf-canvas)',
+          color: 'var(--sf-text)',
+          fontFamily: 'var(--font-body), system-ui, sans-serif',
+        }}
+      >
         <div
           style={{
             maxWidth: '32rem',
             margin: '0 auto',
-            padding: '2rem 1.25rem',
+            padding: '2.5rem 1.25rem',
             textAlign: 'center',
           }}
         >
@@ -290,45 +375,62 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
               width: 56,
               height: 56,
               borderRadius: '50%',
-              background: '#dcfce7',
+              background: 'var(--sf-primary)',
+              color: 'var(--sf-on-primary)',
               display: 'grid',
               placeItems: 'center',
               margin: '0 auto 1rem',
-              fontSize: '1.75rem',
+              fontSize: '1.5rem',
+              fontWeight: 700,
             }}
             aria-hidden="true"
           >
-            ✓
+            &#10003;
           </div>
-          <h1 style={{ margin: '0 0 0.5rem', fontSize: '1.375rem', color: '#0f172a' }}>
+          <h1
+            style={{
+              margin: '0 0 0.5rem',
+              fontFamily: 'var(--font-display), Georgia, serif',
+              fontSize: '1.5rem',
+              fontWeight: 700,
+            }}
+          >
             Order sent
           </h1>
-          <p style={{ margin: '0 0 1rem', fontSize: '0.9375rem', color: '#475569' }}>
+          <p style={{ margin: '0 0 1.25rem', fontSize: '0.9375rem', color: 'var(--sf-text-muted)' }}>
             {state.message}
           </p>
           <p
             style={{
-              margin: '0 0 0.5rem',
+              margin: '0 0 0.75rem',
               padding: '1rem',
-              background: '#fff',
-              border: '1px solid #e2e8f0',
-              borderRadius: 10,
-              fontSize: '0.9375rem',
+              background: 'var(--sf-surface)',
+              border: '1px solid var(--sf-border)',
+              borderRadius: '1rem',
             }}
           >
-            <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span
+              style={{
+                display: 'block',
+                fontSize: '0.6875rem',
+                fontWeight: 700,
+                letterSpacing: '0.16em',
+                textTransform: 'uppercase',
+                color: 'var(--sf-text-muted)',
+              }}
+            >
               Your reference
             </span>
             <strong style={{ fontSize: '1.25rem', fontFamily: 'ui-monospace, monospace' }}>
               {state.reference}
             </strong>
             {state.totalFormatted !== null && (
-              <span style={{ display: 'block', marginTop: '0.25rem', color: '#475569' }}>
+              <span style={{ display: 'block', marginTop: '0.25rem', color: 'var(--sf-text-muted)' }}>
                 Total {state.totalFormatted}
               </span>
             )}
           </p>
-          <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b' }}>
+          <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--sf-text-muted)' }}>
             Quote this reference if you need to ask a member of staff about your order.
           </p>
           {/*
@@ -338,16 +440,20 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           */}
           <a
             href={`/${slug}/t/${token}`}
+            className="sf-focus"
             style={{
-              display: 'inline-block',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '2.75rem',
               marginTop: '1.25rem',
-              padding: '0.75rem 1.25rem',
-              border: '1px solid #cbd5e1',
-              borderRadius: 10,
-              color: '#0f172a',
+              padding: '0 1.5rem',
+              borderRadius: '999px',
+              background: 'var(--sf-primary)',
+              color: 'var(--sf-on-primary)',
               textDecoration: 'none',
               fontSize: '0.9375rem',
-              fontWeight: 600,
+              fontWeight: 700,
             }}
           >
             Order something else
@@ -357,21 +463,29 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
     );
   }
 
-  // Menu
+  // -- Menu ----------------------------------------------------------------
   return (
     <main
       style={{
-        ...pageStyle,
         ...themeToCssVars(theme),
+        minHeight: '100vh',
+        margin: 0,
         background: 'var(--sf-canvas)',
         color: 'var(--sf-text)',
         fontFamily: 'var(--font-body), system-ui, sans-serif',
       }}
     >
+      {/*
+        The reference menu screen is a SHORT photo header (about a third of the screen)
+        with the table label as the letter-spaced micro-label and the page title. Shorter
+        than the landing hero because the menu below IS the page - the header should get
+        out of its way.
+      */}
       <Hero
-        businessName={menu.businessName}
-        tagline={menu.tagline}
-        servicePointLabel={menu.servicePointLabel}
+        variant="title"
+        backHref={`/${slug}`}
+        eyebrow={menu.servicePointLabel ?? menu.businessName}
+        headline="Our Menu"
         slides={theme.heroImages.map((url) => ({ url, alt: '' }))}
       />
 
@@ -381,7 +495,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           style={{
             margin: '1rem 1.25rem 0',
             padding: '0.875rem 1rem',
-            background: 'var(--sf-tint)',
+            background: 'var(--sf-chip)',
             border: '1px solid var(--sf-border)',
             borderRadius: '0.75rem',
             fontSize: '0.875rem',
@@ -398,11 +512,11 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           style={{
             margin: '1rem 1.25rem 0',
             padding: '0.875rem 1rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
+            background: 'var(--sf-chip)',
+            border: '1px solid var(--sf-border)',
             borderRadius: '0.75rem',
             fontSize: '0.875rem',
-            color: '#991b1b',
+            color: 'var(--sf-text)',
           }}
         >
           <ul style={{ margin: 0, paddingLeft: '1.125rem' }}>
@@ -424,18 +538,18 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           style={{
             margin: '1rem 1.25rem 0',
             padding: '0.875rem 1rem',
-            background: '#fff',
-            border: '1px solid #e2e8f0',
-            borderRadius: 10,
+            background: 'var(--sf-surface)',
+            border: '1px solid var(--sf-border)',
+            borderRadius: '1rem',
             fontSize: '0.875rem',
           }}
         >
-          <p style={{ margin: '0 0 0.375rem', fontWeight: 600, color: '#0f172a' }}>
+          <p style={{ margin: '0 0 0.375rem', fontWeight: 700, color: 'var(--sf-text)' }}>
             There is an open bill on this table
           </p>
-          <p style={{ margin: '0 0 0.75rem', color: '#475569' }}>
+          <p style={{ margin: '0 0 0.75rem', color: 'var(--sf-text-muted)' }}>
             {menu.joinableBill.openedBy} ordered {menu.joinableBill.itemCount}{' '}
-            {menu.joinableBill.itemCount === 1 ? 'item' : 'items'} ·{' '}
+            {menu.joinableBill.itemCount === 1 ? 'item' : 'items'} -{' '}
             {menu.joinableBill.totalFormatted}
           </p>
 
@@ -457,10 +571,10 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
                   style={{ marginTop: '0.1875rem' }}
                 />
                 <span>
-                  <strong style={{ display: 'block', fontWeight: 600 }}>
+                  <strong style={{ display: 'block', fontWeight: 700 }}>
                     Add to my bill
                   </strong>
-                  <span style={{ color: '#64748b' }}>
+                  <span style={{ color: 'var(--sf-text-muted)' }}>
                     One bill for your table, paid once.
                   </span>
                 </span>
@@ -481,10 +595,10 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
                   style={{ marginTop: '0.1875rem' }}
                 />
                 <span>
-                  <strong style={{ display: 'block', fontWeight: 600 }}>
+                  <strong style={{ display: 'block', fontWeight: 700 }}>
                     Order separately
                   </strong>
-                  <span style={{ color: '#64748b' }}>
+                  <span style={{ color: 'var(--sf-text-muted)' }}>
                     A separate bill you pay on your own.
                   </span>
                 </span>
@@ -495,7 +609,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
              * No token in this browser: this guest did not open that bill. Joining it
              * would mean altering someone else's bill, so the only offer is a fresh one.
              */
-            <p style={{ margin: 0, color: '#64748b' }}>
+            <p style={{ margin: 0, color: 'var(--sf-text-muted)' }}>
               Your order will be a separate bill. If you are together with the party who
               opened it, ask them to show you their confirmation screen.
             </p>
@@ -509,189 +623,96 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           onSelect={(picked) => {
             const item = allItems.find((candidate) => candidate.id === picked.id);
             if (!item) return;
-            if (item.variants.length > 0 || item.modifierGroups.length > 0) {
+            if (hasChoices(item)) {
               setConfiguring(item);
-            } else if (item.priceKobo !== null) {
-              addLine({
-                key: `${item.id}-${Date.now()}`,
-                itemId: item.id,
-                name: item.name,
-                variantId: null,
-                variantName: null,
-                modifierIds: [],
-                modifierNames: [],
-                modifierQuantities: {},
-                quantity: 1,
-                unitPriceKobo: item.priceKobo,
-              });
+            } else {
+              addSimple(item, 1);
             }
           }}
         />
       )}
 
-      {menu.categories.length === 0 && (
-        <p style={{ padding: '2rem 1.25rem', fontSize: '0.9375rem', color: 'var(--sf-text-muted)', textAlign: 'center' }}>
+      {categories.length === 0 && (
+        <p
+          style={{
+            padding: '2rem 1.25rem',
+            fontSize: '0.9375rem',
+            color: 'var(--sf-text-muted)',
+            textAlign: 'center',
+          }}
+        >
           This menu has no items available at the moment.
         </p>
       )}
 
-      <div style={{ padding: '1rem 1.25rem 7rem' }}>
-        {menu.categories.map((category) => (
-          <section key={category.id} style={{ marginBottom: '1.75rem' }}>
-            <h2
-              style={{
-                margin: '0 0 0.75rem',
-                fontFamily: 'var(--font-display), Georgia, serif',
-                fontSize: '1.375rem',
-                fontWeight: 700,
-                color: 'var(--sf-text)',
-              }}
-            >
-              {category.name}
-            </h2>
+      {categories.length > 0 && (
+        <>
+          {/*
+            The filter chips. Horizontal scroll is deliberate and contained: the page
+            never scrolls sideways, the row does.
+          */}
+          <div
+            role="group"
+            aria-label="Menu categories"
+            className="sf-rail"
+            style={{
+              display: 'flex',
+              gap: '0.5rem',
+              padding: '1.25rem 1.25rem 0.875rem',
+              overflowX: 'auto',
+              overscrollBehaviorX: 'contain',
+              WebkitOverflowScrolling: 'touch',
+              scrollbarWidth: 'none',
+            }}
+          >
+            <Chip active={activeCategory === null} onClick={() => setActiveCategory(null)}>
+              All
+            </Chip>
+            {categories.map((category) => (
+              <Chip
+                key={category.id}
+                active={activeCategory === category.id}
+                onClick={() => setActiveCategory(category.id)}
+              >
+                {category.name}
+              </Chip>
+            ))}
+          </div>
 
-            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}>
-              {category.items.map((item) => {
-                const unavailable = item.priceKobo === null;
+          <ul
+            className="sf-grid"
+            style={{
+              margin: 0,
+              marginBottom: '7rem',
+              padding: '0 1.25rem',
+              listStyle: 'none',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gap: '0.75rem',
+            }}
+          >
+            {visibleItems.map((item) => (
+              <li key={item.id}>
+                <DishCard
+                  item={item}
+                  orderable={menu.orderable}
+                  onOpen={() => setViewing(item)}
+                  onQuickAdd={() => addSimple(item, 1)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
-                return (
-                  <li
-                    key={item.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      justifyContent: 'space-between',
-                      gap: '0.875rem',
-                      padding: '0.75rem',
-                      background: 'var(--sf-surface)',
-                      border: '1px solid var(--sf-border)',
-                      borderRadius: '1rem',
-                      opacity: unavailable ? 0.6 : 1,
-                    }}
-                  >
-                    {/*
-                      A real photo when the business set one, otherwise a tinted monogram
-                      tile. An empty rectangle would look like a broken image.
-                    */}
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        flex: '0 0 auto',
-                        width: '4.5rem',
-                        height: '4.5rem',
-                        borderRadius: '0.75rem',
-                        overflow: 'hidden',
-                        background: 'var(--sf-tint)',
-                      }}
-                    >
-                      {item.imageUrl !== null ? (
-                        <img
-                          src={item.imageUrl}
-                          alt=""
-                          width={144}
-                          height={144}
-                          loading="lazy"
-                          decoding="async"
-                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                        />
-                      ) : (
-                        <span
-                          style={{
-                            display: 'grid',
-                            placeItems: 'center',
-                            width: '100%',
-                            height: '100%',
-                            fontFamily: 'var(--font-display), Georgia, serif',
-                            fontSize: '1.5rem',
-                            fontWeight: 700,
-                            color: 'var(--sf-primary)',
-                          }}
-                        >
-                          {(item.name[0] ?? '').toUpperCase()}
-                        </span>
-                      )}
-                    </div>
-
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600, color: 'var(--sf-text)' }}>
-                        {item.name}
-                      </p>
-                      {item.tags.length > 0 && (
-                        <p
-                          style={{
-                            margin: '0.25rem 0 0',
-                            fontSize: '0.625rem',
-                            fontWeight: 700,
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            color: 'var(--sf-accent)',
-                          }}
-                        >
-                          {item.tags.join(' / ')}
-                        </p>
-                      )}
-                      {item.description !== '' && (
-                        <p style={{ margin: '0.1875rem 0 0', fontSize: '0.8125rem', color: 'var(--sf-text-muted)', lineHeight: 1.4 }}>
-                          {item.description}
-                        </p>
-                      )}
-                      <p
-                        style={{
-                          margin: '0.4375rem 0 0',
-                          fontSize: '0.9375rem',
-                          fontWeight: 700,
-                          color: 'var(--sf-accent)',
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        {unavailable
-                          ? UNAVAILABLE_COPY[item.unavailableReason ?? ''] ?? 'Unavailable'
-                          : formatNaira(item.priceKobo!)}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={unavailable || !menu.orderable}
-                      onClick={() => {
-                        if (item.variants.length > 0 || item.modifierGroups.length > 0) {
-                          setConfiguring(item);
-                        } else {
-                          addLine({
-                            key: `${item.id}-${Date.now()}`,
-                            itemId: item.id,
-                            name: item.name,
-                            variantId: null,
-                            variantName: null,
-                            modifierIds: [],
-                            modifierNames: [],
-                            modifierQuantities: {},
-                            quantity: 1,
-                            unitPriceKobo: item.priceKobo ?? 0,
-                          });
-                        }
-                      }}
-                      style={{
-                        flexShrink: 0,
-                        padding: '0.5rem 0.875rem',
-                        background: unavailable || !menu.orderable ? '#e2e8f0' : menu.primaryColor,
-                        color: unavailable || !menu.orderable ? '#94a3b8' : '#fff',
-                        border: 'none',
-                        borderRadius: 8,
-                        fontSize: '0.875rem',
-                        fontWeight: 600,
-                        cursor: unavailable || !menu.orderable ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      Add
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
+      {viewing !== null && (
+        <DishSheet
+          item={viewing}
+          orderable={menu.orderable}
+          onClose={() => setViewing(null)}
+          onAdd={(quantity) => addSimple(viewing, quantity)}
+        />
+      )}
 
       {configuring !== null && (
         <ConfigureSheet
@@ -709,34 +730,38 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
             left: 0,
             right: 0,
             bottom: 0,
-            padding: '0.75rem 1.25rem',
-            background: '#fff',
-            borderTop: '1px solid #e2e8f0',
-            boxShadow: '0 -4px 12px rgba(15, 23, 42, 0.06)',
+            zIndex: 20,
+            padding: '0.75rem 1.25rem 0.875rem',
+            background: 'var(--sf-surface)',
+            borderTop: '1px solid var(--sf-border)',
+            boxShadow: '0 -4px 16px rgba(30,22,12,0.06)',
           }}
         >
           <button
             type="button"
             onClick={() => setShowBasket(true)}
+            className="sf-focus"
             style={{
               width: '100%',
-              padding: '0.875rem 1rem',
-              background: menu.primaryColor,
-              color: '#fff',
+              minHeight: '3rem',
+              padding: '0.875rem 1.125rem',
+              background: 'var(--sf-primary)',
+              color: 'var(--sf-on-primary)',
               border: 'none',
-              borderRadius: 10,
+              borderRadius: '999px',
               fontSize: '0.9375rem',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
+              fontFamily: 'inherit',
             }}
           >
             <span>
               {itemCount} {itemCount === 1 ? 'item' : 'items'}
             </span>
-            <span>{formatNaira(totalKobo)} · Review</span>
+            <span>{formatNaira(totalKobo)} - Review</span>
           </button>
         </div>
       )}
@@ -763,6 +788,490 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
   );
 }
 
+/**
+ * A category filter chip. Active is the brand primary with the readable label colour;
+ * inactive is the pale chip so it recedes.
+ */
+function Chip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className="sf-focus"
+      style={{
+        flex: '0 0 auto',
+        minHeight: '2.75rem',
+        padding: '0 0.9rem',
+        borderRadius: '999px',
+        border: 'none',
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+        fontSize: '0.75rem',
+        fontWeight: 700,
+        whiteSpace: 'nowrap',
+        background: active ? 'var(--sf-primary)' : 'var(--sf-chip)',
+        color: active ? 'var(--sf-on-primary)' : 'var(--sf-text)',
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * One dish card in the two-column grid.
+ *
+ * Two separate buttons rather than one button containing another: nested buttons are
+ * invalid HTML and behave unpredictably. The big button opens the detail sheet; the small
+ * round button is the quick add, and it carries a 44px hit area even though it draws
+ * smaller, because WCAG 2.5.8 is a minimum target size.
+ */
+function DishCard({
+  item,
+  orderable,
+  onOpen,
+  onQuickAdd,
+}: {
+  item: MenuItem;
+  orderable: boolean;
+  onOpen: () => void;
+  onQuickAdd: () => void;
+}) {
+  const unavailable = item.priceKobo === null || !orderable;
+
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gap: '0.25rem',
+        padding: '0.5rem 0.5rem 0.625rem',
+        borderRadius: '1rem',
+        background: 'var(--sf-surface)',
+        border: '1px solid var(--sf-border)',
+        boxShadow: '0 1px 3px rgba(30,22,12,0.06)',
+        opacity: item.priceKobo === null ? 0.6 : 1,
+      }}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        className="sf-focus"
+        aria-label={`View ${item.name}`}
+        style={{
+          display: 'grid',
+          gap: '0.375rem',
+          width: '100%',
+          padding: 0,
+          border: 'none',
+          background: 'none',
+          textAlign: 'left',
+          cursor: 'pointer',
+          fontFamily: 'inherit',
+          color: 'inherit',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            aspectRatio: '4 / 3',
+            borderRadius: '0.75rem',
+            overflow: 'hidden',
+            background: 'var(--sf-chip)',
+          }}
+        >
+          {item.imageUrl !== null ? (
+            <img
+              src={item.imageUrl}
+              alt=""
+              width={360}
+              height={270}
+              loading="lazy"
+              decoding="async"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              style={{
+                display: 'grid',
+                placeItems: 'center',
+                width: '100%',
+                height: '100%',
+                fontFamily: 'var(--font-display), Georgia, serif',
+                fontSize: '1.75rem',
+                fontWeight: 700,
+                color: 'var(--sf-primary)',
+              }}
+            >
+              {(item.name[0] ?? '').toUpperCase()}
+            </span>
+          )}
+        </div>
+
+        <span
+          style={{
+            fontSize: '0.8125rem',
+            fontWeight: 700,
+            lineHeight: 1.25,
+            padding: '0 0.125rem',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {item.name}
+        </span>
+      </button>
+
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.25rem',
+          paddingLeft: '0.125rem',
+        }}
+      >
+        <span
+          style={{
+            fontSize: '0.875rem',
+            fontWeight: 700,
+            fontVariantNumeric: 'tabular-nums',
+            color: 'var(--sf-text)',
+          }}
+        >
+          {item.priceKobo === null ? unavailableLabel(item) : formatNaira(item.priceKobo)}
+        </span>
+
+        <button
+          type="button"
+          onClick={onQuickAdd}
+          disabled={unavailable}
+          aria-label={`Add ${item.name} to the order`}
+          className="sf-focus"
+          style={{
+            flex: '0 0 auto',
+            display: 'grid',
+            placeItems: 'center',
+            width: '2.75rem',
+            height: '2.75rem',
+            margin: '-0.625rem -0.5rem -0.625rem 0',
+            padding: 0,
+            border: 'none',
+            borderRadius: '50%',
+            cursor: unavailable ? 'not-allowed' : 'pointer',
+            background: unavailable ? 'var(--sf-chip)' : 'var(--sf-primary)',
+            color: unavailable ? 'var(--sf-text)' : 'var(--sf-on-primary)',
+          }}
+        >
+          <IconPlus size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The dish detail sheet (reference screen 2).
+ *
+ * A cream page with the photo sitting in a rounded card ON it - not a full-bleed hero.
+ * The sticky bottom bar holds a quantity stepper and the "Add to Order" pill, with the
+ * price inside the pill so the guest never has to look for it.
+ *
+ * Only real data is shown: no rating, no calories, no ingredient chips. Those are not
+ * stored, and a fabricated 4.8 would be a lie.
+ */
+function DishSheet({
+  item,
+  orderable,
+  onClose,
+  onAdd,
+}: {
+  item: MenuItem;
+  orderable: boolean;
+  onClose: () => void;
+  onAdd: (quantity: number) => void;
+}) {
+  const [quantity, setQuantity] = useState(1);
+
+  const unavailable = item.priceKobo === null || !orderable;
+  const unitPrice = item.priceKobo ?? 0;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.name}
+      className="sf-rise"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 45,
+        display: 'flex',
+        flexDirection: 'column',
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        background: 'var(--sf-canvas)',
+        color: 'var(--sf-text)',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0.75rem 1.25rem 0.5rem',
+        }}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Back to the menu"
+          className="sf-focus"
+          style={{
+            display: 'grid',
+            placeItems: 'center',
+            width: '2.75rem',
+            height: '2.75rem',
+            padding: 0,
+            border: '1px solid var(--sf-border)',
+            borderRadius: '50%',
+            background: 'var(--sf-surface)',
+            color: 'var(--sf-text)',
+            cursor: 'pointer',
+          }}
+        >
+          <IconChevronLeft size={18} />
+        </button>
+      </div>
+
+      <div style={{ padding: '0 1.25rem 1rem', display: 'grid', gap: '0.875rem' }}>
+        {/* The photo is a card on the cream page, not a full-bleed hero. */}
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            aspectRatio: '303 / 260',
+            borderRadius: '1.5rem',
+            overflow: 'hidden',
+            background: 'var(--sf-chip)',
+          }}
+        >
+          {item.imageUrl !== null ? (
+            <img
+              src={item.imageUrl}
+              alt=""
+              width={900}
+              height={772}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              style={{
+                display: 'grid',
+                placeItems: 'center',
+                width: '100%',
+                height: '100%',
+                fontFamily: 'var(--font-display), Georgia, serif',
+                fontSize: '3.5rem',
+                fontWeight: 700,
+                color: 'var(--sf-primary)',
+              }}
+            >
+              {(item.name[0] ?? '').toUpperCase()}
+            </span>
+          )}
+        </div>
+
+        <div>
+          <h1
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-display), Georgia, serif',
+              fontSize: '1.5rem',
+              fontWeight: 700,
+              lineHeight: 1.1,
+              letterSpacing: '-0.005em',
+            }}
+          >
+            {item.name}
+          </h1>
+          {item.tags.length > 0 && (
+            <p
+              style={{
+                margin: '0.375rem 0 0',
+                fontSize: '0.625rem',
+                fontWeight: 700,
+                letterSpacing: '0.16em',
+                textTransform: 'uppercase',
+                color: 'var(--sf-accent)',
+              }}
+            >
+              {item.tags.join(' / ')}
+            </p>
+          )}
+        </div>
+
+        <p
+          style={{
+            margin: 0,
+            fontSize: '1.375rem',
+            fontWeight: 700,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {item.priceKobo === null ? unavailableLabel(item) : formatNaira(item.priceKobo)}
+        </p>
+
+        {item.description !== '' && (
+          <p
+            style={{
+              margin: 0,
+              fontSize: '0.8125rem',
+              lineHeight: 1.5,
+              color: 'var(--sf-text-muted)',
+            }}
+          >
+            {item.description}
+          </p>
+        )}
+
+        {hasChoices(item) && !unavailable && (
+          <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--sf-text-muted)' }}>
+            You will choose the options next.
+          </p>
+        )}
+      </div>
+
+      {/* Sticky bottom bar: the stepper and the Add pill. */}
+      <div
+        style={{
+          position: 'sticky',
+          bottom: 0,
+          marginTop: 'auto',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.625rem',
+          padding: '0.75rem 1.25rem 1rem',
+          background: 'var(--sf-canvas)',
+          borderTop: '1px solid var(--sf-border)',
+        }}
+      >
+        <div
+          role="group"
+          aria-label="Quantity"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.25rem',
+            padding: '0.25rem',
+            borderRadius: '999px',
+            background: 'var(--sf-surface)',
+            border: '1px solid var(--sf-border)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+            disabled={quantity <= 1 || unavailable}
+            aria-label="One less"
+            className="sf-focus"
+            style={{
+              display: 'grid',
+              placeItems: 'center',
+              width: '2.25rem',
+              height: '2.25rem',
+              border: 'none',
+              borderRadius: '50%',
+              background: 'var(--sf-chip)',
+              color: 'var(--sf-text)',
+              cursor: quantity <= 1 || unavailable ? 'not-allowed' : 'pointer',
+              opacity: quantity <= 1 || unavailable ? 0.4 : 1,
+            }}
+          >
+            <IconMinus size={14} />
+          </button>
+          <output
+            aria-live="polite"
+            style={{
+              minWidth: '1.75rem',
+              textAlign: 'center',
+              fontSize: '0.9375rem',
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {quantity}
+          </output>
+          <button
+            type="button"
+            onClick={() => setQuantity((value) => Math.min(99, value + 1))}
+            disabled={quantity >= 99 || unavailable}
+            aria-label="One more"
+            className="sf-focus"
+            style={{
+              display: 'grid',
+              placeItems: 'center',
+              width: '2.25rem',
+              height: '2.25rem',
+              border: 'none',
+              borderRadius: '50%',
+              background: 'var(--sf-chip)',
+              color: 'var(--sf-text)',
+              cursor: quantity >= 99 || unavailable ? 'not-allowed' : 'pointer',
+              opacity: quantity >= 99 || unavailable ? 0.4 : 1,
+            }}
+          >
+            <IconPlus size={14} />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onAdd(quantity)}
+          disabled={unavailable}
+          className="sf-focus"
+          style={{
+            flex: 1,
+            minHeight: '3rem',
+            padding: '0 1rem',
+            border: 'none',
+            borderRadius: '999px',
+            cursor: unavailable ? 'not-allowed' : 'pointer',
+            fontFamily: 'inherit',
+            fontSize: '0.9375rem',
+            fontWeight: 700,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.375rem',
+            background: unavailable ? 'var(--sf-chip)' : 'var(--sf-primary)',
+            color: unavailable ? 'var(--sf-text)' : 'var(--sf-on-primary)',
+          }}
+        >
+          {unavailable ? unavailableLabel(item) : 'Add to Order'}
+          {!unavailable && (
+            <span style={{ opacity: 0.85, fontVariantNumeric: 'tabular-nums' }}>
+              {formatNaira(unitPrice * quantity)}
+            </span>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Variant and modifier chooser. Blocks Add until a required group is satisfied. */
 function ConfigureSheet({
   item,
@@ -777,7 +1286,7 @@ function ConfigureSheet({
     item.variants.find((variant) => variant.isDefault)?.id ?? item.variants[0]?.id ?? null,
   );
   /*
-   * Chosen extras as id → quantity.
+   * Chosen extras as id -> quantity.
    *
    * A map rather than a Set because "two extra beef" is a real order. The previous
    * checkbox could only say "yes/no", which silently lost the quantity the customer
@@ -851,32 +1360,36 @@ function ConfigureSheet({
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(15, 23, 42, 0.45)',
+        background: 'rgba(30, 22, 12, 0.45)',
         display: 'flex',
         alignItems: 'flex-end',
         zIndex: 50,
       }}
     >
       <div
+        className="sf-rise"
         style={{
           width: '100%',
           maxHeight: '85vh',
           overflowY: 'auto',
-          background: '#fff',
-          borderTopLeftRadius: 16,
-          borderTopRightRadius: 16,
+          background: 'var(--sf-surface)',
+          borderTopLeftRadius: '1.25rem',
+          borderTopRightRadius: '1.25rem',
           padding: '1.25rem',
+          color: 'var(--sf-text)',
         }}
       >
-        <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.0625rem' }}>{item.name}</h2>
-        <p style={{ margin: '0 0 1rem', fontSize: '0.8125rem', color: '#64748b' }}>
+        <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.0625rem', fontWeight: 700 }}>
+          {item.name}
+        </h2>
+        <p style={{ margin: '0 0 1rem', fontSize: '0.8125rem', color: 'var(--sf-text-muted)' }}>
           Choose your options
         </p>
 
         {item.variants.length > 0 && (
           <fieldset style={{ border: 'none', padding: 0, margin: '0 0 1rem' }}>
-            <legend style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              Size <span style={{ color: '#dc2626' }}>(required)</span>
+            <legend style={{ fontSize: '0.875rem', fontWeight: 700, marginBottom: '0.375rem' }}>
+              Size <span style={{ color: 'var(--sf-accent)' }}>(required)</span>
             </legend>
             <div style={{ display: 'grid', gap: '0.375rem' }}>
               {item.variants.map((variant) => (
@@ -887,8 +1400,8 @@ function ConfigureSheet({
                     alignItems: 'center',
                     gap: '0.5rem',
                     padding: '0.625rem 0.75rem',
-                    border: `1px solid ${variantId === variant.id ? '#2563eb' : '#e2e8f0'}`,
-                    borderRadius: 8,
+                    border: `1px solid ${variantId === variant.id ? 'var(--sf-primary)' : 'var(--sf-border)'}`,
+                    borderRadius: '0.625rem',
                     fontSize: '0.875rem',
                     cursor: 'pointer',
                   }}
@@ -901,8 +1414,8 @@ function ConfigureSheet({
                   />
                   <span style={{ flex: 1 }}>{variant.name}</span>
                   {variant.priceDeltaKobo !== 0 && (
-                    <span style={{ color: '#475569' }}>
-                      {variant.priceDeltaKobo > 0 ? '+' : '−'}
+                    <span style={{ color: 'var(--sf-text-muted)' }}>
+                      {variant.priceDeltaKobo > 0 ? '+' : '\u2212'}
                       {formatNaira(Math.abs(variant.priceDeltaKobo))}
                     </span>
                   )}
@@ -914,11 +1427,11 @@ function ConfigureSheet({
 
         {item.modifierGroups.map((group) => (
           <fieldset key={group.id} style={{ border: 'none', padding: 0, margin: '0 0 1rem' }}>
-            <legend style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
+            <legend style={{ fontSize: '0.875rem', fontWeight: 700, marginBottom: '0.375rem' }}>
               {group.name}{' '}
-              <span style={{ fontWeight: 400, color: '#64748b', fontSize: '0.75rem' }}>
+              <span style={{ fontWeight: 400, color: 'var(--sf-text-muted)', fontSize: '0.75rem' }}>
                 {group.isRequired
-                  ? `(choose ${group.minSelect}${group.maxSelect > group.minSelect ? `–${group.maxSelect}` : ''})`
+                  ? `(choose ${group.minSelect}${group.maxSelect > group.minSelect ? `-${group.maxSelect}` : ''})`
                   : group.maxSelect === 0
                     ? '(optional)'
                     : `(up to ${group.maxSelect})`}
@@ -939,15 +1452,15 @@ function ConfigureSheet({
                       alignItems: 'center',
                       gap: '0.5rem',
                       padding: '0.625rem 0.75rem',
-                      border: `1px solid ${quantity > 0 ? '#2563eb' : '#e2e8f0'}`,
-                      borderRadius: 8,
+                      border: `1px solid ${quantity > 0 ? 'var(--sf-primary)' : 'var(--sf-border)'}`,
+                      borderRadius: '0.625rem',
                       fontSize: '0.875rem',
                     }}
                   >
                     <span style={{ flex: 1 }}>
                       {option.name}
                       {option.priceDeltaKobo !== 0 && (
-                        <span style={{ color: '#475569' }}>
+                        <span style={{ color: 'var(--sf-text-muted)' }}>
                           {' '}
                           +{formatNaira(option.priceDeltaKobo)}
                         </span>
@@ -956,7 +1469,7 @@ function ConfigureSheet({
 
                     {/*
                       A stepper rather than a checkbox, because extras are ordered in
-                      quantity — "two extra beef" is normal. Capped at the option's own
+                      quantity - "two extra beef" is normal. Capped at the option's own
                       `maxQuantity` so the UI cannot offer a quantity the server refuses.
                     */}
                     {quantity === 0 ? (
@@ -964,15 +1477,18 @@ function ConfigureSheet({
                         type="button"
                         onClick={() => setModifierQuantity(group, option.id, 1)}
                         aria-label={`Add ${option.name}`}
+                        className="sf-focus"
                         style={{
+                          minHeight: '2.25rem',
                           padding: '0.3125rem 0.75rem',
-                          background: '#fff',
-                          border: '1px solid #cbd5e1',
-                          borderRadius: 6,
+                          background: 'var(--sf-canvas)',
+                          border: '1px solid var(--sf-border)',
+                          borderRadius: '999px',
                           fontSize: '0.8125rem',
-                          fontWeight: 600,
+                          fontWeight: 700,
                           cursor: 'pointer',
-                          color: '#0f172a',
+                          color: 'var(--sf-text)',
+                          fontFamily: 'inherit',
                         }}
                       >
                         Add
@@ -983,11 +1499,12 @@ function ConfigureSheet({
                           type="button"
                           onClick={() => setModifierQuantity(group, option.id, quantity - 1)}
                           aria-label={`One fewer ${option.name}`}
+                          className="sf-focus"
                           style={stepperStyle}
                         >
-                          −
+                          {'\u2212'}
                         </button>
-                        <span style={{ minWidth: '1rem', textAlign: 'center', fontWeight: 600 }}>
+                        <span style={{ minWidth: '1rem', textAlign: 'center', fontWeight: 700 }}>
                           {quantity}
                         </span>
                         <button
@@ -995,6 +1512,7 @@ function ConfigureSheet({
                           onClick={() => setModifierQuantity(group, option.id, quantity + 1)}
                           disabled={atCap}
                           aria-label={`One more ${option.name}`}
+                          className="sf-focus"
                           style={{
                             ...stepperStyle,
                             opacity: atCap ? 0.4 : 1,
@@ -1010,7 +1528,7 @@ function ConfigureSheet({
               })}
             </div>
             {unmetRequired.some((required) => required.id === group.id) && (
-              <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#b45309' }}>
+              <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: 'var(--sf-accent)' }}>
                 Choose at least {group.minSelect}.
               </p>
             )}
@@ -1021,15 +1539,19 @@ function ConfigureSheet({
           <button
             type="button"
             onClick={onCancel}
+            className="sf-focus"
             style={{
               flex: '0 0 auto',
-              padding: '0.75rem 1rem',
-              background: '#fff',
-              border: '1px solid #cbd5e1',
-              borderRadius: 8,
+              minHeight: '2.75rem',
+              padding: '0 1rem',
+              background: 'var(--sf-canvas)',
+              border: '1px solid var(--sf-border)',
+              borderRadius: '999px',
               fontSize: '0.875rem',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: 'pointer',
+              color: 'var(--sf-text)',
+              fontFamily: 'inherit',
             }}
           >
             Cancel
@@ -1043,7 +1565,7 @@ function ConfigureSheet({
               /*
                * Carry the quantity map, not a repeated id list. The order line stores one
                * row per choice with its count, and the server prices it from its own
-               * catalogue — this payload is ids and counts only.
+               * catalogue - this payload is ids and counts only.
                */
               onAdd({
                 key: `${item.id}-${Date.now()}`,
@@ -1054,7 +1576,7 @@ function ConfigureSheet({
                 modifierIds: chosenOptions.map((option) => option.id),
                 modifierNames: chosenOptions.map((option) =>
                   (modifierQuantities[option.id] ?? 0) > 1
-                    ? `${option.name} ×${modifierQuantities[option.id]}`
+                    ? `${option.name} x${modifierQuantities[option.id]}`
                     : option.name,
                 ),
                 modifierQuantities: { ...modifierQuantities },
@@ -1062,19 +1584,22 @@ function ConfigureSheet({
                 unitPriceKobo: unitPrice,
               });
             }}
+            className="sf-focus"
             style={{
               flex: 1,
-              padding: '0.75rem 1rem',
-              background: unmetRequired.length > 0 ? '#94a3b8' : '#0f172a',
-              color: '#fff',
+              minHeight: '2.75rem',
+              padding: '0 1rem',
+              background: unmetRequired.length > 0 ? 'var(--sf-chip)' : 'var(--sf-primary)',
+              color: unmetRequired.length > 0 ? 'var(--sf-text)' : 'var(--sf-on-primary)',
               border: 'none',
-              borderRadius: 8,
+              borderRadius: '999px',
               fontSize: '0.875rem',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: unmetRequired.length > 0 ? 'not-allowed' : 'pointer',
+              fontFamily: 'inherit',
             }}
           >
-            Add · {formatNaira(unitPrice)}
+            Add - {formatNaira(unitPrice)}
           </button>
         </div>
       </div>
@@ -1119,7 +1644,7 @@ function BasketSheet({
    * applies. The server recomputes and its numbers are the ones charged; if they ever
    * disagree, the server wins and the customer sees the real total on the confirmation.
    *
-   * It exists so the customer is not surprised by a fee at the moment of paying — FR-025
+   * It exists so the customer is not surprised by a fee at the moment of paying - FR-025
    * requires every line to be visible before submitting, not after.
    */
   const serviceChargeKobo = Math.round((totalKobo * charges.serviceChargeBps) / 10_000);
@@ -1130,7 +1655,7 @@ function BasketSheet({
 
   /*
    * Only ids and quantities are serialised. The unit price in `basket` is display-only
-   * and is deliberately NOT sent — the server would ignore it, and sending it would
+   * and is deliberately NOT sent - the server would ignore it, and sending it would
    * invite someone to think it matters.
    */
   const cartPayload = JSON.stringify(
@@ -1151,29 +1676,39 @@ function BasketSheet({
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(15, 23, 42, 0.45)',
+        background: 'rgba(30, 22, 12, 0.45)',
         display: 'flex',
         alignItems: 'flex-end',
         zIndex: 60,
       }}
     >
       <div
+        className="sf-rise"
         style={{
           width: '100%',
           maxHeight: '90vh',
           overflowY: 'auto',
-          background: '#fff',
-          borderTopLeftRadius: 16,
-          borderTopRightRadius: 16,
+          background: 'var(--sf-surface)',
+          borderTopLeftRadius: '1.25rem',
+          borderTopRightRadius: '1.25rem',
           padding: '1.25rem 1.25rem 1.5rem',
+          color: 'var(--sf-text)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 style={{ margin: 0, fontSize: '1.0625rem' }}>Your order</h2>
+          <h2 style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 700 }}>Your order</h2>
           <button
             type="button"
             onClick={onClose}
-            style={{ background: 'none', border: 'none', fontSize: '0.875rem', color: '#64748b', cursor: 'pointer' }}
+            className="sf-focus"
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '0.875rem',
+              color: 'var(--sf-text-muted)',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
           >
             Close
           </button>
@@ -1188,14 +1723,14 @@ function BasketSheet({
                 justifyContent: 'space-between',
                 gap: '0.75rem',
                 paddingBottom: '0.625rem',
-                borderBottom: '1px solid #f1f5f9',
+                borderBottom: '1px solid var(--sf-border)',
               }}
             >
               <div style={{ minWidth: 0 }}>
-                <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>{line.name}</p>
+                <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700 }}>{line.name}</p>
                 {(line.variantName !== null || line.modifierNames.length > 0) && (
-                  <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-                    {[line.variantName, ...line.modifierNames].filter(Boolean).join(' · ')}
+                  <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--sf-text-muted)' }}>
+                    {[line.variantName, ...line.modifierNames].filter(Boolean).join(' - ')}
                   </p>
                 )}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.375rem' }}>
@@ -1203,24 +1738,26 @@ function BasketSheet({
                     type="button"
                     onClick={() => onChangeQuantity(line.key, -1)}
                     aria-label={`Remove one ${line.name}`}
+                    className="sf-focus"
                     style={stepperStyle}
                   >
-                    −
+                    {'\u2212'}
                   </button>
-                  <span style={{ fontSize: '0.875rem', minWidth: '1.25rem', textAlign: 'center' }}>
+                  <span style={{ fontSize: '0.875rem', minWidth: '1.25rem', textAlign: 'center', fontWeight: 700 }}>
                     {line.quantity}
                   </span>
                   <button
                     type="button"
                     onClick={() => onChangeQuantity(line.key, 1)}
                     aria-label={`Add one ${line.name}`}
+                    className="sf-focus"
                     style={stepperStyle}
                   >
                     +
                   </button>
                 </div>
               </div>
-              <span style={{ fontSize: '0.875rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
                 {formatNaira(line.unitPriceKobo * line.quantity)}
               </span>
             </li>
@@ -1249,9 +1786,9 @@ function BasketSheet({
                 gap: '0.5rem',
                 alignItems: 'flex-start',
                 padding: '0.625rem 0.75rem',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: 8,
+                background: 'var(--sf-canvas)',
+                border: '1px solid var(--sf-border)',
+                borderRadius: '0.625rem',
                 fontSize: '0.8125rem',
                 cursor: 'pointer',
               }}
@@ -1264,7 +1801,7 @@ function BasketSheet({
               />
               <span>
                 Add to my bill for this table
-                <span style={{ display: 'block', color: '#64748b' }}>
+                <span style={{ display: 'block', color: 'var(--sf-text-muted)' }}>
                   Uncheck to keep this order separate.
                 </span>
               </span>
@@ -1272,7 +1809,7 @@ function BasketSheet({
           )}
 
           {/* Full breakdown, not just a total. FR-025 requires every charge as its own
-              visible line — the platform fee must never be folded into prices. */}
+              visible line - the platform fee must never be folded into prices. */}
           <div style={{ display: 'grid', gap: '0.25rem', fontSize: '0.875rem' }}>
             <Row label="Subtotal" value={formatNaira(totalKobo)} />
             {serviceChargeKobo > 0 && (
@@ -1289,21 +1826,21 @@ function BasketSheet({
                 fontSize: '1.0625rem',
                 fontWeight: 700,
                 paddingTop: '0.375rem',
-                borderTop: '1px solid #e2e8f0',
+                borderTop: '1px solid var(--sf-border)',
                 marginTop: '0.125rem',
               }}
             >
               <span>Total</span>
-              <span>{formatNaira(displayTotalKobo)}</span>
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatNaira(displayTotalKobo)}</span>
             </div>
           </div>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--sf-text-muted)' }}>
             The final total is confirmed by the kitchen when the order is placed.
           </p>
 
           <div style={{ display: 'grid', gap: '0.5rem' }}>
-            <label htmlFor="customerName" style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
-              Your name <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+            <label htmlFor="customerName" style={{ fontSize: '0.8125rem', fontWeight: 700 }}>
+              Your name <span style={{ fontWeight: 400, color: 'var(--sf-text-muted)' }}>(optional)</span>
             </label>
             <input
               id="customerName"
@@ -1314,13 +1851,13 @@ function BasketSheet({
           </div>
 
           <div style={{ display: 'grid', gap: '0.5rem' }}>
-            <label htmlFor="notes" style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
-              Notes <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+            <label htmlFor="notes" style={{ fontSize: '0.8125rem', fontWeight: 700 }}>
+              Notes <span style={{ fontWeight: 400, color: 'var(--sf-text-muted)' }}>(optional)</span>
             </label>
             <input
               id="notes"
               name="notes"
-              placeholder="No pepper, extra napkins…"
+              placeholder="No pepper, extra napkins..."
               style={fieldStyle}
             />
           </div>
@@ -1328,18 +1865,21 @@ function BasketSheet({
           <button
             type="submit"
             disabled={pending || !orderable || basket.length === 0}
+            className="sf-focus"
             style={{
-              padding: '0.875rem 1rem',
-              background: pending || !orderable ? '#94a3b8' : '#0f172a',
-              color: '#fff',
+              minHeight: '3rem',
+              padding: '0 1rem',
+              background: pending || !orderable ? 'var(--sf-chip)' : 'var(--sf-primary)',
+              color: pending || !orderable ? 'var(--sf-text)' : 'var(--sf-on-primary)',
               border: 'none',
-              borderRadius: 10,
+              borderRadius: '999px',
               fontSize: '1rem',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: pending || !orderable ? 'not-allowed' : 'pointer',
+              fontFamily: 'inherit',
             }}
           >
-            {pending ? 'Placing…' : `Place order · ${formatNaira(displayTotalKobo)}`}
+            {pending ? 'Placing...' : `Place order - ${formatNaira(displayTotalKobo)}`}
           </button>
         </form>
       </div>
@@ -1350,38 +1890,33 @@ function BasketSheet({
 /** One labelled line in the money breakdown. */
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--sf-text-muted)' }}>
       <span>{label}</span>
-      <span>{value}</span>
+      <span style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</span>
     </div>
   );
 }
 
-const pageStyle: React.CSSProperties = {
-  minHeight: '100vh',
-  margin: 0,
-  background: '#f8fafc',
-  fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-  color: '#0f172a',
-};
-
 const fieldStyle: React.CSSProperties = {
   padding: '0.625rem 0.75rem',
-  border: '1px solid #cbd5e1',
-  borderRadius: 8,
+  border: '1px solid var(--sf-border)',
+  borderRadius: '0.625rem',
   fontSize: '0.9375rem',
   width: '100%',
   fontFamily: 'inherit',
+  background: 'var(--sf-canvas)',
+  color: 'var(--sf-text)',
 };
 
 const stepperStyle: React.CSSProperties = {
-  width: 30,
-  height: 30,
-  borderRadius: 6,
-  border: '1px solid #cbd5e1',
-  background: '#fff',
+  width: 32,
+  height: 32,
+  borderRadius: '50%',
+  border: '1px solid var(--sf-border)',
+  background: 'var(--sf-canvas)',
   fontSize: '1rem',
   lineHeight: 1,
   cursor: 'pointer',
-  color: '#0f172a',
+  color: 'var(--sf-text)',
+  fontFamily: 'inherit',
 };

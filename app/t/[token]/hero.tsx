@@ -1,7 +1,25 @@
 'use client';
 
 /**
- * The storefront hero: a photo slideshow behind the restaurant's name.
+ * The storefront hero: a full-bleed photo behind an editorial title block.
+ *
+ * ## The shape, taken from the reference design
+ *
+ *   top row      wordmark (landing) or a back control (menu, venue, dish)
+ *   eyebrow      small uppercase line, letter-spaced - the reference's signature trait
+ *   headline     large serif, tight leading, the loudest thing on the page
+ *   body         one supporting line, never a paragraph
+ *   cta          a single pill button - the only accent-coloured control on a screen
+ *
+ * ## Two variants
+ *
+ *   `editorial`  the landing page and a venue page: the wordmark, a serif headline, an
+ *                accent pill CTA, and slide dots.
+ *   `title`      a menu page: a back control and the page title ("Our Menu"). Shorter,
+ *                because the content below IS the page.
+ *
+ * Both share the photo, the scrim, the swipe gesture and the dots, so a guest learns one
+ * interaction and it works everywhere.
  *
  * ## Why it does NOT autoplay
  *
@@ -10,25 +28,15 @@
  * nobody presses - it is no autoplay. The guest swipes, taps a dot, or uses the arrow
  * keys. Nothing moves unless they ask it to.
  *
- * That also avoids the anti-pattern the skill research flags: carousels that shuffle
- * under a thumb while the guest is reading a dish.
+ * ## The scrim
  *
- * ## What it does have
- *
- * - Swipe on touch, arrows on desktop, dots always.
- * - Keyboard: left and right move, and the dots are buttons so tab works.
- * - `aria-live` on the slide counter so a screen reader hears "2 of 3".
- * - A slow cross-fade (400ms), suppressed under prefer-reduced-motion.
- * - The first slide loads eagerly with explicit dimensions; the rest are lazy, so the
- *   hero never causes layout shift (NFR-001, and CLS is what makes a photo page feel cheap).
- *
- * ## Fallback
- *
- * With no photos the hero is still a hero: a tinted panel with the name and tagline. A
- * blank box where a photo should be is worse than no photo.
+ * Always present. White text over a bright food photo is unreadable, and whether the
+ * photo is bright is not something we control. Heaviest at the bottom, where the title
+ * sits, lightest at the top.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { IconChevronLeft, IconChevronRight } from '../parts/icons';
 
 export interface HeroSlide {
   readonly url: string;
@@ -36,15 +44,43 @@ export interface HeroSlide {
   readonly alt: string;
 }
 
+export interface HeroAction {
+  readonly label: string;
+  /** An in-page anchor (`#venues`) or a route (`/zema/v/bar`). */
+  readonly href: string;
+}
+
 export interface HeroProps {
-  readonly businessName: string;
-  readonly tagline: string;
-  readonly servicePointLabel: string | null;
+  /** `editorial` for a landing or venue page, `title` for a menu page. */
+  readonly variant?: 'editorial' | 'title';
+  /** Small uppercase line above the headline. */
+  readonly eyebrow?: string;
+  /** The large serif line. The page title on a `title` hero. */
+  readonly headline: string;
+  /** One short supporting line. Keep it to one sentence - it sits on a photo. */
+  readonly body?: string;
+  /** The wordmark shown top-left on an `editorial` hero. */
+  readonly wordmark?: string;
+  /** The back control on a `title` hero. */
+  readonly backHref?: string;
+  /** The single pill CTA. */
+  readonly action?: HeroAction;
   readonly slides: readonly HeroSlide[];
+  /** Optional extra content rendered over the hero. */
   readonly children?: React.ReactNode;
 }
 
-export function Hero({ businessName, tagline, servicePointLabel, slides, children }: HeroProps) {
+export function Hero({
+  variant = 'editorial',
+  eyebrow,
+  headline,
+  body,
+  wordmark,
+  backHref,
+  action,
+  slides,
+  children,
+}: HeroProps) {
   const [index, setIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const count = slides.length;
@@ -92,18 +128,20 @@ export function Hero({ businessName, tagline, servicePointLabel, slides, childre
     goTo(distance < 0 ? index + 1 : index - 1);
   }
 
+  const tall = variant === 'editorial';
+
   return (
     <header
       style={{
         position: 'relative',
-        minHeight: '19rem',
+        minHeight: tall ? '20.5rem' : '13.5rem',
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'flex-end',
-        padding: '1.5rem 1.25rem 1.25rem',
+        justifyContent: 'space-between',
+        padding: '1rem 1.25rem 2.5rem',
         overflow: 'hidden',
         background: 'var(--sf-primary)',
-        color: 'var(--sf-on-primary)',
+        color: '#ffffff',
         isolation: 'isolate',
       }}
       onTouchStart={onTouchStart}
@@ -143,8 +181,9 @@ export function Hero({ businessName, tagline, servicePointLabel, slides, childre
         ))}
 
       {/*
-        A scrim, always present. Without it, white text over a bright food photo is
-        unreadable - and whether the photo is bright is not something we control.
+        The scrim, weighted to the bottom where the title sits. Without it white text on a
+        bright photo is unreadable, and the brightness of a tenant photo is not ours to
+        control.
       */}
       <div
         aria-hidden="true"
@@ -153,50 +192,128 @@ export function Hero({ businessName, tagline, servicePointLabel, slides, childre
           inset: 0,
           zIndex: -1,
           background:
-            'linear-gradient(180deg, rgba(20,10,0,0.15) 0%, rgba(20,10,0,0.30) 45%, rgba(20,10,0,0.78) 100%)',
+            'linear-gradient(180deg, rgba(20,12,4,0.46) 0%, rgba(20,12,4,0.20) 32%, rgba(20,12,4,0.58) 70%, rgba(20,12,4,0.88) 100%)',
         }}
       />
 
-      <div style={{ display: 'grid', gap: '0.25rem', maxWidth: '34rem' }}>
-        {servicePointLabel !== null && (
+      {/* Top row: the wordmark on a landing hero, a back control on a menu hero. */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
+        }}
+      >
+        {variant === 'title' && backHref !== undefined ? (
+          <a
+            href={backHref}
+            aria-label="Back"
+            className="sf-focus"
+            style={{
+              display: 'grid',
+              placeItems: 'center',
+              width: '2.25rem',
+              height: '2.25rem',
+              borderRadius: '50%',
+              background: 'var(--sf-surface)',
+              color: 'var(--sf-text)',
+              textDecoration: 'none',
+              border: '1px solid var(--sf-border)',
+            }}
+          >
+            <IconChevronLeft size={18} />
+          </a>
+        ) : (
+          <span
+            style={{
+              fontFamily: 'var(--font-display), Georgia, serif',
+              fontSize: '1.5rem',
+              fontWeight: 700,
+              letterSpacing: '0.01em',
+              lineHeight: 1,
+            }}
+          >
+            {wordmark ?? ''}
+          </span>
+        )}
+
+        {count > 1 && tall && <Dots count={count} index={index} onGo={goTo} />}
+      </div>
+
+      {/* Headline block. */}
+      <div
+        style={{
+          display: 'grid',
+          gap: '0.375rem',
+          maxWidth: '30rem',
+          marginTop: tall ? '1rem' : '0.625rem',
+        }}
+      >
+        {eyebrow !== undefined && eyebrow !== '' && (
           <p
             style={{
               margin: 0,
-              fontSize: '0.75rem',
-              letterSpacing: '0.14em',
+              fontSize: '0.6875rem',
+              fontWeight: 700,
+              letterSpacing: '0.18em',
               textTransform: 'uppercase',
               opacity: 0.9,
-              fontWeight: 600,
             }}
           >
-            {servicePointLabel}
+            {eyebrow}
           </p>
         )}
         <h1
           style={{
             margin: 0,
             fontFamily: 'var(--font-display), Georgia, serif',
-            fontSize: 'clamp(1.9rem, 8vw, 2.75rem)',
-            lineHeight: 1.08,
+            fontSize: tall ? 'clamp(2rem, 8.5vw, 2.75rem)' : 'clamp(1.625rem, 7vw, 2rem)',
+            lineHeight: 1.05,
             fontWeight: 700,
-            letterSpacing: '-0.01em',
-            textShadow: '0 1px 24px rgba(0,0,0,0.35)',
+            letterSpacing: '-0.015em',
+            textShadow: '0 1px 24px rgba(0,0,0,0.4)',
           }}
         >
-          {businessName}
+          {headline}
         </h1>
-        {tagline !== '' && (
+        {body !== undefined && body !== '' && (
           <p
             style={{
-              margin: '0.125rem 0 0',
+              margin: '0.25rem 0 0',
               fontSize: '0.9375rem',
-              lineHeight: 1.45,
+              lineHeight: 1.5,
               opacity: 0.94,
-              maxWidth: '30rem',
+              maxWidth: '26rem',
             }}
           >
-            {tagline}
+            {body}
           </p>
+        )}
+
+        {action !== undefined && (
+          <a
+            href={action.href}
+            className="sf-focus"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              justifySelf: 'start',
+              marginTop: '0.875rem',
+              padding: '0.8125rem 1.25rem',
+              borderRadius: '999px',
+              background: 'var(--sf-accent)',
+              color: '#ffffff',
+              fontSize: '0.9375rem',
+              fontWeight: 700,
+              textDecoration: 'none',
+              boxShadow: '0 6px 20px rgba(20,12,4,0.32)',
+            }}
+          >
+            {action.label}
+            <IconChevronRight size={17} />
+          </a>
         )}
       </div>
 
@@ -217,38 +334,57 @@ export function Hero({ businessName, tagline, servicePointLabel, slides, childre
           >
             Slide {index + 1} of {count}
           </p>
-
-          <div
-            style={{
-              display: 'flex',
-              gap: '0.375rem',
-              marginTop: '1rem',
-            }}
-          >
-            {slides.map((slide, slideIndex) => (
-              <button
-                key={slide.url}
-                type="button"
-                onClick={() => goTo(slideIndex)}
-                aria-label={`Show photo ${slideIndex + 1} of ${count}`}
-                aria-current={slideIndex === index ? 'true' : undefined}
-                className="sf-focus"
-                style={{
-                  width: slideIndex === index ? '1.75rem' : '0.5rem',
-                  height: '0.5rem',
-                  padding: 0,
-                  border: 'none',
-                  borderRadius: '999px',
-                  cursor: 'pointer',
-                  background:
-                    slideIndex === index ? 'var(--sf-on-primary)' : 'rgba(255,255,255,0.45)',
-                  transition: 'width 250ms ease, background 250ms ease',
-                }}
-              />
-            ))}
-          </div>
+          {!tall && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: '2.5rem',
+                display: 'flex',
+                justifyContent: 'center',
+              }}
+            >
+              <Dots count={count} index={index} onGo={goTo} />
+            </div>
+          )}
         </>
       )}
     </header>
+  );
+}
+
+function Dots({
+  count,
+  index,
+  onGo,
+}: {
+  count: number;
+  index: number;
+  onGo: (next: number) => void;
+}) {
+  return (
+    <div style={{ display: 'flex', gap: '0.3125rem' }}>
+      {Array.from({ length: count }, (_, slideIndex) => (
+        <button
+          key={slideIndex}
+          type="button"
+          onClick={() => onGo(slideIndex)}
+          aria-label={`Show photo ${slideIndex + 1} of ${count}`}
+          aria-current={slideIndex === index ? 'true' : undefined}
+          className="sf-focus"
+          style={{
+            width: slideIndex === index ? '1.5rem' : '0.4375rem',
+            height: '0.4375rem',
+            padding: 0,
+            border: 'none',
+            borderRadius: '999px',
+            cursor: 'pointer',
+            background: slideIndex === index ? '#ffffff' : 'rgba(255,255,255,0.5)',
+            transition: 'width 250ms ease, background 250ms ease',
+          }}
+        />
+      ))}
+    </div>
   );
 }

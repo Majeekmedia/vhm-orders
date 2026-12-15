@@ -49,6 +49,35 @@ export default function StorefrontLayout({ children }: { children: ReactNode }) 
         .sf-scroll::-webkit-scrollbar {
           display: none;
         }
+        /*
+          A deliberate horizontal rail (filter chips, featured row) hides its scrollbar:
+          the row is one glanceable line, and a visible bar under it costs height on a
+          phone for no information. The scroll itself still works, including by keyboard.
+        */
+        .sf-rail::-webkit-scrollbar {
+          display: none;
+        }
+        /*
+          The dish grid is 2-up on a phone, which is where a menu is read. On a wider
+          screen two columns would stretch a card past comfortable reading width, so the
+          grid gains columns rather than stretching the cards.
+        */
+        @media (min-width: 640px) {
+          .sf-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          }
+        }
+        /*
+          On a desktop, 4 columns across a wide monitor would still stretch. Cap the
+          grid's own width and centre it rather than letting it sprawl edge to edge.
+        */
+        @media (min-width: 1024px) {
+          .sf-grid {
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            max-width: 72rem;
+            margin-inline: auto !important;
+          }
+        }
         @media (prefers-reduced-motion: reduce) {
           .sf-fade, .sf-fade * {
             transition-duration: 0.01ms !important;
