@@ -229,11 +229,12 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
   payment gate and unpaid-close reason, staff take-an-order, and the customer/staff pricing
   parity that keeps both channels charging the same money.
 - **Requirements:** FR-015, FR-016, FR-017, FR-018, FR-019, FR-020, FR-021,
-  FR-022, FR-023, FR-024, FR-025, FR-026, FR-037
+  FR-022, FR-023, FR-024, FR-025, FR-026, FR-037, FR-009a
 - **Deliverable:** QR entry binding a service point; staff activation; sessions
   with join or separate ordering and idle auto-close; guest and staff-side order
   creation with price snapshots; guarded state machine on two tracks; station
-  ticket split; idempotent submission; full total breakdown.
+  ticket split; idempotent submission; full total breakdown; the business landing
+  page and its table hand-off (FR-009a).
 - **Tests:** ordering on an inactive point is refused (AC-005); duplicate submit
   creates one order; illegal transition rejected; total recomputed server-side when
   the client tampers with a price; a mixed order splits into bar and kitchen

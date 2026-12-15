@@ -49,10 +49,10 @@ lines, claiming 80 functional requirements when there are 71.
 | Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
-| M2 Tenancy | 12 | 7 | 3 | 2 | **partial** |
+| M2 Tenancy | 11 | 6 | 3 | 2 | **partial** |
 | M3 Catalogue | 8 | 5 | 3 | 0 | **partial** |
 | M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
-| M5 Ordering | 16 | 12 | 3 | 1 | **partial** |
+| M5 Ordering | 17 | 13 | 3 | 1 | **partial** |
 | M6 Boards & realtime | 7 | 0 | 0 | 7 | **not started** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
@@ -118,7 +118,6 @@ entries underneath it.
 | FR-007a | Tenant landing page is a real shop window | **DONE** | **Was MISSING; built 2026-12-14.** `/zema` rendered a milestone placeholder ("the menu and ordering arrive with the catalogue milestone" plus an example price). It now renders `/t/landing`: hero photos, tagline, chef's picks and the full menu. Proven live. |
 | FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, and the preview shows it, but the **customer menu does not yet render three distinct layouts.** All three currently look the same. |
 | FR-009 | VHM attribution not removable | **DONE** | Server-rendered footer, asserted in two tests |
-| FR-009a | Landing page hands off to a table | **DONE** | **Added and built 2026-12-14.** `/t/landing` offers a table picker: choose, then confirm the label back before the session opens - the two-step shape the requirement demands, because the food is carried to a physical table. Confirming links to `/<slug>/t/<token>`, the same URL the sticker encodes, so there is one ordering path rather than two. Only active points in active venues with a QR token are listed. With no usable tables the page states that ordering is closed and offers no picker. Proven live. |
 
 ---
 
@@ -160,7 +159,7 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M5 — Ordering (12 done · 3 partial · 1 missing)
+## M5 — Ordering (13 done · 3 partial · 1 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -180,6 +179,7 @@ category from the menu screen (hide exists for items only).
 | FR-025 | Full total breakdown | **DONE** | Subtotal, discount, service charge, VAT, platform service fee and total are each a visible line, on the customer cart and in the stored order. `service_fee_kobo` is persisted with a `<= subtotal` constraint. Proven in `lib/money.test.ts` and the ordering loop. |
 | FR-026 | Duplicate submission creates one order | **DONE** | Idempotency key + unique index + test. **Also covers a joined round**: a retried "add to my bill" is refused by a unique index on `(order_id, idempotency_key)` rather than appending twice. |
 | FR-037 | Orders split into station tickets | **DONE** | One ticket per station, snapshotted station name |
+| FR-009a | Landing page hands off to a table | **DONE** | **Added and built 2026-12-14; moved from M2 to M5 2026-12-15** - it is an ordering behaviour, not a tenancy one. `/t/landing` offers a table picker: choose, then confirm the label back before the session opens, because the food is carried to a physical table. Confirming links to `/<slug>/t/<token>`, the same URL the sticker encodes, so there is one ordering path rather than two. Only active points in active venues with a QR token are listed. With no usable tables the page states that ordering is closed and offers no picker. Proven live in `tests/db/landing-page.test.ts`. |
 
 ---
 
