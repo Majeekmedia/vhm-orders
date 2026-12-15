@@ -18,8 +18,9 @@
  * order backwards.
  */
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { formatNaira } from '@/lib/money';
+import { REJECT_CANCEL_REASONS, type RefundDecision } from '@/lib/orders';
 import { advanceOrderAction, closeSessionAction } from './actions';
 import { initialBoardState } from './state';
 
@@ -31,6 +32,8 @@ export interface BoardOrderView {
   readonly paymentMethod: string | null;
   readonly totalKobo: number;
   readonly customerName: string;
+  /** The guest's phone, when they gave one (FR-022). Null means not supplied. */
+  readonly customerPhone: string | null;
   readonly servicePointLabel: string | null;
   readonly venueName: string | null;
   readonly notes: string;
@@ -251,6 +254,7 @@ function OrderCard({
       <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
         {[order.servicePointLabel, order.venueName].filter(Boolean).join(' · ') || 'No table'}
         {order.customerName !== '' && ` · ${order.customerName}`}
+        {order.customerPhone !== null && order.customerPhone !== '' && ` · ${order.customerPhone}`}
       </p>
 
       <ul style={{ margin: '0.625rem 0 0', padding: 0, listStyle: 'none', display: 'grid', gap: '0.25rem' }}>
@@ -311,13 +315,23 @@ function OrderCard({
         )}
 
         {order.fulfilmentStatus === 'new' && (
-          <form action={action} style={{ display: 'inline' }}>
-            <input type="hidden" name="orderId" value={order.id} />
-            <input type="hidden" name="action" value="reject" />
-            <button type="submit" disabled={pending} style={dangerSmallStyle}>
-              Reject
-            </button>
-          </form>
+          <StopOrderForm
+            orderId={order.id}
+            actionName="reject"
+            label="Reject"
+            paidOnline={order.paymentStatus === 'paid' && order.paymentMethod === 'online'}
+          />
+        )}
+
+        {/* FR-024: once a kitchen has accepted an order, stopping it is a cancellation,
+            which also carries a reason. */}
+        {(order.fulfilmentStatus === 'accepted' || order.fulfilmentStatus === 'preparing') && (
+          <StopOrderForm
+            orderId={order.id}
+            actionName="cancel"
+            label="Cancel order"
+            paidOnline={order.paymentStatus === 'paid' && order.paymentMethod === 'online'}
+          />
         )}
 
         {/* Cash is recorded separately from fulfilment: a cash order is served before it
@@ -442,6 +456,164 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
     </div>
   );
 }
+
+/**
+ * Reject or cancel an order with a required reason (FR-024).
+ *
+ * A two-step control rather than a bare button: the first click opens the reason form,
+ * so nobody rejects an order by a stray tap on a busy shift. The reason list is the
+ * configured one shared with the server action; a paid online order additionally asks for
+ * a refund decision, because a cancellation that leaves the money undecided is exactly
+ * what the requirement exists to prevent.
+ */
+function StopOrderForm({
+  orderId,
+  actionName,
+  label,
+  paidOnline,
+}: {
+  orderId: string;
+  actionName: 'reject' | 'cancel';
+  label: string;
+  paidOnline: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(advanceOrderAction, initialBoardState);
+  const [refund, setRefund] = useState<RefundDecision | ''>('');
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} style={dangerSmallStyle}>
+        {label}
+      </button>
+    );
+  }
+
+  return (
+    <form
+      action={action}
+      style={{
+        display: 'grid',
+        gap: '0.375rem',
+        padding: '0.5rem',
+        border: '1px solid #fecaca',
+        background: '#fef2f2',
+        borderRadius: 6,
+        flexBasis: '100%',
+      }}
+    >
+      <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="action" value={actionName} />
+
+      <label style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#991b1b' }}>
+        Reason for {actionName === 'reject' ? 'rejecting' : 'cancelling'}
+        <select name="reasonId" required defaultValue="" style={stopSelectStyle}>
+          <option value="" disabled>
+            Choose a reason
+          </option>
+          {REJECT_CANCEL_REASONS.map((reason) => (
+            <option key={reason.id} value={reason.id}>
+              {reason.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <input
+        name="reasonText"
+        placeholder="Optional details"
+        aria-label="Optional details for the reason"
+        maxLength={500}
+        style={stopInputStyle}
+      />
+
+      {paidOnline && (
+        <fieldset
+          style={{
+            border: 'none',
+            padding: 0,
+            margin: 0,
+            display: 'flex',
+            gap: '0.75rem',
+            alignItems: 'center',
+            fontSize: '0.6875rem',
+            color: '#991b1b',
+            fontWeight: 600,
+          }}
+        >
+          <legend style={{ padding: 0 }}>Refund the guest?</legend>
+          <label style={{ display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
+            <input
+              type="radio"
+              name="refundDecision"
+              value="refund"
+              checked={refund === 'refund'}
+              onChange={() => setRefund('refund')}
+              required
+            />
+            Refund
+          </label>
+          <label style={{ display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
+            <input
+              type="radio"
+              name="refundDecision"
+              value="no_refund"
+              checked={refund === 'no_refund'}
+              onChange={() => setRefund('no_refund')}
+            />
+            No refund
+          </label>
+        </fieldset>
+      )}
+
+      <div style={{ display: 'flex', gap: '0.375rem' }}>
+        <button type="submit" disabled={pending} style={dangerSmallStyle}>
+          {pending ? '…' : label}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} style={secondarySmallStyle}>
+          Back
+        </button>
+      </div>
+
+      {state.message !== null && (
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            fontSize: '0.75rem',
+            color: state.status === 'error' ? '#991b1b' : '#166534',
+          }}
+        >
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+const stopSelectStyle: React.CSSProperties = {
+  display: 'block',
+  width: '100%',
+  marginTop: '0.1875rem',
+  padding: '0.3125rem 0.4375rem',
+  border: '1px solid #fca5a5',
+  borderRadius: 5,
+  fontSize: '0.75rem',
+  fontWeight: 400,
+  fontFamily: 'inherit',
+  color: '#0f172a',
+  background: '#fff',
+};
+
+const stopInputStyle: React.CSSProperties = {
+  padding: '0.3125rem 0.4375rem',
+  border: '1px solid #fca5a5',
+  borderRadius: 5,
+  fontSize: '0.75rem',
+  fontFamily: 'inherit',
+  color: '#0f172a',
+  background: '#fff',
+};
 
 const primarySmallStyle: React.CSSProperties = {
   padding: '0.375rem 0.625rem',

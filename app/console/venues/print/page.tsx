@@ -1,0 +1,141 @@
+/**
+ * Printable QR sheet for a business's tables (FR-015).
+ *
+ * ## Why a full-page printable route rather than a CSS print rule on the venues screen
+ *
+ * The venues screen is a management surface with buttons, forms and warnings; printing it
+ * would print all of that. This route renders **only** the sticker cards, so printing is
+ * one clean page with one code per table and nothing else.
+ *
+ * ## Why the QR is drawn as SVG, not an <img>
+ *
+ * A QR image needs a generator or a remote service to return a PNG. SVG is generated in
+ * the same request from the same URL, so a sticker printed today encodes exactly the URL
+ * the scanner path already serves, with no third-party round trip that could fail or
+ * leak the tokens. The SVG is inline, so printing needs no network at all once the page
+ * has loaded.
+ *
+ * ## Guard
+ *
+ * Same as the venues screen: `venue.manage`. A QR encodes a table's ordering token, so
+ * printing them all is not something a waiter or a stranger should be able to reach.
+ */
+
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getConsoleContext } from '@/lib/console-context';
+import { allows } from '@/lib/policy';
+import { getServiceClient } from '@/lib/supabase';
+import { servicePointUrl } from '@/lib/venues';
+import { qrSvg } from '@/lib/qr';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Print QR codes — Village Headmaster Orders',
+  robots: { index: false, follow: false },
+};
+
+interface PointRow {
+  id: string;
+  label: string;
+  venue_id: string;
+  qr_token: string;
+  venues: { name: string } | null;
+}
+
+export default async function QrPrintPage() {
+  const context = await getConsoleContext();
+  if (!context) notFound();
+  if (!allows(context.actor, 'venue.manage')) notFound();
+
+  const { business } = context;
+  const supabase = getServiceClient();
+
+  const { data: points } = await supabase
+    .from('service_points')
+    .select('id, label, venue_id, qr_token, venues ( name )')
+    .eq('business_id', business.id)
+    .order('label')
+    .returns<PointRow[]>();
+
+  const rows = (points ?? []).map((point) => {
+    const url = servicePointUrl(business.slug, point.qr_token);
+    return { id: point.id, label: point.label, venueName: point.venues?.name ?? '', url };
+  });
+
+  return (
+    <main
+      style={{
+        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+        padding: '1.5rem',
+        maxWidth: '64rem',
+        margin: '0 auto',
+        color: '#0f172a',
+      }}
+    >
+      <style>{`
+        .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
+        @media print {
+          .qr-noprint { display: none !important; }
+          body { background: #fff; }
+          .qr-card { break-inside: avoid; }
+        }
+      `}</style>
+
+      <div className="qr-noprint" style={{ marginBottom: '1.25rem' }}>
+        <nav style={{ marginBottom: '0.75rem', fontSize: '0.875rem' }}>
+          <Link href="/console/venues" style={{ color: '#1d4ed8' }}>
+            ← Back to venues
+          </Link>
+        </nav>
+        <h1 style={{ margin: 0, fontSize: '1.375rem' }}>Printable QR codes</h1>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+          {rows.length} {rows.length === 1 ? 'sticker' : 'stickers'} for {business.name}. Use
+          your browser's Print to put one on each table. A code only orders while its table is
+          open.
+        </p>
+      </div>
+
+      {rows.length === 0 ? (
+        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+          No tables yet. Add a table in Venues first.
+        </p>
+      ) : (
+        <div className="qr-grid">
+          {rows.map((row) => (
+            <article
+              key={row.id}
+              className="qr-card"
+              style={{
+                border: '1px solid #e2e8f0',
+                borderRadius: 12,
+                padding: '1rem',
+                textAlign: 'center',
+                background: '#fff',
+                pageBreakInside: 'avoid',
+              }}
+            >
+              <div
+                style={{ width: '100%', maxWidth: '11rem', margin: '0 auto' }}
+                // The SVG is generated from our own URL string and contains only <rect>
+                // elements of the QR grid — no user text, no scripting.
+                dangerouslySetInnerHTML={{ __html: qrSvg(row.url) }}
+              />
+              <p style={{ margin: '0.625rem 0 0', fontSize: '1rem', fontWeight: 700 }}>{row.label}</p>
+              {row.venueName !== '' && (
+                <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                  {row.venueName}
+                </p>
+              )}
+              <p style={{ margin: '0.375rem 0 0', fontSize: '0.625rem', color: '#94a3b8', wordBreak: 'break-all' }}>
+                {row.url}
+              </p>
+            </article>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

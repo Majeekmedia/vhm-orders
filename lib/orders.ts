@@ -70,6 +70,51 @@ export function canTransitionFulfilment(from: FulfilmentStatus, to: FulfilmentSt
   return FULFILMENT_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
+/**
+ * The configured reasons staff choose from when rejecting or cancelling (FR-024).
+ *
+ * A fixed list, shared by the board and the action, because the acceptance criterion
+ * names "a reason from a configured list". It lives here rather than in the component
+ * so the server action can reject an id that is not on it — a client could otherwise
+ * post any string into the check-constraint column.
+ *
+ * Free text is optional and stored in the status event's reason, not here: the column
+ * holds the chosen id so a report can group on it.
+ */
+export const REJECT_CANCEL_REASONS = [
+  { id: 'out_of_stock', label: 'Out of stock' },
+  { id: 'kitchen_closed', label: 'Kitchen / bar closed' },
+  { id: 'item_unavailable', label: 'Item unavailable at this venue' },
+  { id: 'guest_left', label: 'Guest left or changed their mind' },
+  { id: 'duplicate_order', label: 'Duplicate or mistaken order' },
+  { id: 'other', label: 'Other (describe below)' },
+] as const;
+
+export type RejectCancelReasonId = (typeof REJECT_CANCEL_REASONS)[number]['id'];
+
+/** Is this a reason id the board is allowed to use? */
+export function isRejectCancelReason(value: string): value is RejectCancelReasonId {
+  return REJECT_CANCEL_REASONS.some((reason) => reason.id === value);
+}
+
+/**
+ * The label for a stored reason id, for reports and the audit trail.
+ *
+ * An unknown id is shown as-is rather than blank: a value that got into the database by
+ * another path should still be visible, not silently dropped.
+ */
+export function rejectCancelReasonLabel(id: string): string {
+  return REJECT_CANCEL_REASONS.find((reason) => reason.id === id)?.label ?? id;
+}
+
+/** The refund decision a cancellation of a paid online order must make (FR-024). */
+export type RefundDecision = 'refund' | 'no_refund';
+
+export function isRefundDecision(value: string): value is RefundDecision {
+  return value === 'refund' || value === 'no_refund';
+}
+
+
 /** Statuses a guest is still waiting on, used for the "live" list and idle detection. */
 export const OPEN_FULFILMENT_STATUSES: readonly FulfilmentStatus[] = [
   'new',

@@ -17,5 +17,8 @@
   ],
   "redirects": [
     { "source": "/health", "destination": "/api/health", "permanent": false }
+  ],
+  "crons": [
+    { "path": "/api/cron/idle-sessions", "schedule": "*/15 * * * *" }
   ]
 }

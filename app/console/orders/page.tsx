@@ -30,6 +30,7 @@ interface OrderRow {
   payment_method: string | null;
   total_kobo: number;
   customer_name: string;
+  customer_phone: string | null;
   notes: string;
   created_at: string;
   service_points: { label: string } | null;
@@ -86,7 +87,7 @@ export default async function OrdersPage() {
     supabase
       .from('orders')
       .select(
-        'id, reference, fulfilment_status, payment_status, payment_method, total_kobo, customer_name, notes, created_at, service_points ( label ), venues ( name )',
+        'id, reference, fulfilment_status, payment_status, payment_method, total_kobo, customer_name, customer_phone, notes, created_at, service_points ( label ), venues ( name )',
       )
       .eq('business_id', business.id)
       // Only what still needs doing. Completed orders belong in a report, not on a board.
@@ -130,6 +131,7 @@ export default async function OrdersPage() {
     paymentMethod: row.payment_method,
     totalKobo: row.total_kobo,
     customerName: row.customer_name,
+    customerPhone: row.customer_phone,
     servicePointLabel: row.service_points?.label ?? null,
     venueName: row.venues?.name ?? null,
     notes: row.notes,

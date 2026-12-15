@@ -2248,6 +2248,27 @@ function BasketSheet({
             />
           </div>
 
+          {/*
+            Phone (FR-022 names name AND phone). Optional because the action already treats
+            an empty value as absent — a guest who declines to give a number is not blocked,
+            but a guest who gives one lets the bar call them when the order is ready.
+            `type="tel"` gives the phone keypad; `inputMode` repeats it for iOS.
+          */}
+          <div style={{ display: 'grid', gap: '0.5rem' }}>
+            <label htmlFor="customerPhone" style={{ fontSize: '0.8125rem', fontWeight: 700 }}>
+              Phone <span style={{ fontWeight: 400, color: 'var(--sf-text-muted)' }}>(optional)</span>
+            </label>
+            <input
+              id="customerPhone"
+              name="customerPhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="So we can call you when it is ready"
+              style={fieldStyle}
+            />
+          </div>
+
           <div style={{ display: 'grid', gap: '0.5rem' }}>
             <label htmlFor="notes" style={{ fontSize: '0.8125rem', fontWeight: 700 }}>
               Notes <span style={{ fontWeight: 400, color: 'var(--sf-text-muted)' }}>(optional)</span>

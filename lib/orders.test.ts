@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_LINES,
+  REJECT_CANCEL_REASONS,
   buildTickets,
   canTransitionFulfilment,
   formatReference,
   isOpenForFulfilment,
+  isRefundDecision,
+  isRejectCancelReason,
   priceBasket,
+  rejectCancelReasonLabel,
   type OrderCatalogue,
   type PlaceOrderInput,
   type PricedLine,
@@ -336,5 +340,32 @@ describe('order reference', () => {
     const a = formatReference(9, new Date('2026-12-13T10:00:00.000Z'));
     const b = formatReference(10, new Date('2026-12-13T10:00:00.000Z'));
     expect(a < b).toBe(true);
+  });
+});
+
+
+describe('reject/cancel reasons (FR-024)', () => {
+  it('accepts a configured reason id and rejects a made-up one', () => {
+    expect(isRejectCancelReason('out_of_stock')).toBe(true);
+    expect(isRejectCancelReason('because')).toBe(false);
+    expect(isRejectCancelReason('')).toBe(false);
+  });
+
+  it('every configured reason has a non-blank label', () => {
+    for (const reason of REJECT_CANCEL_REASONS) {
+      expect(reason.label.trim().length, reason.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('labels a stored id, and passes an unknown id through rather than blanking it', () => {
+    expect(rejectCancelReasonLabel('other')).toBe('Other (describe below)');
+    expect(rejectCancelReasonLabel('legacy_code')).toBe('legacy_code');
+  });
+
+  it('only refund or no_refund is a valid refund decision', () => {
+    expect(isRefundDecision('refund')).toBe(true);
+    expect(isRefundDecision('no_refund')).toBe(true);
+    expect(isRefundDecision('maybe')).toBe(false);
+    expect(isRefundDecision('')).toBe(false);
   });
 });

@@ -17,6 +17,7 @@ import { VENUE_KIND_LABELS, KIND_LABELS, SERVICE_POINT_KINDS, type ServicePointK
 import {
   createServicePointAction,
   createVenueAction,
+  regenerateQrAction,
   toggleServicePointAction,
 } from './actions';
 import { initialVenueState } from './state';
@@ -81,6 +82,51 @@ export function VenueManager({ venues }: { venues: readonly VenueView[] }) {
         venues.map((venue) => <VenueCard key={venue.id} venue={venue} />)
       )}
     </div>
+  );
+}
+
+/**
+ * The regenerate-QR control (FR-015).
+ *
+ * Its own form and action state because the surrounding toggle form is a different
+ * action; sharing one would make the status message ambiguous between the two.
+ */
+function RegenerateQrForm({ servicePointId }: { servicePointId: string }) {
+  const [state, action, pending] = useActionState(regenerateQrAction, initialVenueState);
+
+  return (
+    <form action={action} style={{ marginTop: '0.5rem' }}>
+      <input type="hidden" name="servicePointId" value={servicePointId} />
+      <button
+        type="submit"
+        disabled={pending}
+        title="Issues a new QR. Any previously printed sticker for this table stops working."
+        style={{
+          padding: '0.25rem 0.5rem',
+          background: '#fff',
+          color: '#b45309',
+          border: '1px solid #fde68a',
+          borderRadius: 5,
+          fontSize: '0.6875rem',
+          fontWeight: 600,
+          cursor: pending ? 'not-allowed' : 'pointer',
+        }}
+      >
+        {pending ? '…' : 'Regenerate QR'}
+      </button>
+      {state.message !== null && (
+        <p
+          role="status"
+          style={{
+            margin: '0.25rem 0 0',
+            fontSize: '0.75rem',
+            color: state.status === 'error' ? '#991b1b' : '#166534',
+          }}
+        >
+          {state.message}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -237,6 +283,9 @@ function ServicePointRow({ point }: { point: ServicePointView }) {
             {state.message}
           </p>
         )}
+
+        {/* FR-015: replace a damaged or leaked sticker. Invalidates the old token. */}
+        <RegenerateQrForm servicePointId={point.id} />
       </div>
 
       <form action={action}>

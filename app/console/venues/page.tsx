@@ -122,6 +122,17 @@ export default async function VenuesPage() {
           Each table, room or court gets a QR code. Guests scan it to see the menu and
           order. A point must be <strong>open</strong> before it accepts orders.
         </p>
+        <p style={{ margin: '0.625rem 0 0', fontSize: '0.875rem' }}>
+          <Link
+            href="/console/venues/print"
+            style={{ color: '#1d4ed8', fontWeight: 600 }}
+          >
+            Print QR codes
+          </Link>{' '}
+          <span style={{ color: '#64748b' }}>
+            — one sticker per table, ready to print.
+          </span>
+        </p>
       </header>
 
       <VenueManager venues={venues} />

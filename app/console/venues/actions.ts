@@ -168,6 +168,59 @@ export async function createServicePointAction(
 }
 
 /**
+ * Regenerate a service point's QR token (FR-015).
+ *
+ * A POST form, not a link. Regenerating **invalidates the old token**, which is the
+ * point: a damaged or leaked sticker can be replaced, and a token that was copied off a
+ * table stops working. That means the caller loses the ability to scan their own old
+ * sticker, so the action is explicit and the board says what happened.
+ */
+export async function regenerateQrAction(
+  _previous: VenueActionState,
+  formData: FormData,
+): Promise<VenueActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const servicePointId = String(formData.get('servicePointId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(servicePointId)) {
+    return { status: 'error', message: 'Unknown point.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  // Scoped to this business: a forged id from another tenant matches nothing.
+  const { data: point } = await supabase
+    .from('service_points')
+    .select('id, label')
+    .eq('id', servicePointId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; label: string }>();
+
+  if (!point) {
+    return { status: 'error', message: 'That point does not exist.', fieldErrors: {} };
+  }
+
+  const { error } = await supabase
+    .from('service_points')
+    .update({ qr_token: generateQrToken() })
+    .eq('id', point.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[venues] qr regenerate failed', { code: error.code });
+    return { status: 'error', message: 'Could not regenerate the QR code. Please try again.', fieldErrors: {} };
+  }
+
+  revalidatePath('/console/venues');
+  return {
+    status: 'saved',
+    message: `${point.label}: new QR code issued. Any previously printed sticker for this table no longer works — print the new one.`,
+    fieldErrors: {},
+  };
+}
+
+/**
  * Activate or deactivate a service point (FR-016).
  *
  * A POST form, not a link: activating a table lets a customer order, which is not

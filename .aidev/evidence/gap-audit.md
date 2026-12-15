@@ -1,6 +1,6 @@
 # Gap audit — every requirement, honest status
 
-- **Date:** 2026-12-14 (updated after FR-017, FR-018, FR-020a/b/c, FR-023, FR-025)
+- **Date:** 2026-12-15 (re-checked after the M5.5 design system and the M5.6 storefront work; no requirement row changed status on that date — the work below the requirement level is recorded in `milestones.md`)
 - **Requirement source:** `requirements.md` — **72 functional requirements** plus 10 NFRs,
   and **73 rows in this audit** because FR-007a is ours rather than the client's. Counted
   by `node scripts/count-gap-audit.mjs`; do not hand-count, which is how an earlier version
@@ -12,12 +12,18 @@
   This file is the single record of what is genuinely done, what is partial, and what is
   not started, so nothing is discovered late or reported as complete when it is not.
 
-> **A note on appearance (added 2026-12-14).** Nothing in this audit measures whether the
-> interface *looks* finished — no FR or NFR covers it. That omission is recorded as decision
-> **D10** in `requirements.md`, and the work is now owned by `milestones.md` **M5.5**
-> (design system and console polish) and **M5.6** (customer experience). The console is
-> deliberately still prototype-styled until then; this audit does not count it as a gap
-> because no requirement creates one, but it is the most visible debt in the product.
+> **A note on appearance (added 2026-12-14; updated 2026-12-15).** Nothing in this audit
+> measures whether the interface *looks* finished — no FR or NFR covers it. That omission is
+> recorded as decision **D10** in `requirements.md`, and the work is owned by `milestones.md`
+> **M5.5** (design system and console polish) and **M5.6** (customer experience). Since this
+> note was first written, M5.5/M5.6 delivered a real slice: console design tokens, the
+> `components/ui/` primitives, self-hosted fonts, the storefront theme engine, and the
+> customer menu rebuilt to the reference design (list default, grid toggle, sub-category
+> chips, dish detail sheet). This audit still does not count appearance as a gap, because
+> no requirement creates one — but that delivered slice is not a closed milestone: most
+> console screens are still inline-styled, the three FR-008 menu layouts are still not
+> visually distinct, and the axe scan and human screen sign-off have not been done. It is
+> recorded as `parked` in `milestones.md` with its open gaps named, not rounded up.
 
 ## How to read this
 
@@ -52,12 +58,12 @@ lines, claiming 80 functional requirements when there are 71.
 | M2 Tenancy | 11 | 6 | 3 | 2 | **partial** |
 | M3 Catalogue | 8 | 5 | 3 | 0 | **partial** |
 | M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
-| M5 Ordering | 17 | 13 | 3 | 1 | **partial** |
+| M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
 | M6 Boards & realtime | 7 | 0 | 0 | 7 | **not started** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **27** | **12** | **34** | **37% of FRs done** |
+| **FR total** | **73** | **29** | **11** | **33** | **40% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -69,7 +75,7 @@ lines, claiming 80 functional requirements when there are 71.
 
 ### Combined
 
-**83 requirement items** (73 FR rows + 10 NFR). **32 DONE (39%), 13 PARTIAL, 38 MISSING.**
+**83 requirement items** (73 FR rows + 10 NFR). **34 DONE (41%), 12 PARTIAL, 37 MISSING.**
 
 > `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
 > in this audit — no requirement is silently untracked.
@@ -116,7 +122,7 @@ entries underneath it.
 | FR-006a | Short share links | **DONE** | `/s/[key]` + atomic counter |
 | FR-007 | Business controls its theme | **PARTIAL** | **Corrected 2026-12-14 - this was marked DONE and was not.** The requirement names **nine** theme controls: logo, primary colour, secondary colour, cover image, tagline, **about text, opening hours, contact phone, social links**. Built: logo, both colours, tagline, menu layout (not named in FR-007 but required by FR-008), and cover images (2026-12-14). **Not built: about text, opening hours, contact phone, social links** - four of the nine, and four of the four that make the page a brochure rather than a colour scheme. Draft/publish and preview all work. |
 | FR-007a | Tenant landing page is a real shop window | **DONE** | **Was MISSING; built 2026-12-14.** `/zema` rendered a milestone placeholder ("the menu and ordering arrive with the catalogue milestone" plus an example price). It now renders `/t/landing`: hero photos, tagline, chef's picks and the full menu. Proven live. |
-| FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, but the **customer menu does not yet render three distinct layouts.** All three currently look the same. (The old `app/t/reference` preview was deleted on 2026-12-15: it could never render, because `t` is a reserved path so the proxy 404s any bare `/t/...`.) |
+| FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, but the **customer menu does not yet render three distinct layouts** (grid, list, gallery) from that setting. What exists is a **customer-facing list/grid toggle** (`viewMode` state, list default) — a guest picks the view, it is not the business-level setting, and there is no gallery layout. All three setting values still render the same. (The old `app/t/reference` preview was deleted on 2026-12-15: it could never render, because `t` is a reserved path so the proxy 404s any bare `/t/...`.) |
 | FR-009 | VHM attribution not removable | **DONE** | Server-rendered footer, asserted in two tests |
 
 ---
@@ -159,23 +165,23 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M5 — Ordering (13 done · 3 partial · 1 missing)
+## M5 — Ordering (15 done · 2 partial · 0 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
-| FR-015 | QR per service point, **regenerate + print sheet** | **PARTIAL** | QR tokens and URLs work. **No regenerate button, no printable sheet.** A sticker cannot be replaced without SQL. |
+| FR-015 | QR per service point, **regenerate + print sheet** | **DONE** | QR tokens and URLs work. **Regenerate** button on `/console/venues` issues a new token (the old sticker stops working). **Printable sheet** at `/console/venues/print` renders one sticker per point as inline SVG (verified: 8 stickers). Proven in a browser 2026-12-15. |
 | FR-016 | Inactive until staff activate | **DONE** | UI toggle + server refusal + test |
 | FR-017 | **Guest chooses join or order separately** | **DONE** | The customer page offers both when a bill is already open at the table. Joining appends to the existing bill and recomputes its totals; separating creates a second order on the same session. Joining requires the guest token issued to whoever opened the bill, so a passer-by cannot append to a stranger's tab — and a retried join cannot append the same round twice. Proven in `tests/db/ordering-loop.test.ts` (5 join cases). |
 | FR-018 | Sessions closed deliberately | **DONE** | Closing refuses while money is outstanding. An unpaid close requires `closure_reason = 'unpaid_staff_override'`, and the DB constraint makes the reason non-null on every closed session. `closed_by` records who. Proven live. |
-| FR-019 | **Idle auto-close after 6h** | **MISSING** | `last_activity_at` is maintained by a trigger; **no sweep runs.** |
+| FR-019 | **Idle auto-close after 6h** | **DONE** | `last_activity_at` is maintained by a trigger. A sweep now runs: `POST /api/cron/idle-sessions` (Vercel Cron every 15 min), guarded by `CRON_SECRET`, closes sessions idle beyond 6h as `closure_reason = 'abandoned'`. Never closes a session with an open order. Unit tested (`lib/idle-close.test.ts`, 8 cases) and verified end to end: wrong secret 401, right secret 200, a 7-hour-old session closed as abandoned. |
 | FR-020 | Two independent status tracks | **DONE** | Separate enums, separate actions |
 | FR-020a | Kitchen only sees paid orders | **DONE** | DB trigger `orders_enforce_payment_trg` refuses `new → accepted` while unpaid under `before_kitchen`; the board also hides the Accept button. Proven live both ways. |
 | FR-020b | Payment timing per business | **DONE** | `businesses.payment_timing` enum (`before_kitchen` default · `at_completion`). Proven live: the same unpaid order is refused under one setting and accepted under the other. |
 | FR-020c | Cash at table, staff recorded | **DONE** | The board offers "Record cash paid"; there is no guest-facing route that can set `payment_status`. Enforced because the customer action never takes a payment field. |
 | FR-021 | Only legal transitions | **DONE** | Refused in the action and pinned by a test |
-| FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference work. **No phone field in the UI (the action accepts one), no discount code, no pay-online choice, and no status page** — the guest sees a reference and nothing else. |
+| FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference work. **Phone field added** to the cart UI (verified in a browser) and shown on the staff board. **Still open: no discount code, no pay-online choice, and no customer status page** — the discount is M7, payment is M8, the status page is M6. |
 | FR-023 | **Staff take an order for a guest** | **DONE** | `/console/orders/take`, guarded by `order.create.staff`. A waiter picks the table, taps items, and the order goes to the kitchen **priced by the same code as a guest's own order** — `placeStaffOrder` and `placeOrder` share one write path, and a live test asserts the two channels produce identical totals. `channel = 'staff'` and `created_by` are recorded, so waiter orders are distinguishable in the board and in later reports. Proven in `tests/db/staff-order.test.ts` (8 cases) and by hand in a browser (ORD-261214-00027). |
-| FR-024 | Reject or cancel with a reason | **PARTIAL** | Reject exists. **No reason is captured, and no refund decision is offered** — both explicitly required. |
+| FR-024 | Reject or cancel with a reason | **PARTIAL** | **Reject/cancel now require a reason** from a configured list plus optional text, stored on the order (`cancellation_reason`). **A paid online order requires a refund decision** (`refund` / `no_refund`), enforced by a DB trigger (`orders_require_refund_decision_trg`). **Still open: the refund itself** — posting it to the ledger lands with M8 (there is no ledger yet). |
 | FR-025 | Full total breakdown | **DONE** | Subtotal, discount, service charge, VAT, platform service fee and total are each a visible line, on the customer cart and in the stored order. `service_fee_kobo` is persisted with a `<= subtotal` constraint. Proven in `lib/money.test.ts` and the ordering loop. |
 | FR-026 | Duplicate submission creates one order | **DONE** | Idempotency key + unique index + test. **Also covers a joined round**: a retried "add to my bill" is refused by a unique index on `(order_id, idempotency_key)` rather than appending twice. |
 | FR-037 | Orders split into station tickets | **DONE** | One ticket per station, snapshotted station name |
@@ -256,7 +262,7 @@ card on the console links to a page that does not exist.
 
 ## What this means
 
-**26 of 71 functional requirements are genuinely done (37%)**, plus 5 of 10 NFRs. The
+**29 of 72 functional requirements are genuinely done (40%)**, plus 5 of 10 NFRs. The
 foundation is sound: tenancy, authorisation, catalogue pricing, order placement, the state
 machine, the payment gate and staff order-taking are real and tested.
 

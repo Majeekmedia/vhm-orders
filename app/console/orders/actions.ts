@@ -13,7 +13,13 @@ import { revalidatePath } from 'next/cache';
 import { getConsoleContext } from '@/lib/console-context';
 import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
-import { canTransitionFulfilment, type FulfilmentStatus } from '@/lib/orders';
+import {
+  canTransitionFulfilment,
+  isRejectCancelReason,
+  isRefundDecision,
+  rejectCancelReasonLabel,
+  type FulfilmentStatus,
+} from '@/lib/orders';
 import type { Permission } from '@/lib/permissions';
 
 export interface BoardActionState {
@@ -118,6 +124,52 @@ export async function advanceOrderAction(
   }
 
   /*
+   * FR-024: a rejection or cancellation must carry a reason from the configured list,
+   * plus optional free text. The reason id is stored on the order (filterable); the
+   * free text goes on the status event (audit note).
+   *
+   * A paid ONLINE order additionally requires a refund decision. A cash order is exempt
+   * because it was never charged — but a paid online order with a blank refund decision
+   * is exactly the "money nobody decided about" gap the requirement names.
+   */
+  const isStopStatus = target.status === 'rejected' || target.status === 'cancelled';
+  let reasonId: string | null = null;
+  let reasonText = '';
+  let refundDecision: string | null = null;
+
+  if (isStopStatus) {
+    const rawReason = String(formData.get('reasonId') ?? '').trim();
+    reasonText = String(formData.get('reasonText') ?? '').trim();
+
+    if (!isRejectCancelReason(rawReason)) {
+      return {
+        status: 'error',
+        message: 'Choose a reason for rejecting or cancelling this order.',
+      };
+    }
+    reasonId = rawReason;
+
+    if (reasonText.length > 500) {
+      return { status: 'error', message: 'The reason note is too long.' };
+    }
+
+    const paidOnline =
+      order.payment_status === 'paid' && order.payment_method === 'online';
+
+    if (paidOnline) {
+      const rawRefund = String(formData.get('refundDecision') ?? '').trim();
+      if (!isRefundDecision(rawRefund)) {
+        return {
+          status: 'error',
+          message:
+            'This order was paid online. Choose whether the guest is refunded before cancelling.',
+        };
+      }
+      refundDecision = rawRefund;
+    }
+  }
+
+  /*
    * FR-020a/FR-020b: the kitchen only accepts paid orders when the business takes payment
    * before the kitchen.
    *
@@ -141,9 +193,16 @@ export async function advanceOrderAction(
     }
   }
 
+  /* The order update, carrying the FR-024 reason and refund decision when stopping. */
+  const orderUpdate: Record<string, unknown> = { fulfilment_status: target.status };
+  if (isStopStatus) {
+    orderUpdate['cancellation_reason'] = reasonId;
+    if (refundDecision !== null) orderUpdate['refund_decision'] = refundDecision;
+  }
+
   const { error } = await supabase
     .from('orders')
-    .update({ fulfilment_status: target.status })
+    .update(orderUpdate)
     .eq('id', order.id)
     .eq('business_id', context.business.id);
 
@@ -152,6 +211,22 @@ export async function advanceOrderAction(
     return { status: 'error', message: 'Could not update the order. Please try again.' };
   }
 
+  /*
+   * The audit note: the action, the chosen reason label, the free text and — for a
+   * paid online cancellation — the refund decision. That is what someone reading the
+   * history afterwards needs, in one sentence they do not have to reconstruct.
+   */
+  const eventReason = isStopStatus
+    ? [
+        action,
+        rejectCancelReasonLabel(reasonId ?? ''),
+        reasonText,
+        refundDecision !== null ? `refund=${refundDecision}` : '',
+      ]
+        .filter((part) => part !== '')
+        .join(' - ')
+    : action;
+
   const { error: eventError } = await supabase.from('order_status_events').insert({
     order_id: order.id,
     business_id: context.business.id,
@@ -159,7 +234,7 @@ export async function advanceOrderAction(
     from_status: order.fulfilment_status,
     to_status: target.status,
     actor_id: context.actor.userId,
-    reason: action,
+    reason: eventReason,
   });
   if (eventError) {
     console.error('[board] status event failed', { code: eventError.code });

@@ -7,6 +7,33 @@
 - **Requirement of record:** `requirements.md` FR-017, FR-018, FR-020a–c, FR-025, FR-026;
   decisions D1–D4.
 
+## Increment 2026-12-15 — FR-015, FR-019, FR-022 (phone), FR-024 (reason)
+
+Today's tally (what this increment ran):
+
+**passed: 509 · failed: 0 · blocked: 0** — unit suite only; the live database suite was
+not re-run today (see "live suite" note below).
+
+| Check | Command / action | Result | Evidence |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | passed — 0 errors | clean output |
+| Unit suite | `npm test` | **passed: 509 · failed: 0** | 26 test files |
+| Production build | `npm run build` | passed | new routes `/api/cron/idle-sessions`, `/console/venues/print` present; check-client-secrets clean |
+| Migrations (with backup) | `npm run db:push -- --label menu-subcategories` then `--label reject-cancel-reason` | passed | backups in `backups/` |
+| FR-015 print sheet | GET `/console/venues/print` in a browser | **HTTP 200** | 8 stickers rendered, each an SVG QR (~540 rects) |
+| FR-015 regenerate | GET `/console/venues` | **HTTP 200** | 8 "Regenerate QR" buttons, print link present |
+| FR-019 sweep auth | POST `/api/cron/idle-sessions` (no secret) | **HTTP 503** (CRON_SECRET unset) | then with a temp secret: wrong secret **HTTP 401**, right secret **HTTP 200** `{"ok":true,"scanned":3,"closed":1,"skippedWithOrders":2}` |
+| FR-019 database effect | temp 7h-old session, then sweep | passed | session became `status=closed, closure_reason=abandoned`; temp row deleted afterwards |
+| FR-022 phone field | GET `/zema/t/<token>`, open Review | passed | `input[name=customerPhone]` type=tel, inputmode=tel; label "Phone (optional)" |
+| FR-024 board UI | GET `/console/orders` as owner | **HTTP 200** | 70 order cards; Reject and Cancel order controls render (they open a reason form) |
+
+Not re-run today: `npm run test:db` (live). Its 2026-12-14 result stands (see final
+live tally below); the four requirements added today are covered by unit tests
+(`lib/idle-close.test.ts`, `lib/qr.test.ts`, `lib/orders.test.ts`) and the browser/HTTP
+checks above. FR-024's `orders_require_refund_decision_trg` has not been exercised by a
+live paid-online cancellation yet — no paid online order exists (M8 not built) — so it
+is recorded as **not exercised**, not as passed.
+
 ## What was built
 
 | Piece | Where | Why it is where it is |

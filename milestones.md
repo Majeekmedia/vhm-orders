@@ -15,15 +15,24 @@ now follow one rule and no softer one:
 | Status | Means |
 |---|---|
 | `done` | Every owned requirement fully delivered and proven |
-| `in-progress` | Substantially delivered, with named gaps still open |
+| `in-progress` | The one milestone being worked on now |
+| `parked` | Substantially delivered and proven, with named gaps still open; paused while another milestone is active |
 | `partial` | Less delivered than not; kept only for milestones where a meaningful slice works |
 | `todo` | Not started |
+
+**`parked` is not `done`.** A parked milestone keeps its named gaps in the list below
+and none of them are closed. It exists because several milestones genuinely hold a
+large, tested slice while another one is the active work — and before this status
+was added the only honest choices were to mark them `todo` (which under-reported
+the work) or `done` (which was false completion). Neither was true.
 
 Per-requirement detail lives in `.aidev/evidence/gap-audit.md`. That file is the authority
 on what is built; this file is the plan. When the two disagree, the audit is right.
 
-Current position: **26 of 71 functional requirements done (37%)**; 31 of 81 including NFRs
-(38%). Only M1 is `done`.
+Current position: **29 of 73 audit FR rows done (40%)**, structured across 72 client
+requirements. Including NFRs: 34 of 83 (41%). Only M1 is `done`. M5 is the active
+milestone and is close — 15 of its 17 requirements done, the other 2 partial. M2, M3,
+M4, M5.5 and M5.6 are `parked` with named gaps.
 
 > The count comes from `.aidev/evidence/gap-audit.md` and is verifiable by running
 > `node scripts/count-gap-audit.mjs`. It has been out of date in this file before.
@@ -96,7 +105,7 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M2 — Tenancy, branding and provisioning
 
-- **Status:** in-progress
+- **Status:** parked
 - **Gaps (see gap-audit.md):** FR-005 signup request page and FR-006 approval are **not
   built at all**; FR-008's three menu layouts are stored and validated but the customer
   menu does not yet render them differently; FR-003 has no admin control for suspension
@@ -143,7 +152,13 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M3 — Catalogue, variants, modifiers, per-venue pricing
 
-- **Status:** in-progress
+- **Status:** parked
+- **Files:** `lib/catalogue.ts`, `lib/naira.ts`, `app/console/menu/**`,
+  `app/console/stock/**`, `supabase/migrations/20261213000000_m3_catalogue.sql`,
+  `tests/db/m3-catalogue.test.ts`, `lib/catalogue.test.ts`
+- **Tests:** both halves of FR-013 against one item (bar price vs restaurant price); a
+  required-variant refusal; the zero-stock refusal; five cross-tenant write attempts all
+  rejected; the resolver tests in `lib/catalogue.test.ts`.
 - **Gaps (see gap-audit.md):** FR-011 has no UI for variants or modifier groups — a
   manager cannot create “Full / Half” without SQL; FR-013's per-venue price is tested in
   the database but has no screen; FR-048's low-stock alert is a marker with no delivery;
@@ -177,7 +192,7 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M4 — Staff, custom roles, venue scope, tasks
 
-- **Status:** in-progress
+- **Status:** parked
 - **Gaps (see gap-audit.md):** FR-044 shifts, FR-045 checklists, FR-046 tasks and
   FR-047 one-off assignment are **not built at all** — no tables, no screens. FR-042 has
   the table, RLS and cross-tenant trigger working, but **no UI to assign a person to a
@@ -217,12 +232,18 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 ### M5 — Ordering: sessions, orders, state machine
 
 - **Status:** in-progress
-- **Gaps (see gap-audit.md — accurate as at 2026-12-14):** FR-022 has no phone field in
-  the UI, no discount code, no pay-online choice and **no customer status page** (FR-063);
-  FR-024 captures no reject/cancel reason and offers no refund decision; FR-019 has no
-  idle auto-close sweep; FR-015 has no QR regenerate or print sheet. **All other owned
-  requirements are done** — FR-017, FR-018, FR-020a/b/c, FR-023, FR-025 and the join half
-  of FR-026 landed 2026-12-13 and 2026-12-14 and are proven in `M5-verification.md`.
+- **Files:** `lib/place-order.ts`, `lib/orders.ts`, `lib/sessions.ts`, `lib/catalogue.ts`,
+  `app/t/[token]/**`, `app/t/landing/**`, `app/t/venue/**`, `app/console/orders/**`,
+  `supabase/migrations/*_m5_*.sql`, `tests/db/ordering-loop.test.ts`
+- **Gaps (see gap-audit.md — accurate as at 2026-12-15):** two remain, both **partial**
+  only because a part belongs to a later milestone: **FR-022** has no discount code (M7),
+  no pay-online choice (M8) and no customer status page (FR-063, M6) — its phone field
+  landed 2026-12-15; **FR-024** now requires a reason and (for a paid online order) a
+  refund decision, but the refund itself cannot post to a ledger until M8 exists.
+  **FR-015** (QR regenerate + printable sheet) and **FR-019** (idle auto-close sweep)
+  landed 2026-12-15 and are DONE. **Everything else M5 owns is done** — FR-017, FR-018,
+  FR-020a/b/c, FR-023, FR-025, FR-026, FR-009a, FR-037 are proven in
+  `M5-verification.md`.
 - **Delivered:** schema, two-track state machine, server-side pricing and persisted service
   fee, station tickets, idempotency (both the order itself and a joined round), the
   customer cart with join-or-separate and the full breakdown, the staff board with the
@@ -247,7 +268,22 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M5.5 — Design system and interface polish
 
-- **Status:** todo
+- **Status:** parked
+- **Files:** `app/globals.css`, `components/ui/**`, `app/layout.tsx`, `app/console/layout.tsx`,
+  `app/console/page.tsx`, `lib/storefront-theme.ts`
+- **Delivered (2026-12-14 / 2026-12-15):** console design tokens in `app/globals.css`;
+  the `components/ui/` primitive set (Button, Field, Card, Badge) and barrel;
+  Plus Jakarta Sans self-hosted on the console; the console shell (header, max width,
+  skip link, sign-out); the dashboard migrated to the primitives; the storefront font
+  pair (Playfair Display SC + Karla) self-hosted in `app/t/layout.tsx`; the customer
+  theme engine in `lib/storefront-theme.ts` with cream surfaces, an ink-derived muted
+  text colour and a derived chip token, pinned by `tests/unit/storefront-theme.test.ts`.
+- **Still open (why this is parked, not done):** most `/console/**` screens still carry
+  inline styles rather than primitives; **the three FR-008 menu layouts are still not
+  visually distinct**; the axe scan (NFR-006), the p95 TTFB re-measure (NFR-001) and the
+  human screen sign-off have not been run. See `.aidev/evidence/M5.5-verification.md`,
+  which is still the pre-work placeholder and says NOT STARTED — it under-reports the
+  delivered slice above and must be rewritten before the milestone can close.
 - **Why this milestone exists.** No functional requirement in `requirements.md` asks for
   appearance, and no NFR covers design quality — so nothing did. The screens were built with
   inline styles and the system font stack, which was the right call while the priority was
@@ -296,7 +332,23 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M5.6 — Customer-facing experience review
 
-- **Status:** todo
+- **Status:** parked
+- **Requirements:** none of its own; it styles FR-009a, FR-022 and FR-063.
+- **Files:** `app/t/landing/landing-view.tsx`, `app/t/venue/venue-view.tsx`,
+  `app/t/[token]/customer-order.tsx`, `app/t/[token]/hero.tsx`,
+  `app/t/[token]/featured-row.tsx`, `app/t/parts/icons.tsx`, `lib/menu-tree.ts`
+- **Delivered (2026-12-15):** the storefront rebuilt to the reference design — an
+  editorial hero with swipe/dots and no autoplay (WCAG 2.2.2), the landing page with a
+  venue quick-action row and per-venue featured rails, the venue page, and the customer
+  menu with a list view as default, a grid toggle, category and sub-category chips, a
+  dish detail sheet, and Chef's picks that opens the detail sheet rather than adding to
+  the cart. Sub-categories (one level) built end to end: `menu_categories.parent_id`, a
+  validator trigger, `lib/menu-tree.ts` with unit tests, and the console/staff UI.
+- **Still open (why this is parked, not done):** there is no
+  `.aidev/evidence/M5.6-verification.md` yet; the FR-063 customer status page is not
+  built; logo/cover **upload** (still a URL field — an M2 gap) is not built; the axe
+  scan and the TTFB/CLS measurements have not been taken. A human has looked at the
+  mobile view and approved it; that is not the same as the milestone being done.
 - **Why this milestone exists.** M5.5 makes the interface consistent and professional. This
   is the separate, later pass that makes the **customer's** few minutes feel exceptional —
   the photographs, the featured items, the transitions, the "delight" factor. Splitting it
