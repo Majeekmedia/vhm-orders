@@ -34,7 +34,7 @@
 | **MISSING** | Not built at all |
 
 A milestone is **not** "done" unless every requirement it owns is DONE. Using that rule,
-**only M1 is fully done**. M2–M4 are close; M5 is substantially delivered; M6–M9 have not
+**only M1 is fully done**. M2, M3 and M4 are close; M5 is substantially delivered; M6–M9 have not
 started.
 
 **Correction, 2026-12-14.** The paragraph above previously ended "no milestone is fully
@@ -55,7 +55,7 @@ lines, claiming 80 functional requirements when there are 71.
 | Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
-| M2 Tenancy | 11 | 6 | 3 | 2 | **partial** |
+| M2 Tenancy | 11 | 9 | 2 | 0 | **partial** |
 | M3 Catalogue | 8 | 5 | 3 | 0 | **partial** |
 | M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
 | M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
@@ -63,7 +63,7 @@ lines, claiming 80 functional requirements when there are 71.
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **29** | **11** | **33** | **40% of FRs done** |
+| **FR total** | **73** | **32** | **10** | **31** | **44% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -75,7 +75,7 @@ lines, claiming 80 functional requirements when there are 71.
 
 ### Combined
 
-**83 requirement items** (73 FR rows + 10 NFR). **34 DONE (41%), 12 PARTIAL, 37 MISSING.**
+**83 requirement items** (73 FR rows + 10 NFR). **37 DONE (45%), 11 PARTIAL, 35 MISSING.**
 
 > `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
 > in this audit — no requirement is silently untracked.
@@ -108,21 +108,21 @@ entries underneath it.
 
 ---
 
-## M2 — Tenancy, branding, provisioning (6 done · 2 partial · 2 missing)
+## M2 — Tenancy, branding, provisioning (9 done · 2 partial · 0 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
 | FR-001 | Provision a business | **DONE** | — |
 | FR-002 | Slugs unique and validated | **DONE** | — |
 | FR-002a | One canonical URL per tenant | **DONE** | `lib/tenant-lookup.ts` + tests |
-| FR-003 | Business can be suspended | **PARTIAL** | Suspension is enforced on read (`status !== 'active'` → 404) and the DB supports it, but **there is no button anywhere for VHM to suspend or reactivate a business.** Only SQL can do it. |
+| FR-003 | Business can be suspended | **DONE** | Suspend / activate / reactivate control on `/admin` (`app/admin/business-status.tsx`, `setBusinessStatusAction`, two-step confirm) with an audit row per transition. A suspended business shows the not-accepting-orders page on the landing, venue and QR routes (`components/not-taking-orders.tsx`) instead of a 404, and the order path refuses it (`lib/place-order.ts`). Data is preserved - only `status` changes. Lifecycle rules unit-tested in `lib/business-status.test.ts` (5 tests). The suspended page render was verified by HTTP probe (200, message present) but has no committed DB test yet - recorded as an honest remaining gap. |
 | FR-004 | Tenant isolation on the server | **DONE** | 12+ refusal cases, RLS, forged-header stripping |
-| FR-005 | **Public landing page with signup request** | **MISSING** | `signup_requests` table exists; **there is no signup form and no landing page that collects one.** A prospective business has no way to ask to join. |
-| FR-006 | **Super admin approves/rejects a signup** | **MISSING** | No approval screen, no action. |
+| FR-005 | **Public landing page with signup request** | **DONE** | Public `/signup` page and form (`app/signup/*`) capturing business name, contact name, email, phone, business type and venue count, validated by `lib/signup.ts` (22 unit tests). Submission writes one pending row to `signup_requests` via the service client after per-IP rate limiting; it creates no business, user or slug (verified by HTTP probe: pending row created, 0 businesses). |
+| FR-006 | **Super admin approves/rejects a signup** | **DONE** | Pending requests listed on `/admin` with `SignupRequestControls`. Approve provisions a business through `provisionBusiness` after an atomic pending-to-approved claim (so approving twice creates nothing) and records `signup_requests.business_id`. Reject requires a reason and queues an applicant notice in `email_outbox`. `lib/signup.ts` decision helpers unit-tested. Delivery of the notice still needs an email provider (same gap as FR-043). |
 | FR-006a | Short share links | **DONE** | `/s/[key]` + atomic counter |
-| FR-007 | Business controls its theme | **PARTIAL** | **Corrected 2026-12-14 - this was marked DONE and was not.** The requirement names **nine** theme controls: logo, primary colour, secondary colour, cover image, tagline, **about text, opening hours, contact phone, social links**. Built: logo, both colours, tagline, menu layout (not named in FR-007 but required by FR-008), and cover images (2026-12-14). **Not built: about text, opening hours, contact phone, social links** - four of the nine, and four of the four that make the page a brochure rather than a colour scheme. Draft/publish and preview all work. |
+| FR-007 | Business controls its theme | **PARTIAL** | **Corrected 2026-12-14 - this was marked DONE and was not.** The requirement names **nine** theme controls: logo, primary colour, secondary colour, cover image, tagline, **about text, opening hours, contact phone, social links**. Built: logo, both colours, tagline, menu layout (not named in FR-007 but required by FR-008), and cover images (2026-12-14). **Not built: about text, opening hours, contact phone, social links** - four of the nine. Draft/publish and preview all work. |
 | FR-007a | Tenant landing page is a real shop window | **DONE** | **Was MISSING; built 2026-12-14.** `/zema` rendered a milestone placeholder ("the menu and ordering arrive with the catalogue milestone" plus an example price). It now renders `/t/landing`: hero photos, tagline, chef's picks and the full menu. Proven live. |
-| FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, but the **customer menu does not yet render three distinct layouts** (grid, list, gallery) from that setting. What exists is a **customer-facing list/grid toggle** (`viewMode` state, list default) — a guest picks the view, it is not the business-level setting, and there is no gallery layout. All three setting values still render the same. (The old `app/t/reference` preview was deleted on 2026-12-15: it could never render, because `t` is a reserved path so the proxy 404s any bare `/t/...`.) |
+| FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, but the **customer menu does not yet render three distinct layouts** (grid, list, gallery) from that setting. What exists is a **customer-facing list/grid toggle** (`viewMode` state, list default) - a guest picks the view, it is not the business-level setting, and there is no gallery layout. All three setting values still render the same. |
 | FR-009 | VHM attribution not removable | **DONE** | Server-rendered footer, asserted in two tests |
 
 ---
@@ -238,7 +238,7 @@ card on the console links to a page that does not exist.
 | FR-060 | Platform dashboard | **PARTIAL** — lists businesses and links to provisioning; no metrics |
 | FR-061 | Commission overrides per business | **MISSING** — column exists, no UI |
 | FR-062 | Audit log immutable | **PARTIAL** — `audit_log` is append-only by trigger and used by some actions, but most actions do not write to it |
-| FR-005 / FR-006 | Landing page, signup, approval | **MISSING** (listed under M2) |
+| FR-005 / FR-006 | Landing page, signup, approval | **DONE** (listed under M2; built 2026-12-16) |
 | NFR-001/006/007/008/009 | Accessibility, performance, security review, deployment, rollback | **MISSING** — runbooks exist for deploy and recovery; no a11y or performance pass |
 
 ---

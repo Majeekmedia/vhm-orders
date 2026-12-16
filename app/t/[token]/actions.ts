@@ -14,6 +14,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { placeOrder, type PlaceOrderOutcome } from '@/lib/place-order';
+import { initialCheckoutState } from './state';
 
 export interface CheckoutState {
   readonly status: 'idle' | 'placed' | 'error';
@@ -33,15 +34,9 @@ export interface CheckoutState {
   readonly joined: boolean;
 }
 
-export const initialCheckoutState: CheckoutState = {
-  status: 'idle',
-  message: null,
-  errors: [],
-  reference: null,
-  totalFormatted: null,
-  guestToken: null,
-  joined: false,
-};
+/* `initialCheckoutState` lives in ./state.ts - a `'use server'` module may only
+ * export async functions, so the const cannot be exported from here (a client
+ * importing it would receive a function reference, not the value). */
 
 interface CartLinePayload {
   readonly itemId: string;

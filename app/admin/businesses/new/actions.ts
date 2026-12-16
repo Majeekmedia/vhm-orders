@@ -14,6 +14,7 @@ import { revalidatePath } from 'next/cache';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
 import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
 import { provisionBusiness } from '@/lib/provision-business';
+import { initialProvisionState } from './state';
 
 export interface ProvisionFormState {
   readonly status: 'idle' | 'created' | 'error';
@@ -25,14 +26,9 @@ export interface ProvisionFormState {
   readonly createdOwnerAccount: boolean;
 }
 
-export const initialProvisionState: ProvisionFormState = {
-  status: 'idle',
-  message: null,
-  fieldErrors: {},
-  createdSlug: null,
-  createdBusinessId: null,
-  createdOwnerAccount: false,
-};
+/* `initialProvisionState` lives in ./state.ts - a `'use server'` module may only
+ * export async functions, so the const cannot be exported from here (a client
+ * importing it would receive a function reference, not the value). */
 
 export async function provisionFormAction(
   _previous: ProvisionFormState,

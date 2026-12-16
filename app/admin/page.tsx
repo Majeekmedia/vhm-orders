@@ -17,6 +17,8 @@ import { notFound, redirect } from 'next/navigation';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
 import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
+import { BusinessStatusControl } from './business-status';
+import { SignupRequestControls } from './signup-request-controls';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +32,17 @@ interface BusinessRow {
   slug: string;
   name: string;
   status: 'pending' | 'active' | 'suspended';
+  created_at: string;
+}
+
+interface SignupRequestRow {
+  id: string;
+  business_name: string;
+  contact_name: string;
+  email: string;
+  phone: string;
+  business_type: string | null;
+  venue_count: number | null;
   created_at: string;
 }
 
@@ -72,6 +85,23 @@ export default async function PlatformConsolePage() {
 
   const businesses = data ?? [];
 
+  /*
+   * Pending signup requests (FR-005, FR-006). Shown above the businesses list because
+   * they are work waiting for a decision, not a record of what exists.
+   */
+  const { data: requestRows, error: requestsError } = await supabase
+    .from('signup_requests')
+    .select('id, business_name, contact_name, email, phone, business_type, venue_count, created_at')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+    .returns<SignupRequestRow[]>();
+
+  if (requestsError) {
+    console.error('[console] signup request list failed', { code: requestsError.code });
+  }
+
+  const signupRequests = requestRows ?? [];
+
   return (
     <main
       style={{
@@ -87,6 +117,54 @@ export default async function PlatformConsolePage() {
           Signed in as {user.email ?? 'unknown'}
         </p>
       </header>
+
+      <section style={{ marginBottom: '2rem' }}>
+        <h2 style={{ fontSize: '1.125rem', margin: '0 0 0.75rem' }}>
+          Signup requests ({signupRequests.length})
+        </h2>
+
+        {signupRequests.length === 0 ? (
+          <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
+            No pending signup requests.
+          </p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+            <thead>
+              <tr style={{ textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                <th style={{ padding: '0.5rem 0.25rem' }}>Business</th>
+                <th style={{ padding: '0.5rem 0.25rem' }}>Contact</th>
+                <th style={{ padding: '0.5rem 0.25rem' }}>Details</th>
+                <th style={{ padding: '0.5rem 0.25rem' }}>Decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              {signupRequests.map((request) => (
+                <tr key={request.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '0.5rem 0.25rem' }}>{request.business_name}</td>
+                  <td style={{ padding: '0.5rem 0.25rem' }}>
+                    {request.contact_name}
+                    <br />
+                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                      {request.email} - {request.phone}
+                    </span>
+                  </td>
+                  <td style={{ padding: '0.5rem 0.25rem', fontSize: '0.75rem', color: '#475569' }}>
+                    {request.business_type ?? 'unknown type'}
+                    {request.venue_count !== null ? ` - ${request.venue_count} venue(s)` : ''}
+                  </td>
+                  <td style={{ padding: '0.5rem 0.25rem' }}>
+                    <SignupRequestControls
+                      requestId={request.id}
+                      businessName={request.business_name}
+                      canApprove
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
       <section>
         <div
@@ -126,6 +204,7 @@ export default async function PlatformConsolePage() {
                 <th style={{ padding: '0.5rem 0.25rem' }}>Name</th>
                 <th style={{ padding: '0.5rem 0.25rem' }}>URL</th>
                 <th style={{ padding: '0.5rem 0.25rem' }}>Status</th>
+                <th style={{ padding: '0.5rem 0.25rem' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -141,6 +220,15 @@ export default async function PlatformConsolePage() {
                     {/* Text, not colour alone, so the state is readable without
                         relying on colour perception. */}
                     {business.status}
+                  </td>
+                  <td style={{ padding: '0.5rem 0.25rem' }}>
+                    {/* FR-003 / FR-001: activate a provisioned business, suspend it, or
+                        reactivate a suspended one. The label depends on the status. */}
+                    <BusinessStatusControl
+                      businessId={business.id}
+                      businessName={business.name}
+                      status={business.status}
+                    />
                   </td>
                 </tr>
               ))}

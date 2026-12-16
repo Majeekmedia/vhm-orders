@@ -24,7 +24,16 @@ export type TenantLookup =
       readonly canonicalKind: 'path' | 'subdomain' | 'custom_domain';
       readonly canonicalHost: string | null;
     }
-  | { readonly found: false; readonly reason: 'missing' | 'suspended' | 'error' };
+  | {
+      readonly found: false;
+      readonly reason: 'missing' | 'pending' | 'suspended' | 'error';
+      /**
+       * Present only for `pending` and `suspended`: the name a guest can be shown on the
+       * "not taking orders" page (FR-003). A missing slug carries no name — there is
+       * nothing to name, and reporting one would confirm which slugs exist.
+       */
+      readonly name?: string;
+    };
 
 interface BusinessRow {
   id: string;
@@ -63,8 +72,16 @@ export async function lookupTenant(slug: string): Promise<TenantLookup> {
   if (!data) return { found: false, reason: 'missing' };
 
   // A `pending` business has not been configured yet; a `suspended` one is blocked
-  // deliberately. Neither may render a storefront.
-  if (data.status !== 'active') return { found: false, reason: 'suspended' };
+  // deliberately. Neither may render a storefront, but both get a clear message
+  // rather than a 404 — a guest who scanned a table sticker should not think the
+  // sticker is broken (FR-003).
+  if (data.status !== 'active') {
+    return {
+      found: false,
+      reason: data.status === 'suspended' ? 'suspended' : 'pending',
+      name: data.name,
+    };
+  }
 
   return {
     found: true,

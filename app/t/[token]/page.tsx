@@ -18,6 +18,8 @@ import { notFound } from 'next/navigation';
 import { SURFACE_HEADER, readTenantSlug } from '@/lib/tenant-headers';
 import { isWellFormedQrToken } from '@/lib/venues';
 import { loadMenuForServicePoint } from '@/lib/customer-menu';
+import { lookupTenant } from '@/lib/tenant-lookup';
+import { NotTakingOrders } from '@/components/not-taking-orders';
 import { CustomerOrder } from './customer-order';
 
 export const dynamic = 'force-dynamic';
@@ -46,7 +48,19 @@ export default async function ScanPage({ params }: { params: Promise<{ token: st
   if (slug === null) notFound();
 
   const menu = await loadMenuForServicePoint(slug, token);
-  if (!menu) notFound();
+  if (!menu) {
+    /*
+     * The menu loader returns null for an unknown token, a token from another business,
+     * an inactive service point, and a suspended business. A guest who scanned a table
+     * sticker deserves the last case spelled out (FR-003) instead of a 404 that reads as
+     * a broken QR code. The extra lookup runs only on this null path.
+     */
+    const tenant = await lookupTenant(slug);
+    if (!tenant.found && (tenant.reason === 'suspended' || tenant.reason === 'pending')) {
+      return <NotTakingOrders businessName={tenant.name ?? null} reason={tenant.reason} />;
+    }
+    notFound();
+  }
 
   return (
     <CustomerOrder

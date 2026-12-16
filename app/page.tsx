@@ -19,6 +19,7 @@ import type { Metadata } from 'next';
 import { SURFACE_HEADER, readTenantSlug } from '@/lib/tenant-headers';
 import { lookupTenant } from '@/lib/tenant-lookup';
 import { TenantStorefront } from '@/components/tenant-storefront';
+import { NotTakingOrders } from '@/components/not-taking-orders';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,17 @@ export async function generateMetadata(): Promise<Metadata> {
   if (slug === null) return { title: 'Not found' };
 
   const tenant = await lookupTenant(slug);
-  if (!tenant.found) return { title: 'Not found' };
+  if (!tenant.found) {
+    // FR-003: a suspended business is a deliberate state, not a missing page. The same
+    // is true of a business that has been provisioned but not yet opened.
+    if (tenant.reason === 'suspended' || tenant.reason === 'pending') {
+      return {
+        title: `${tenant.name ?? 'This business'} — not taking orders`,
+        description: 'This business is not accepting orders at the moment.',
+      };
+    }
+    return { title: 'Not found' };
+  }
 
   const tagline = typeof tenant.branding['tagline'] === 'string' ? tenant.branding['tagline'] : '';
 
@@ -56,7 +67,17 @@ export default async function RootPage() {
     if (slug === null) notFound();
 
     const tenant = await lookupTenant(slug);
-    if (!tenant.found) notFound();
+    if (!tenant.found) {
+      /*
+       * FR-003: suspended (and not-yet-open) businesses get a clear message rather than
+       * a 404. The guest may have scanned a sticker on a table, and a 404 reads as a
+       * broken link or a dead connection. Only a genuinely missing slug is notFound.
+       */
+      if (tenant.reason === 'suspended' || tenant.reason === 'pending') {
+        return <NotTakingOrders businessName={tenant.name ?? null} reason={tenant.reason} />;
+      }
+      notFound();
+    }
 
     return <TenantStorefront tenant={tenant} />;
   }

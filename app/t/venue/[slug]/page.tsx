@@ -23,6 +23,8 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { SURFACE_HEADER, readTenantSlug } from '@/lib/tenant-headers';
 import { loadVenuePage } from '@/lib/landing-page';
+import { lookupTenant } from '@/lib/tenant-lookup';
+import { NotTakingOrders } from '@/components/not-taking-orders';
 import { VenueView } from '../venue-view';
 
 export const dynamic = 'force-dynamic';
@@ -69,7 +71,19 @@ export default async function VenueRoute({ params }: { params: Promise<{ slug: s
   if (businessSlug === null) notFound();
 
   const page = await loadVenuePage(businessSlug, venueSlug);
-  if (!page) notFound();
+  if (!page) {
+    /*
+     * `loadVenuePage` returns null both for a venue that does not exist and for a
+     * business that is suspended or not open yet. Only the second deserves a message
+     * (FR-003): telling a guest "we're closed" beats a 404 they read as a broken link.
+     * The extra lookup runs only on this null path, not on every page view.
+     */
+    const tenant = await lookupTenant(businessSlug);
+    if (!tenant.found && (tenant.reason === 'suspended' || tenant.reason === 'pending')) {
+      return <NotTakingOrders businessName={tenant.name ?? null} reason={tenant.reason} />;
+    }
+    notFound();
+  }
 
   return <VenueView page={page} />;
 }

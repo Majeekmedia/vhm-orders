@@ -230,8 +230,11 @@ export const CONSOLE_LEGACY_PATHS: readonly string[] = ['dashboard', 'manage'];
  * These are reserved in `RESERVED_PATHS` so no tenant can claim them, and they are
  * singled out here so the proxy routes them rather than 404-ing. Without this list
  * `/login` would be indistinguishable from an unknown tenant slug.
+ *
+ * `signup` is here for the same reason: it is a public page (FR-005) that lives at
+ * `/signup`, and it is reserved in `RESERVED_SLUGS` so no business can take the name.
  */
-export const AUTH_PATHS: readonly string[] = ['login', 'logout', 'auth', 'invite'];
+export const AUTH_PATHS: readonly string[] = ['login', 'logout', 'auth', 'invite', 'signup'];
 
 /**
  * Resolve a URL path to a tenant.

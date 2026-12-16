@@ -96,8 +96,46 @@ export async function clearAttempts(email: string, ip: string): Promise<void> {
   byIp.delete(ip);
 }
 
+/*
+ * Public signup submissions (FR-005).
+ *
+ * A separate counter from the sign-in limiter, because the threat is different. A
+ * stranger has no account to attack, so there is no email to lock; the risk is one
+ * IP flooding the super admin's request queue. The limit is generous enough that a
+ * shared office or a large family cannot trip it, and the unique index on pending
+ * requests per email means a retry is a no-op rather than a second row anyway.
+ */
+const SIGNUP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+const SIGNUP_MAX_PER_IP = 20;
+
+const signupByIp = new Map<string, Bucket>();
+
+export async function isSignupRateLimited(ip: string): Promise<RateLimitResult> {
+  const now = Date.now();
+  const bucket = signupByIp.get(ip);
+  if (!bucket || bucket.resetAt <= now) return { limited: false };
+  if (bucket.count < SIGNUP_MAX_PER_IP) return { limited: false };
+  return {
+    limited: true,
+    retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+  };
+}
+
+/** Count a submitted signup request against the caller's IP. */
+export async function recordSignupSubmission(ip: string): Promise<void> {
+  const now = Date.now();
+  const existing = signupByIp.get(ip);
+  if (!existing || existing.resetAt <= now) {
+    signupByIp.set(ip, { count: 1, resetAt: now + SIGNUP_WINDOW_MS });
+    return;
+  }
+  existing.count += 1;
+}
+
 /** Test helper. Not exported to application code. */
 export function __resetRateLimitForTests(): void {
   byEmail.clear();
   byIp.clear();
+  signupByIp.clear();
 }
+

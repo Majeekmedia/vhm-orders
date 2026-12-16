@@ -11,7 +11,8 @@
 
 import { useActionState, useState } from 'react';
 import { suggestSlug } from '@/lib/slug';
-import { provisionFormAction, initialProvisionState } from './actions';
+import { provisionFormAction } from './actions';
+import { initialProvisionState } from './state';
 
 export function ProvisionForm() {
   const [state, formAction, pending] = useActionState(

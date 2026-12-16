@@ -29,9 +29,13 @@ describe('auth surface routing', () => {
 
   it('does not let a tenant claim the auth names', () => {
     // `login` is reserved as a slug as well, so no business can occupy the path.
-    for (const name of ['login', 'logout', 'auth']) {
+    for (const name of ['login', 'logout', 'auth', 'signup']) {
       expect(resolvePath(`/${name}`).kind).not.toBe('tenant');
     }
+  });
+
+  it('routes the public signup page on the auth surface (FR-005)', () => {
+    expect(resolvePath('/signup').kind).toBe('auth');
   });
 
   it('does not let a tenant claim an admin subpath', () => {
