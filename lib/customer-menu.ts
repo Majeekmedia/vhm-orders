@@ -22,6 +22,7 @@ import { getServiceClient } from './supabase';
 import { findJoinableBill } from './sessions';
 import { buildCategoryTree, pruneEmptyCategories } from './menu-tree';
 import {
+  isAbsentFromCustomerMenu,
   resolveAvailability,
   type CatalogueItem,
   type CatalogueModifier,
@@ -428,6 +429,19 @@ export async function loadMenu(
       categoryStatus: categoryStatus.get(row.category_id),
     });
 
+    /*
+     * FR-010 and FR-013: a hidden item, or an item this venue does not offer, is ABSENT
+     * from the customer menu — not listed with a label. FR-050/FR-048 keep a sold-out
+     * item visible ("hidden or marked sold out", "is marked unavailable"), so the
+     * resolver's refusal is only turned into an omission for those two reasons.
+     *
+     * The order path still refuses these items independently, so skipping them here is
+     * about what a guest sees, not about safety.
+     */
+    if (!availability.available && isAbsentFromCustomerMenu(availability.reason)) {
+      continue;
+    }
+
     const attachedGroups = (groupsByItem.get(row.id) ?? [])
       .map((groupId) => groupsById.get(groupId))
       .filter((group): group is CatalogueModifierGroup => group !== undefined);
@@ -483,11 +497,18 @@ export async function loadMenu(
    * nothing under it — and its items are already marked unavailable by the resolver, so
    * omitting the heading loses no safety.
    *
-   * Nesting is applied after the filter, so a sub-category whose parent is hidden is
-   * promoted to top level by `buildCategoryTree` rather than disappearing with its
-   * parent. Its items were already marked unavailable above.
+   * A sub-category follows its parent: if "Drinks" is hidden, its "Alcoholic" child is
+   * closed too, rather than being promoted to a top-level chip on its own. The parent
+   * carries the closure, so hiding it must close the whole section.
    */
-  const active = (categories ?? []).filter((category) => category.status === 'active');
+  const allCategories = categories ?? [];
+  const statusById = new Map(allCategories.map((row) => [row.id, row.status] as const));
+
+  const active = allCategories.filter((category) => {
+    if (category.status !== 'active') return false;
+    if (category.parent_id === null) return true;
+    return statusById.get(category.parent_id) === 'active';
+  });
 
   const tree = buildCategoryTree(
     active.map((category) => ({

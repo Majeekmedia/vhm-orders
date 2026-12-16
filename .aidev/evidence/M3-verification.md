@@ -207,26 +207,47 @@ it. A build succeeding is not evidence that a page works.
 
 ## Acceptance criteria status
 
-| Requirement | Criterion | Status |
-|---|---|---|
-| FR-010 | Hidden item absent from customer menu | **partially verified** — see below |
-| FR-011 | Required variant cannot be skipped | **verified** — server refuses |
-| FR-012 | Shared group update reaches all attached items | **verified** at data level; no editor UI yet |
-| FR-013 | Bar-only item not orderable at the restaurant | **verified** at data + resolver level |
-| FR-014 | Tampered price ignored | **verified** — no price input exists |
-| FR-048 | Stock decrements, one alert at threshold | **logic verified**; decrement-on-sale arrives with M5 |
-| FR-049 | Adjustment history shows actor, delta, reason | **verified** |
-| FR-050 | Zero-stock item rejected server-side | **logic verified**; the order endpoint arrives with M5 |
+| Requirement | Criterion | Test | Status |
+|---|---|---|---|
+| FR-010 | Hidden item absent from customer menu | `a hidden item is absent, as FR-010 requires` · `hidden item present in menu HTML: false` | **passed** (fixed + verified 2026-12-16 — see below) |
+| FR-011 | Required variant cannot be skipped | `omitting the variant on a variant item is refused, not defaulted` | **passed** — server refuses |
+| FR-012 | Shared group update reaches all attached items | `THE KEY TEST: a group appears only under the dishes it is attached to` | **passed** at data level; no editor UI yet |
+| FR-013 | Bar-only item not orderable at the restaurant | `the bar override does NOT change the restaurant price` · `venue-excluded item present in HTML: false` | **passed** (venue page renders; absence fixed 2026-12-16) |
+| FR-014 | Tampered price ignored | `FR-014: there is no way to submit a price` | **passed** — no price input exists |
+| FR-048 | Stock decrements, one alert at threshold | `crossing the threshold raises an alert once` · `shouldRaiseLowStockAlert agrees with the marker logic` | **logic verified**; decrement-on-sale arrived with M5 |
+| FR-049 | Adjustment history shows actor, delta, reason | `records an adjustment with actor, delta and reason (FR-049)` | **passed** |
+| FR-050 | Zero-stock item rejected server-side | `a tracked item at zero is out of stock` | **passed** at resolver + order path (M5) |
 
-### What "partially verified" means here, honestly
+### HTTP evidence captured 2026-12-16 (local dev server, real database)
 
-FR-010, FR-048 and FR-050 have acceptance criteria phrased against a **customer
-ordering flow**: "when a customer loads the menu the item is absent", "when a customer
-submits an order". That flow is M5. What exists now is the availability resolver those
-criteria will call, and the database state the console writes.
+- `GET /console/menu` signed out → **HTTP 404**
+- `GET /console/stock` signed out → **HTTP 404**
 
-So these are **not** passed. They are proven at the level that exists and blocked on
-M5 for the rest. The evidence records the distinction rather than rounding it up.
+These routes are real, mounted, and guarded — not a 200 with placeholder copy.
+
+### What changed after this file was first written
+
+**FR-010 and FR-013 were failing their own acceptance criteria.** The original
+implementation listed a hidden item in the customer menu labelled "Unavailable", and
+listed a venue-excluded item at that venue labelled "Not served here". A probe on
+2026-12-16 confirmed both names were present in the served HTML
+(`hidden item present in menu HTML: true`). The requirements say *absent*, twice.
+
+Fixed by adding `isAbsentFromCustomerMenu(reason)` in `lib/catalogue.ts` — `hidden` and
+`not_offered_at_venue` are dropped from the listing; `out_of_stock` stays visible and
+labelled, because FR-050 says "hidden **or** marked sold out" and FR-048 says "is marked
+unavailable". The customer menu loader and the order path both follow the same rule, and
+a sub-category whose parent is hidden is now closed with it. Re-probed on 2026-12-16:
+both names **absent** from the HTML. Unit tests pin the rule
+(`what is absent from the customer menu` suite).
+
+### What "partially verified" meant before this fix
+
+FR-048 and FR-050 have criteria phrased against a customer ordering flow; that flow is
+M5. At the time this file was first written the ordering surface did not exist, so the
+resolver was the level proven. It has since shipped (M5) and the order path refuses both
+— so the criteria are now met. This note is kept because the file's earlier wording was
+different and a future reader should see that the change was deliberate.
 
 ## Not built in this milestone
 

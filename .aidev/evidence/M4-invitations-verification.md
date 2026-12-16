@@ -72,6 +72,23 @@ protects every console route.
 Test 4 bypasses the application entirely and asks the database. RLS returns exactly one
 business: the one they belong to.
 
+## HTTP evidence
+
+These assertions are made against a **real running server**, and assert the HTTP status
+directly (`tests/db/m4-invitations.test.ts`):
+
+| Request | Status | Test |
+|---|---|---|
+| `GET /invite?token=<valid>` | **HTTP 200**, body names the business and "Choose a password" | `a plain-English invite page renders for a valid token` |
+| `GET /invite?token=<invalid>` | **HTTP 200**, body says "not valid", never "Choose a password" | `an invalid token renders a refusal, not a 500` |
+| `GET /console` as the invited Waiter | **HTTP 404** | `THE ISOLATION TEST: the invitee reaches the console as a Waiter` |
+| `GET /admin` as the invited Waiter | **HTTP 404** | same test |
+| `GET /console/staff` as the invited Waiter | **HTTP 404** | same test |
+
+Additionally, an independent signed-out check on 2026-12-16 against the local dev server
+returned **HTTP 404** for `/console/staff` with no session — confirming the route is
+mounted and guarded, not a 200 with placeholder copy.
+
 ## The production bug these tests found
 
 **Supabase's `signUp` rate limit would have broken the third invitation of the day.**

@@ -192,6 +192,25 @@ export const UNAVAILABLE_MESSAGE: Record<UnavailableReason, string> = {
   inactive_category: 'This section of the menu is closed right now.',
 };
 
+/**
+ * Should an item with this refusal reason be ABSENT from the customer menu, or shown
+ * but marked unavailable?
+ *
+ * The requirements draw the line explicitly, and it is not a matter of taste:
+ *
+ *   - FR-010 says a **hidden** item is *absent* when a customer loads the menu.
+ *   - FR-013 says an item offered only at the bar is *absent* from the restaurant menu.
+ *   - FR-050 / FR-048 say a zero-stock item is "hidden **or** marked sold out", and
+ *     "is marked unavailable" — so a sold-out item stays visible, labelled.
+ *
+ * So hidden and venue-excluded items are dropped from the listing; a sold-out item is
+ * kept and labelled. The resolver still refuses to *order* every one of them — this
+ * function only decides what is listed.
+ */
+export function isAbsentFromCustomerMenu(reason: UnavailableReason): boolean {
+  return reason === 'hidden' || reason === 'not_offered_at_venue';
+}
+
 /** A customer's (or staff's) choice for one line. */
 export interface LineSelection {
   readonly itemId: string;

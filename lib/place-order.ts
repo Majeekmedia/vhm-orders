@@ -845,9 +845,9 @@ async function loadOrderCatalogue(
   const [{ data: categoryRows }, { data: itemRows }, { data: overrideRows }] = await Promise.all([
     supabase
       .from('menu_categories')
-      .select('id, status')
+      .select('id, status, parent_id')
       .eq('business_id', businessId)
-      .returns<{ id: string; status: 'active' | 'hidden' | 'archived' }[]>(),
+      .returns<{ id: string; status: 'active' | 'hidden' | 'archived'; parent_id: string | null }[]>(),
     supabase
       .from('menu_items')
       .select(
@@ -962,10 +962,28 @@ async function loadOrderCatalogue(
     priceOverrideKobo: row.price_override_kobo,
   }));
 
+  /*
+   * A category's effective status: its own, or its parent's when that parent is closed.
+   * Hiding "Drinks" must close its "Alcoholic" child too, or a manager could close a
+   * section and still take orders from it through the sub-category.
+   */
+  const ownStatusByCategory = new Map(
+    (categoryRows ?? []).map((row) => [row.id, row.status] as const),
+  );
+  const parentIdByCategory = new Map(
+    (categoryRows ?? []).map((row) => [row.id, row.parent_id] as const),
+  );
+  const effectiveCategoryStatus = (categoryId: string): 'active' | 'hidden' | 'archived' => {
+    const own = ownStatusByCategory.get(categoryId) ?? 'active';
+    if (own !== 'active') return own;
+    const parentId = parentIdByCategory.get(categoryId) ?? null;
+    if (parentId === null) return 'active';
+    return ownStatusByCategory.get(parentId) ?? 'active';
+  };
+
   const categoryStatusByItem: Record<string, 'active' | 'hidden' | 'archived'> = {};
-  const statusByCategory = new Map((categoryRows ?? []).map((row) => [row.id, row.status] as const));
   for (const row of itemRows) {
-    categoryStatusByItem[row.id] = statusByCategory.get(row.category_id) ?? 'active';
+    categoryStatusByItem[row.id] = effectiveCategoryStatus(row.category_id);
   }
 
   return {

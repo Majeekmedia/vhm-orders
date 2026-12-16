@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_LINE_QUANTITY,
   computeCharges,
+  isAbsentFromCustomerMenu,
   nextAlertMarker,
   resolveAvailability,
   resolveLinePrice,
@@ -647,5 +648,27 @@ describe('charges — tax and service charge order', () => {
     for (const value of Object.values(result)) {
       expect(Number.isInteger(value), String(value)).toBe(true);
     }
+  });
+});
+
+describe('what is absent from the customer menu (FR-010, FR-013, FR-050)', () => {
+  it('a hidden item is absent, as FR-010 requires', () => {
+    expect(isAbsentFromCustomerMenu('hidden')).toBe(true);
+  });
+
+  it('an item this venue does not offer is absent, as FR-013 requires', () => {
+    expect(isAbsentFromCustomerMenu('not_offered_at_venue')).toBe(true);
+  });
+
+  it('a sold-out item stays visible as "marked unavailable", not absent', () => {
+    // FR-050 says a zero-stock item is "hidden OR marked sold out"; FR-048 says it
+    // "is marked unavailable". So it stays listed and labelled.
+    expect(isAbsentFromCustomerMenu('out_of_stock')).toBe(false);
+  });
+
+  it('the other reasons stay visible', () => {
+    expect(isAbsentFromCustomerMenu('inactive_category')).toBe(false);
+    expect(isAbsentFromCustomerMenu('archived')).toBe(false);
+    expect(isAbsentFromCustomerMenu('not_found')).toBe(false);
   });
 });
