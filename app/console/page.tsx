@@ -120,6 +120,16 @@ export default async function ConsoleOverviewPage() {
       title: 'Menu',
       body: 'Categories, items, variants and modifiers.',
     });
+    destinations.push({
+      href: '/console/variants',
+      title: 'Variants',
+      body: 'Sizes and portions such as Full / Half, with their price difference.',
+    });
+    destinations.push({
+      href: '/console/venue-menu',
+      title: 'Venue availability',
+      body: 'Offer a dish at some venues and not others, or give it a venue-only price.',
+    });
   }
   if (canAdjustStock) {
     destinations.push({

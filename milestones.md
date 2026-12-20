@@ -159,15 +159,17 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 - **Status:** parked
 - **Files:** `lib/catalogue.ts`, `lib/naira.ts`, `app/console/menu/**`,
-  `app/console/stock/**`, `supabase/migrations/20261213000000_m3_catalogue.sql`,
+  `app/console/stock/**`, `app/console/variants/**`, `app/console/venue-menu/**`, `supabase/migrations/20261213000000_m3_catalogue.sql`,
   `tests/db/m3-catalogue.test.ts`, `lib/catalogue.test.ts`
 - **Tests:** both halves of FR-013 against one item (bar price vs restaurant price); a
   required-variant refusal; the zero-stock refusal; five cross-tenant write attempts all
   rejected; the resolver tests in `lib/catalogue.test.ts`.
-- **Gaps (see gap-audit.md):** FR-011 has no UI for variants or modifier groups — a
-  manager cannot create “Full / Half” without SQL; FR-013's per-venue price is tested in
-  the database but has no screen; FR-048's low-stock alert is a marker with no delivery;
-  no item image upload.
+- **Gaps (see gap-audit.md):** the one remaining gap is **FR-048's low-stock alert is a
+  marker with no delivery** (delivery is FR-039, in M6). No item image upload (not a
+  named requirement).
+- **Closed 2026-12-20:** FR-011's variants editor at `/console/variants` (modifier
+  groups already had `/console/addons` + `/console/extras`) and FR-013's per-venue
+  availability/pricing screen at `/console/venue-menu`.
 - **Requirements:** FR-010, FR-011, FR-012, FR-013, FR-014, FR-048, FR-049, FR-050
 - **Delivered:** nine tables with RLS (stations, menu_categories, menu_items,
   menu_variants, modifier_groups, modifiers, item_modifier_groups, venue_items,

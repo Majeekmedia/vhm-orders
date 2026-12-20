@@ -56,14 +56,14 @@ lines, claiming 80 functional requirements when there are 71.
 |---|---|---|---|---|---|
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
 | M2 Tenancy | 11 | 11 | 0 | 0 | **done** |
-| M3 Catalogue | 8 | 5 | 3 | 0 | **partial** |
+| M3 Catalogue | 8 | 7 | 1 | 0 | **partial** |
 | M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
 | M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
 | M6 Boards & realtime | 7 | 0 | 0 | 7 | **not started** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **34** | **8** | **31** | **47% of FRs done** |
+| **FR total** | **73** | **36** | **6** | **31** | **49% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -127,14 +127,14 @@ entries underneath it.
 
 ---
 
-## M3 — Catalogue (5 done · 3 partial · 0 missing)
+## M3 — Catalogue (7 done · 1 partial · 0 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
 | FR-010 | Manager manages categories and items | **DONE** | `/console/menu` |
-| FR-011 | Required variants + optional modifiers | **PARTIAL** | Pricing and server validation are complete and tested. **There is no UI to create variants or modifier groups** — only the seeded extras. A manager cannot add "Full / Half" today. |
+| FR-011 | Required variants + optional modifiers | **DONE** | Built 2026-12-20. Modifier groups already had a console screen (`/console/addons` + `/console/extras`). Added the missing **variants editor** at `/console/variants`: add a variant to an item (name + price delta, negative allowed for a half portion), set the default, remove it. Rules in `lib/variants.ts` (`validateVariantInput`, `parseVariantDeltaToKobo` exact-parser, `nextDefaultAfterDelete`), unit-tested in `lib/variants.test.ts` (14). Server actions in `app/console/variants/actions.ts` scope every write to the business and demote/promote the one default to respect `menu_variants_one_default`. Verified: `/console/variants` is 404 signed out, 200 signed in; a throwaway item accepted Half/Full variants with the first as default, then was removed. Customer-side required selection was already enforced by `lib/catalogue.ts` (`variant_required`). |
 | FR-012 | Modifier groups reusable | **DONE** | One shared group edits every attached item; verified in `lib/roles` + live |
-| FR-013 | Per-venue availability and pricing | **PARTIAL** | Schema, resolver and triggers are complete and tested. **No UI to set a per-venue price or exclude an item from a venue.** |
+| FR-013 | Per-venue availability and pricing | **DONE** | Built 2026-12-20. Added the missing **per-venue screen** at `/console/venue-menu`: pick a venue, then for each dish toggle offered/excluded and set an optional venue price. Sparse-state decision in `lib/venue-pricing.ts` (`decideVenueItemWrite`: business price deletes the row, exclusion writes `is_available=false`, a price upserts), unit-tested in `lib/venue-pricing.test.ts` (10). Server action `app/console/venue-menu/actions.ts` re-checks the venue and item belong to the business and upserts on `(venue_id,item_id)`. Verified: screen 404 signed out, 200 signed in; a throwaway pair round-tripped exclusion then override then delete (row cleared -> back to business price). The resolver's absence/price logic was already tested in `lib/catalogue.test.ts` and `tests/db/m3-catalogue.test.ts`. |
 | FR-014 | Prices computed server-side | **DONE** | No price field exists in any request |
 | FR-048 | Stock levels with low-stock alerts | **PARTIAL** | Levels, thresholds and the alert marker work; stock decrements on sale. **Nothing notifies anyone** — the alert is a marker with no delivery (that is FR-039/M6). |
 | FR-049 | Stock adjustments audited | **DONE** | Append-only, actor + delta + reason |
