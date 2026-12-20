@@ -48,6 +48,11 @@ function readForm(formData: FormData): Record<string, unknown> {
     menuLayout: formData.get('menuLayout'),
     // One URL per line. Validated and split in lib/branding.ts.
     coverImageUrls: formData.get('coverImageUrls'),
+    // FR-007: the four content fields. All optional.
+    aboutText: formData.get('aboutText'),
+    openingHours: formData.get('openingHours'),
+    contactPhone: formData.get('contactPhone'),
+    socialLinks: formData.get('socialLinks'),
   };
 }
 

@@ -38,6 +38,7 @@ import { placeOrderAction } from './actions';
 import { initialCheckoutState } from './state';
 import { Hero } from './hero';
 import { FeaturedRow } from './featured-row';
+import { BusinessInfo } from '../parts/business-info';
 import type { FeaturedItemView } from './featured-row.types';
 import {
   IconChevronLeft,
@@ -113,6 +114,11 @@ export interface CustomerOrderProps {
     readonly secondaryColor: string;
     readonly servicePointLabel: string | null;
     readonly servicePointKind: string | null;
+    /** FR-007 content fields shown in the business info block. */
+    readonly aboutText: string;
+    readonly openingHours: string;
+    readonly contactPhone: string | null;
+    readonly socialLinks: readonly string[];
     readonly orderable: boolean;
     readonly closedReason: string | null;
     readonly categories: readonly MenuCategory[];
@@ -879,6 +885,25 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           )}
         </>
       )}
+
+      {/*
+        FR-007: the business details block (about, hours, phone, social links). Shown
+        after the menu so it never pushes dishes below the fold on a phone; renders
+        nothing when the owner has set none of the four.
+      */}
+      <div style={{ padding: '1.25rem 0 1.5rem' }}>
+        <BusinessInfo
+          theme={{
+            tagline: menu.tagline,
+            primaryColor: menu.primaryColor,
+            secondaryColor: menu.secondaryColor,
+            aboutText: menu.aboutText,
+            openingHours: menu.openingHours,
+            contactPhone: menu.contactPhone,
+            socialLinks: menu.socialLinks,
+          }}
+        />
+      </div>
 
       {viewing !== null && (
         <DishSheet

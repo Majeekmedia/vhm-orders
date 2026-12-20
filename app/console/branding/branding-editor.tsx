@@ -20,12 +20,16 @@
 
 import { useActionState, useMemo, useState } from 'react';
 import {
+  ABOUT_TEXT_MAX,
   DEFAULT_BRANDING,
   LAYOUT_LABELS,
   MAX_COVER_IMAGES,
+  MAX_SOCIAL_LINKS,
   MENU_LAYOUTS,
+  OPENING_HOURS_MAX,
   contrastRatio,
   isSafeLogoUrl,
+  isSafeSocialUrl,
   type BrandingDraft,
   type MenuLayout,
 } from '@/lib/branding';
@@ -106,7 +110,11 @@ export function BrandingEditor({
       published.menuLayout !== draft.menuLayout ||
       published.coverImageUrl !== draft.coverImageUrl ||
       // Arrays: compare by content, not identity, or every render looks dirty.
-      published.coverImageUrls.join('|') !== draft.coverImageUrls.join('|'));
+      published.coverImageUrls.join('|') !== draft.coverImageUrls.join('|') ||
+      published.aboutText !== draft.aboutText ||
+      published.openingHours !== draft.openingHours ||
+      published.contactPhone !== draft.contactPhone ||
+      published.socialLinks.join('|') !== draft.socialLinks.join('|'));
 
   return (
     <div style={{ display: 'grid', gap: '2rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
@@ -351,6 +359,125 @@ export function BrandingEditor({
           </div>
         </fieldset>
 
+        {/*
+          FR-007: about text, opening hours, contact phone and social links. Grouped in
+          their own fieldset because they are the customer-facing *information* half of
+          the theme, not the visual half above. All four are optional.
+        */}
+        <fieldset style={{ border: 'none', padding: 0, margin: 0, display: 'grid', gap: '1.25rem' }}>
+          <legend style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+            Business details
+          </legend>
+
+          <Field
+            id="aboutText"
+            label="About"
+            hint={`A short description shown on your customer site. Up to ${ABOUT_TEXT_MAX} characters.`}
+            error={state.errors['aboutText']}
+          >
+            <textarea
+              id="aboutText"
+              name="aboutText"
+              rows={3}
+              maxLength={ABOUT_TEXT_MAX}
+              value={draft.aboutText}
+              placeholder="A family kitchen serving Lagos since 1998."
+              onChange={(event) => update('aboutText', event.target.value)}
+              aria-describedby={state.errors['aboutText'] ? 'aboutText-error' : 'aboutText-hint'}
+              aria-invalid={state.errors['aboutText'] ? true : undefined}
+              style={{ ...inputStyle(Boolean(state.errors['aboutText'])), resize: 'vertical' }}
+            />
+            <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+              {draft.aboutText.length}/{ABOUT_TEXT_MAX}
+            </p>
+          </Field>
+
+          <Field
+            id="openingHours"
+            label="Opening hours"
+            hint={`Shown on your customer site. Free text, up to ${OPENING_HOURS_MAX} characters.`}
+            error={state.errors['openingHours']}
+          >
+            <textarea
+              id="openingHours"
+              name="openingHours"
+              rows={2}
+              maxLength={OPENING_HOURS_MAX}
+              value={draft.openingHours}
+              placeholder={'Mon-Thu 9am-10pm\nFri-Sun 9am-11pm'}
+              onChange={(event) => update('openingHours', event.target.value)}
+              aria-describedby={
+                state.errors['openingHours'] ? 'openingHours-error' : 'openingHours-hint'
+              }
+              aria-invalid={state.errors['openingHours'] ? true : undefined}
+              style={{ ...inputStyle(Boolean(state.errors['openingHours'])), resize: 'vertical' }}
+            />
+          </Field>
+
+          <Field
+            id="contactPhone"
+            label="Contact phone"
+            hint="Optional. A number customers can call. Leave blank to hide it."
+            error={state.errors['contactPhone']}
+          >
+            <input
+              id="contactPhone"
+              name="contactPhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={draft.contactPhone ?? ''}
+              placeholder="0803 123 4567"
+              onChange={(event) =>
+                update('contactPhone', event.target.value === '' ? null : event.target.value)
+              }
+              aria-describedby={
+                state.errors['contactPhone'] ? 'contactPhone-error' : 'contactPhone-hint'
+              }
+              aria-invalid={state.errors['contactPhone'] ? true : undefined}
+              style={inputStyle(Boolean(state.errors['contactPhone']))}
+            />
+          </Field>
+
+          <Field
+            id="socialLinks"
+            label="Social links"
+            hint={`One https:// address per line, up to ${MAX_SOCIAL_LINKS}. Leave blank to hide.`}
+            error={state.errors['socialLinks']}
+          >
+            <textarea
+              id="socialLinks"
+              name="socialLinks"
+              rows={2}
+              value={draft.socialLinks.join('\n')}
+              placeholder={'https://instagram.com/zema\nhttps://x.com/zema'}
+              onChange={(event) =>
+                update(
+                  'socialLinks',
+                  event.target.value
+                    .split(/\r?\n/)
+                    .map((entry) => entry.trim())
+                    .filter((entry) => entry !== ''),
+                )
+              }
+              aria-describedby={state.errors['socialLinks'] ? 'socialLinks-error' : 'socialLinks-hint'}
+              aria-invalid={state.errors['socialLinks'] ? true : undefined}
+              style={{
+                ...inputStyle(Boolean(state.errors['socialLinks'])),
+                fontFamily: 'ui-monospace, monospace',
+                fontSize: '0.8125rem',
+                resize: 'vertical',
+              }}
+            />
+            {draft.socialLinks.length > 0 && (
+              <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                {draft.socialLinks.filter((link) => isSafeSocialUrl(link)).length} link(s)
+                ready to publish.
+              </p>
+            )}
+          </Field>
+        </fieldset>
+
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <SubmitButton pending={saving} variant="secondary">
             {saving ? 'Saving…' : 'Save draft'}
@@ -431,6 +558,10 @@ export function BrandingEditor({
             </li>
             <li>Tagline: {published.tagline === '' ? '(none)' : published.tagline}</li>
             <li>Layout: {published.menuLayout}</li>
+            <li>About: {published.aboutText === '' ? '(none)' : 'set'}</li>
+            <li>Opening hours: {published.openingHours === '' ? '(none)' : 'set'}</li>
+            <li>Contact phone: {published.contactPhone ?? '(none)'}</li>
+            <li>Social links: {published.socialLinks.length}</li>
             <li>Theme version: {themeVersion}</li>
           </ul>
         )}
@@ -611,6 +742,41 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
             ))}
           </div>
         </div>
+
+        {(draft.aboutText !== '' ||
+          draft.openingHours !== '' ||
+          draft.contactPhone !== null ||
+          draft.socialLinks.length > 0) && (
+          <div
+            style={{
+              padding: '0.875rem 1.25rem',
+              borderTop: '1px solid #e2e8f0',
+              display: 'grid',
+              gap: '0.5rem',
+              fontSize: '0.8125rem',
+              color: draft.secondaryColor,
+            }}
+          >
+            {draft.aboutText !== '' && (
+              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{draft.aboutText}</p>
+            )}
+            {draft.openingHours !== '' && (
+              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>
+                <strong>Hours:</strong> {draft.openingHours}
+              </p>
+            )}
+            {draft.contactPhone !== null && (
+              <p style={{ margin: 0 }}>
+                <strong>Phone:</strong> {draft.contactPhone}
+              </p>
+            )}
+            {draft.socialLinks.length > 0 && (
+              <p style={{ margin: 0, wordBreak: 'break-all' }}>
+                {draft.socialLinks.filter((link) => isSafeSocialUrl(link)).join(' / ')}
+              </p>
+            )}
+          </div>
+        )}
 
         <div
           style={{

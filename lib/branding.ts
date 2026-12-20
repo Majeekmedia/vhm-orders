@@ -25,6 +25,8 @@
  * a theoretical one. Accepting only `#rrggbb` closes it.
  */
 
+import { isValidPhoneNumber } from './phone';
+
 /** The three layouts an owner may choose between (FR-008). */
 export const MENU_LAYOUTS = ['grid', 'list', 'featured'] as const;
 export type MenuLayout = (typeof MENU_LAYOUTS)[number];
@@ -51,6 +53,21 @@ export interface BrandingDraft {
   readonly coverImageUrl: string | null;
   /** Extra hero slides after the cover. Empty means a single-photo hero. */
   readonly coverImageUrls: readonly string[];
+  /** A short description of the business shown on its customer site (FR-007). */
+  readonly aboutText: string;
+  /**
+   * Opening hours as the owner writes them (FR-007).
+   *
+   * Free text on purpose: a full structured weekly schedule is a different feature
+   * (per-day open/close, holidays, timezone handling) that the requirement does not
+   * ask for. What a guest needs is "when are you open", and the owner already knows
+   * how to write that.
+   */
+  readonly openingHours: string;
+  /** A phone number customers can call; null when the owner left it blank (FR-007). */
+  readonly contactPhone: string | null;
+  /** https links to the business's social profiles, in the order shown (FR-007). */
+  readonly socialLinks: readonly string[];
 }
 
 export const DEFAULT_BRANDING: BrandingDraft = {
@@ -61,11 +78,21 @@ export const DEFAULT_BRANDING: BrandingDraft = {
   menuLayout: 'grid',
   coverImageUrl: null,
   coverImageUrls: [],
+  aboutText: '',
+  openingHours: '',
+  contactPhone: null,
+  socialLinks: [],
 };
 
 export const TAGLINE_MAX = 120;
 export const LOGO_URL_MAX = 500;
 export const COVER_URL_MAX = 500;
+export const ABOUT_TEXT_MAX = 800;
+export const OPENING_HOURS_MAX = 200;
+export const SOCIAL_URL_MAX = 300;
+
+/** Enough to cover the common platforms without turning the block into a directory. */
+export const MAX_SOCIAL_LINKS = 5;
 
 /** A hero is a slideshow, so there is a ceiling. Five is plenty and keeps the page light. */
 export const MAX_COVER_IMAGES = 5;
@@ -112,6 +139,16 @@ export function readBranding(raw: Record<string, unknown> | null | undefined): B
         .slice(0, MAX_COVER_IMAGES - 1)
     : [];
 
+  const rawSocial = Array.isArray(raw['socialLinks'])
+    ? (raw['socialLinks'] as unknown[]).filter((entry): entry is string => typeof entry === 'string')
+    : [];
+  const socialLinks = rawSocial
+    .map((entry) => entry.trim())
+    .filter((entry) => isSafeSocialUrl(entry))
+    .slice(0, MAX_SOCIAL_LINKS);
+
+  const phone = asString(raw['contactPhone']);
+
   return {
     primaryColor: HEX_COLOUR.test(primary) ? primary.toLowerCase() : DEFAULT_BRANDING.primaryColor,
     secondaryColor: HEX_COLOUR.test(secondary)
@@ -124,6 +161,10 @@ export function readBranding(raw: Record<string, unknown> | null | undefined): B
       : DEFAULT_BRANDING.menuLayout,
     coverImageUrl: isSafeLogoUrl(cover) ? cover : null,
     coverImageUrls: coverList,
+    aboutText: asString(raw['aboutText']).slice(0, ABOUT_TEXT_MAX),
+    openingHours: asString(raw['openingHours']).slice(0, OPENING_HOURS_MAX),
+    contactPhone: isValidPhoneNumber(phone) ? phone : null,
+    socialLinks,
   };
 }
 
@@ -141,6 +182,26 @@ export function isSafeLogoUrl(value: string): boolean {
     return !value.startsWith('//');
   }
   return /^https:\/\/[^\s]+$/i.test(value);
+}
+
+/**
+ * A social profile link must be an absolute https URL (FR-007).
+ *
+ * Unlike a logo, a social link is followed by a guest, so `javascript:` would be an
+ * XSS vector in an `<a href>` as well as unusable. A root-relative path is also refused
+ * here: a social profile is on another site, and `/foo` would silently point a guest
+ * back into this tenant's own pages and look like a broken link. Only https is allowed.
+ */
+export function isSafeSocialUrl(value: string): boolean {
+  if (value === '') return false;
+  if (value.length > SOCIAL_URL_MAX) return false;
+  if (!/^https:\/\//i.test(value)) return false;
+  if (/\s/.test(value)) return false;
+  /*
+   * Reject a URL with no host. `https://` alone passes the prefix test above and would
+   * render an anchor that goes nowhere, so a host is required.
+   */
+  return /^https:\/\/[^/?#\s]+(\/[^\s]*)?$/i.test(value);
 }
 
 export interface ValidateBrandingOptions {
@@ -183,6 +244,17 @@ export function validateBranding(
     : asString(input['coverImageUrls']).split(/\r?\n/);
   const coverList = coverRaw.map((entry) => entry.trim()).filter((entry) => entry !== '');
 
+  // Two ways a value can arrive: an array (from a test or a future JSON request) or
+  // one-per-line text from the textarea the owner actually types into.
+  const socialRaw = Array.isArray(input['socialLinks'])
+    ? (input['socialLinks'] as unknown[]).filter((entry): entry is string => typeof entry === 'string')
+    : asString(input['socialLinks']).split(/\r?\n/);
+  const socialList = socialRaw.map((entry) => entry.trim()).filter((entry) => entry !== '');
+
+  const aboutText = asString(input['aboutText']);
+  const openingHours = asString(input['openingHours']);
+  const contactPhone = asString(input['contactPhone']);
+
   if (!HEX_COLOUR.test(primary)) {
     errors['primaryColor'] = 'Primary colour must be a hex colour such as #1d4ed8.';
   }
@@ -222,6 +294,28 @@ export function validateBranding(
     errors['coverImageUrls'] = `Each photo address must be ${COVER_URL_MAX} characters or fewer.`;
   }
 
+  /*
+   * The four fields FR-007 names that were previously missing. Each is optional: a
+   * business with no about text or opening hours is a normal, valid theme, not an
+   * error the owner has to fix before they can publish.
+   */
+  if (aboutText.length > ABOUT_TEXT_MAX) {
+    errors['aboutText'] = `About text must be ${ABOUT_TEXT_MAX} characters or fewer.`;
+  }
+  if (openingHours.length > OPENING_HOURS_MAX) {
+    errors['openingHours'] = `Opening hours must be ${OPENING_HOURS_MAX} characters or fewer.`;
+  }
+  if (contactPhone !== '' && !isValidPhoneNumber(contactPhone)) {
+    errors['contactPhone'] = 'Enter a phone number customers can call, or leave it blank.';
+  }
+  if (socialList.length > MAX_SOCIAL_LINKS) {
+    errors['socialLinks'] = `Use at most ${MAX_SOCIAL_LINKS} social links.`;
+  }
+  const badSocial = socialList.find((entry) => !isSafeSocialUrl(entry));
+  if (badSocial !== undefined && errors['socialLinks'] === undefined) {
+    errors['socialLinks'] = `"${badSocial.slice(0, 60)}" is not a usable link. Use a full https:// address.`;
+  }
+
   // Contrast is a warning-shaped rule, not a blocker, when the owner has deliberately
   // chosen a pale palette. It only fires when a tagline is actually set, because an
   // empty tagline renders nothing.
@@ -254,6 +348,10 @@ export function validateBranding(
         : DEFAULT_BRANDING.menuLayout,
       coverImageUrl: cover === '' ? null : cover,
       coverImageUrls: coverList.slice(1, MAX_COVER_IMAGES),
+      aboutText,
+      openingHours,
+      contactPhone: contactPhone === '' ? null : contactPhone,
+      socialLinks: socialList.slice(0, MAX_SOCIAL_LINKS),
     },
   };
 }

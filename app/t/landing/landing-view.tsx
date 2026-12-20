@@ -34,6 +34,7 @@ import { useMemo } from 'react';
 import { formatNaira } from '@/lib/money';
 import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
 import { Hero } from '../[token]/hero';
+import { BusinessInfo } from '../parts/business-info';
 import type { LandingPage, VenueCard, LandingFeaturedItem } from '@/lib/landing-page';
 import {
   IconBall,
@@ -255,6 +256,21 @@ export function LandingView({ page }: { page: LandingPage }) {
             ))}
           </section>
         )}
+      </div>
+
+      {/* FR-007: about, hours, phone and social links, when the owner has set them. */}
+      <div style={{ padding: '1rem 0 0.5rem' }}>
+        <BusinessInfo
+          theme={{
+            tagline: page.tagline,
+            primaryColor: page.primaryColor,
+            secondaryColor: page.secondaryColor,
+            aboutText: page.aboutText,
+            openingHours: page.openingHours,
+            contactPhone: page.contactPhone,
+            socialLinks: page.socialLinks,
+          }}
+        />
       </div>
 
       <footer

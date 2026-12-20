@@ -21,6 +21,7 @@
 import { getServiceClient } from './supabase';
 import { findJoinableBill } from './sessions';
 import { buildCategoryTree, pruneEmptyCategories } from './menu-tree';
+import { readPublishedTheme } from './published-branding';
 import {
   isAbsentFromCustomerMenu,
   resolveAvailability,
@@ -87,6 +88,11 @@ export interface CustomerMenu {
   readonly tagline: string;
   readonly primaryColor: string;
   readonly secondaryColor: string;
+  /** FR-007 content fields. Empty/null when the owner has not set them. */
+  readonly aboutText: string;
+  readonly openingHours: string;
+  readonly contactPhone: string | null;
+  readonly socialLinks: readonly string[];
   readonly servicePointLabel: string | null;
   readonly servicePointKind: string | null;
   readonly categories: readonly CustomerMenuCategory[];
@@ -180,6 +186,7 @@ export async function loadMenuForServicePoint(
   const menu = await loadMenu(business.id, point.venue_id);
 
   const branding = business.published_branding ?? business.branding ?? {};
+  const content = readPublishedTheme(branding);
   const readColour = (key: string, fallback: string): string => {
     const value = branding[key];
     return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
@@ -221,6 +228,10 @@ export async function loadMenuForServicePoint(
     tagline: typeof branding['tagline'] === 'string' ? branding['tagline'] : '',
     primaryColor: readColour('primaryColor', '#0f172a'),
     secondaryColor: readColour('secondaryColor', '#334155'),
+    aboutText: content.aboutText,
+    openingHours: content.openingHours,
+    contactPhone: content.contactPhone,
+    socialLinks: content.socialLinks,
     servicePointLabel: point.label,
     servicePointKind: point.kind,
     categories: menu,

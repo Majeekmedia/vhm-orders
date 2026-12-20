@@ -26,6 +26,7 @@ import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
 import { flattenCategoryItems } from '@/lib/menu-tree';
 import type { CustomerMenuItem } from '@/lib/customer-menu';
 import { Hero } from '../[token]/hero';
+import { BusinessInfo } from '../parts/business-info';
 import { TablePicker } from '../landing/table-picker';
 import type { VenuePage } from '@/lib/landing-page';
 
@@ -217,6 +218,21 @@ export function VenueView({ page }: { page: VenuePage }) {
           ))}
         </div>
       )}
+
+      {/** FR-007: business info, when the owner has set any of the four fields. */}
+      <div style={{ padding: '1rem 0 0.5rem' }}>
+        <BusinessInfo
+          theme={{
+            tagline: page.tagline,
+            primaryColor: page.primaryColor,
+            secondaryColor: page.secondaryColor,
+            aboutText: page.aboutText,
+            openingHours: page.openingHours,
+            contactPhone: page.contactPhone,
+            socialLinks: page.socialLinks,
+          }}
+        />
+      </div>
 
       <footer
         style={{

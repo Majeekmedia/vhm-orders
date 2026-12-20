@@ -9,6 +9,8 @@
  * same rules are used by the form, the server action and the tests.
  */
 
+import { isValidPhoneNumber } from './phone';
+
 export interface SignupRequestInput {
   readonly businessName: string;
   readonly contactName: string;
@@ -46,19 +48,6 @@ export const BUSINESS_TYPES = ['restaurant', 'bar', 'hotel', 'court'] as const;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Phone: Nigerian and international forms are both accepted, but not free text.
- *
- * Allowed: optional leading `+`, then 7-15 digits, with spaces, hyphens or
- * parentheses between them. Rejecting everything else keeps the column meaningful
- * for staff calling a customer back.
- */
-const PHONE_PATTERN = /^\+?[0-9()\-\s]{7,20}$/;
-
-function digitsOnly(phone: string): string {
-  return phone.replace(/[^0-9]/g, '');
-}
-
 export function validateSignupRequest(input: SignupRequestInput): SignupValidation {
   const fieldErrors: Record<string, string> = {};
 
@@ -88,7 +77,7 @@ export function validateSignupRequest(input: SignupRequestInput): SignupValidati
   const phone = (input.phone ?? '').trim();
   if (phone === '') {
     fieldErrors['phone'] = 'Phone number is required.';
-  } else if (!PHONE_PATTERN.test(phone) || digitsOnly(phone).length < 7) {
+  } else if (!isValidPhoneNumber(phone)) {
     fieldErrors['phone'] = 'Enter a phone number we can reach you on.';
   }
 

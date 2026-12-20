@@ -28,6 +28,7 @@
 import { getServiceClient } from './supabase';
 import { loadMenu, type CustomerMenuCategory } from './customer-menu';
 import { flattenCategoryItems } from './menu-tree';
+import { readPublishedTheme } from './published-branding';
 
 /** A table a guest can choose from the landing page or a venue page. */
 export interface SelectableTable {
@@ -77,6 +78,11 @@ export interface LandingPage {
   readonly primaryColor: string;
   readonly secondaryColor: string;
   readonly heroImages: readonly string[];
+  /** FR-007 content fields. Empty/null when the owner has not set them. */
+  readonly aboutText: string;
+  readonly openingHours: string;
+  readonly contactPhone: string | null;
+  readonly socialLinks: readonly string[];
   /**
    * One card per active venue, in the owner's order. Empty means the business has no
    * usable venues, and the page says so rather than rendering an empty grid.
@@ -93,6 +99,11 @@ export interface VenuePage {
   readonly secondaryColor: string;
   readonly tagline: string;
   readonly heroImages: readonly string[];
+  /** FR-007 content fields, from the business the venue belongs to. */
+  readonly aboutText: string;
+  readonly openingHours: string;
+  readonly contactPhone: string | null;
+  readonly socialLinks: readonly string[];
   readonly venue: {
     readonly id: string;
     readonly slug: string;
@@ -160,6 +171,11 @@ interface SharedBranding {
   readonly heroImages: readonly string[];
   readonly available: boolean;
   readonly unavailableReason: string | null;
+  /** FR-007 content fields, read through the one defensive reader. */
+  readonly aboutText: string;
+  readonly openingHours: string;
+  readonly contactPhone: string | null;
+  readonly socialLinks: readonly string[];
 }
 
 /** Read the business's published theme once, for either page. */
@@ -185,6 +201,7 @@ async function readBusiness(
   };
 
   const active = business.status === 'active';
+  const content = readPublishedTheme(branding);
 
   return {
     business,
@@ -201,6 +218,10 @@ async function readBusiness(
         : business.status === 'suspended'
           ? 'This business is not taking orders right now.'
           : 'This business is not open yet.',
+      aboutText: content.aboutText,
+      openingHours: content.openingHours,
+      contactPhone: content.contactPhone,
+      socialLinks: content.socialLinks,
     },
   };
 }
@@ -392,6 +413,10 @@ export async function loadVenuePage(
     secondaryColor: shared.secondaryColor,
     tagline: shared.tagline,
     heroImages: shared.heroImages,
+    aboutText: shared.aboutText,
+    openingHours: shared.openingHours,
+    contactPhone: shared.contactPhone,
+    socialLinks: shared.socialLinks,
     venue: {
       id: venue.id,
       slug: venue.slug,

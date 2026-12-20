@@ -106,10 +106,15 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 ### M2 — Tenancy, branding and provisioning
 
 - **Status:** parked
-- **Gaps (see gap-audit.md):** FR-005 signup request page and FR-006 approval are **not
-  built at all**; FR-008's three menu layouts are stored and validated but the customer
-  menu does not yet render them differently; FR-003 has no admin control for suspension
-  (SQL only).
+- **Gaps (see gap-audit.md):** only **FR-008's three business-level menu layouts** remain
+  (the setting is stored and validated, and the customer menu has a guest-facing list/grid
+  toggle, but the business-level setting does not yet change the layout).
+- **Closed 2026-12-16 to 2026-12-20:** FR-003 (suspend/activate control on `/admin`
+  with a customer-facing "not taking orders" page), FR-005 (public `/signup` request
+  form), FR-006 (super-admin approve/reject with an atomic claim and an outbox notice),
+  and FR-007 (about text, opening hours, contact phone and social links, rendered on the
+  customer site through `BusinessInfo`).
+- **Still open:** FR-008 business-level layout rendering.
 - **Delivered:** tenant resolution by host and by path, slug rules, tenancy schema
   with RLS, canonical URLs (FR-002a), short share links (FR-006a), the permission
   layer, the provisioning plan and executor, a live branded storefront, the

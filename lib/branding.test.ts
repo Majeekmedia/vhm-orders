@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ABOUT_TEXT_MAX,
   DEFAULT_BRANDING,
   MAX_COVER_IMAGES,
+  MAX_SOCIAL_LINKS,
+  OPENING_HOURS_MAX,
   contrastRatio,
   isSafeLogoUrl,
+  isSafeSocialUrl,
   planPublish,
   readBranding,
   validateBranding,
@@ -116,6 +120,116 @@ describe('branding - cover photos', () => {
 
     expect(draft.coverImageUrl).toBeNull();
     expect(draft.coverImageUrls).toEqual([]);
+  });
+});
+
+/**
+ * The four fields FR-007 names that were missing: about text, opening hours,
+ * contact phone and social links.
+ */
+describe('branding - about, hours, phone and social links (FR-007)', () => {
+  const valid = {
+    primaryColor: '#0f172a',
+    secondaryColor: '#334155',
+    tagline: '',
+    logoUrl: '',
+    menuLayout: 'grid',
+  };
+
+  it('accepts the four fields when filled in', () => {
+    const result = validateBranding({
+      ...valid,
+      aboutText: 'A family kitchen serving Lagos since 1998.',
+      openingHours: 'Mon-Thu 9am-10pm\nFri-Sun 9am-11pm',
+      contactPhone: '0803 123 4567',
+      socialLinks: 'https://instagram.com/zema\nhttps://x.com/zema',
+    });
+
+    expect(result.valid, JSON.stringify(result.errors)).toBe(true);
+    expect(result.value.aboutText).toBe('A family kitchen serving Lagos since 1998.');
+    expect(result.value.openingHours).toContain('Fri-Sun');
+    expect(result.value.contactPhone).toBe('0803 123 4567');
+    expect(result.value.socialLinks).toEqual([
+      'https://instagram.com/zema',
+      'https://x.com/zema',
+    ]);
+  });
+
+  it('treats all four as optional - a blank theme is still publishable', () => {
+    const result = validateBranding({ ...valid });
+
+    expect(result.valid).toBe(true);
+    expect(result.value.aboutText).toBe('');
+    expect(result.value.openingHours).toBe('');
+    expect(result.value.contactPhone).toBeNull();
+    expect(result.value.socialLinks).toEqual([]);
+  });
+
+  it('caps about text and opening hours length', () => {
+    expect(validateBranding({ ...valid, aboutText: 'x'.repeat(ABOUT_TEXT_MAX + 1) }).errors['aboutText']).toBeTruthy();
+    expect(
+      validateBranding({ ...valid, openingHours: 'x'.repeat(OPENING_HOURS_MAX + 1) }).errors['openingHours'],
+    ).toBeTruthy();
+  });
+
+  it('rejects a contact phone that is not a phone number', () => {
+    expect(validateBranding({ ...valid, contactPhone: 'call us' }).errors['contactPhone']).toBeTruthy();
+    expect(validateBranding({ ...valid, contactPhone: '123' }).errors['contactPhone']).toBeTruthy();
+  });
+
+  it('accepts a phone with +, spaces and dashes', () => {
+    for (const phone of ['+234 803 123 4567', '0803-123-4567', '(0803) 123 4567']) {
+      expect(validateBranding({ ...valid, contactPhone: phone }).valid, phone).toBe(true);
+    }
+  });
+
+  it('rejects social links that are not full https addresses', () => {
+    for (const link of ['http://instagram.com/zema', 'instagram.com/zema', 'javascript:alert(1)', '/social']) {
+      expect(isSafeSocialUrl(link), link).toBe(false);
+      expect(validateBranding({ ...valid, socialLinks: link }).errors['socialLinks'], link).toBeTruthy();
+    }
+  });
+
+  it('accepts https social links and drops blank lines', () => {
+    const result = validateBranding({
+      ...valid,
+      socialLinks: '\nhttps://instagram.com/zema\n\nhttps://facebook.com/zema\n',
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.value.socialLinks).toEqual([
+      'https://instagram.com/zema',
+      'https://facebook.com/zema',
+    ]);
+  });
+
+  it(`refuses more than ${MAX_SOCIAL_LINKS} social links`, () => {
+    const many = Array.from({ length: MAX_SOCIAL_LINKS + 1 }, (_, i) => `https://x.test/${i}`);
+    const result = validateBranding({ ...valid, socialLinks: many.join('\n') });
+    expect(result.errors['socialLinks']).toBeTruthy();
+  });
+
+  it('reads the four fields back safely, dropping a hostile social link', () => {
+    const draft = readBranding({
+      aboutText: 'Hello',
+      openingHours: '9-5',
+      contactPhone: '0803 123 4567',
+      socialLinks: ['https://instagram.com/zema', 'javascript:alert(1)', 42],
+    });
+
+    expect(draft.aboutText).toBe('Hello');
+    expect(draft.openingHours).toBe('9-5');
+    expect(draft.contactPhone).toBe('0803 123 4567');
+    expect(draft.socialLinks).toEqual(['https://instagram.com/zema']);
+  });
+
+  it('reads an unusable stored phone as null, not as text', () => {
+    expect(readBranding({ contactPhone: 'call me' }).contactPhone).toBeNull();
+  });
+
+  it('truncates an over-long stored about text rather than rendering all of it', () => {
+    const draft = readBranding({ aboutText: 'x'.repeat(ABOUT_TEXT_MAX + 500) });
+    expect(draft.aboutText.length).toBe(ABOUT_TEXT_MAX);
   });
 });
 
