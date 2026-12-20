@@ -57,13 +57,13 @@ lines, claiming 80 functional requirements when there are 71.
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
 | M2 Tenancy | 11 | 11 | 0 | 0 | **done** |
 | M3 Catalogue | 8 | 7 | 1 | 0 | **partial** |
-| M4 Staff & access | 7 | 3 | 0 | 4 | **partial** |
+| M4 Staff & access | 7 | 7 | 0 | 0 | **done** |
 | M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
 | M6 Boards & realtime | 7 | 0 | 0 | 7 | **not started** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **37** | **5** | **31** | **51% of FRs done** |
+| **FR total** | **73** | **41** | **5** | **27** | **56% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -146,17 +146,17 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M4 — Staff, roles, access (3 done · 0 partial · 4 missing · plus 2 NFR done)
+## M4 — Staff, roles, access (7 done · 0 partial · 0 missing · plus 2 NFR done)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
 | FR-041 | Custom roles from permission checkboxes | **DONE** | `/console/roles` — create, edit, copy, delete |
 | FR-042 | Staff assigned to venues | **DONE** | Built 2026-12-20. Two parts: (1) **assignment UI** on `/console/staff` — a per-member venue checkbox set saved with `setMemberVenuesAction` (replaces the member's `member_venues` set; venue ids validated to belong to the business); (2) **enforcement**, which was missing: the orders board and take-order page now filter to the actor's assigned venues via `lib/venue-scope.ts` (`orderScopeFor` / `venueFilterFor` / `canSeeOrderInScope`), and `advanceOrderAction` / `closeSessionAction` re-check the order's `venue_id` against that scope so a venue-limited role cannot act on another venue's order by URL. Owners, platform admins and roles holding `order.read.all` remain business-wide. Unit tests in `lib/venue-scope.test.ts` (10). Verified end-to-end with a throwaway bar-only waiter: board showed 0 restaurant orders (26 bar open orders), take-order page hid the restaurant; the owner control still saw both venues. Cleaned up afterwards. |
 | FR-043 | Staff invites and deactivation | **DONE** | `/console/staff`, `/invite`; no email provider, so links are copied by hand |
-| FR-044 | **Shifts define who is on duty** | **MISSING** | No table, no screen. |
-| FR-045 | **Manager creates checklists** | **MISSING** | No table, no screen. |
-| FR-046 | **Staff complete tasks with timestamps** | **MISSING** | No table, no screen. |
-| FR-047 | **Manager assigns a one-off task** | **MISSING** | No table, no screen. |
+| FR-044 | Shifts define who is on duty | **DONE** | Built 2026-12-20. New `shifts` table + `/console/shifts` (create a shift: staff + venue + start/end; delete). The orders board shows an **On shift now** banner per venue (active shift = now within [starts,end)) and a per-order warning `Nobody is on shift for this venue` when an order sits at a venue with no one on shift (FR-044 acceptance: queued + warned). Active-shift rule in `lib/tasks.ts` `isShiftActive`/`staffOnShiftNow`. Unit tests `lib/tasks.test.ts`. Verified: guarded 404 signed out, 200 signed in, board banner renders. |
+| FR-045 | Manager creates checklists | **DONE** | Built 2026-12-20. New `checklists` + `checklist_items` tables + `/console/checklists` (`checklist.manage`): create a named checklist scoped to a venue with recurrence daily/once, add items with title + optional instructions. Daily instances are per-day by date (`checklist_completions.shift_date`, computed with the business timezone via `localDateFor`), so a new day shows a fresh unticked list and previous days are retained. Verified: a new date is a fresh instance (no unique clash). |
+| FR-046 | Staff complete tasks with timestamps | **DONE** | Built 2026-12-20. Staff screen `/console/tasks` (`task.complete`) shows today's checklist tasks with a tick control; `tickChecklistItemAction` records who (`staff_id` + `staff_name` snapshot) and when (`completed_at`) and shows "Ticked by NAME at TIME". A unique index `(checklist_item_id, shift_date)` + `decideTick` prevent a task being re-ticked, and only the staff member who ticked it can untick it (another gets `not_yours`). Note + photo columns exist (a task may carry them); the UI currently exposes the tick + who/when, not an upload. Unit tested (`decideTick`, `checklistDayState`). Verified: second tick same day refused (23505). |
+| FR-047 | Manager assigns a one-off task | **DONE** | Built 2026-12-20. New `tasks` table + a form on `/console/tasks` (`task.assign`) to assign a single task to one staff member with an optional due time. The assigned staff member sees it in their **My tasks** list (`tasksForStaff` + a query filtered to `assigned_to = me`); no one else does. Status can be marked done/reopened (`setTaskStatusAction`; only the assignee or a `task.assign` role). Unit tested. Verified: assigned task appears only for its assignee. |
 | NFR-002 | MFA for platform admins | **DONE** | Enforced at the database, not just the UI |
 | NFR-003 | Roles cannot escalate | **DONE** | Owner holds everything; non-owners grant only what they hold |
 

@@ -199,18 +199,20 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M4 — Staff, custom roles, venue scope, tasks
 
-- **Status:** parked
-- **Gaps (see gap-audit.md):** FR-044 shifts, FR-045 checklists, FR-046 tasks and
-  FR-047 one-off assignment are **not built at all** — no tables, no screens. No
-  password reset beyond Supabase's raw recovery link.
-- **Closed 2026-12-20:** FR-042 — venue assignment checkboxes on `/console/staff`
-  (`setMemberVenuesAction`), and venue-scope enforcement on the orders board,
-  take-order page and per-order actions via `lib/venue-scope.ts`.
+- **Status:** done
+- **Gaps (see gap-audit.md):** the requirements are done; the remaining limitation is
+  a staff **password reset beyond Supabase's raw recovery link** (not a numbered FR).
+- **Closed 2026-12-20:** FR-042 (venue assignments + scope enforcement), FR-044 (shifts
+  + on-shift banner/warning on the board), FR-045 (checklists), FR-046 (tick with who
+  and when, per-day, untick-own-only) and FR-047 (one-off tasks). New tables in
+  `20261227000000_m4_shifts_checklists_tasks.sql`; `lib/tasks.ts` helpers + `lib/tasks.test.ts`;
+  screens `/console/shifts`, `/console/checklists`, `/console/tasks`.
 - **Requirements:** FR-041, FR-042, FR-043, FR-044, FR-045, FR-046, FR-047,
   NFR-002, NFR-003
 - **Files:** `lib/permissions.ts`, `lib/policy.ts`, `lib/auth.ts`,
   `lib/rate-limit.ts`, `lib/mfa.ts`, `lib/console-context.ts`,
   `app/login/**`, `app/admin/**`, `app/console/**`, `proxy.ts`,
+  `lib/tasks.ts`, `lib/venue-scope.ts`,
   `supabase/migrations/*_m4_*.sql`, `scripts/create-platform-admin.mjs`,
   `tests/db/auth.test.ts`, `tests/db/console-signed-in.test.ts`
 - **Delivered so far:** permission catalogue with five presets; policy layer with

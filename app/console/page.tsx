@@ -158,6 +158,23 @@ export default async function ConsoleOverviewPage() {
       title: 'Staff',
       body: 'Invite staff and see who is in the business.',
     });
+    destinations.push({
+      href: '/console/shifts',
+      title: 'Shifts',
+      body: 'Who is on duty at each venue, and when.',
+    });
+  }
+  if (allows(actor, 'checklist.manage') || allows(actor, 'task.complete')) {
+    destinations.push({
+      href: '/console/checklists',
+      title: 'Checklists',
+      body: 'Daily and one-off checklists scoped to a venue.',
+    });
+    destinations.push({
+      href: '/console/tasks',
+      title: 'Tasks',
+      body: "Today's checklists and any one-off tasks assigned to you.",
+    });
   }
   if (canManageRoles) {
     destinations.push({

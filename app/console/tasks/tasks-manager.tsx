@@ -1,0 +1,295 @@
+'use client';
+
+/**
+ * Staff tasks screen (FR-046, FR-047).
+ *
+ * Two lists:
+ *   - Today's checklists: each task has a tick control; a done task shows who ticked
+ *     it and when. Only the person who ticked it can untick.
+ *   - My one-off tasks: tasks assigned to this staff member, with a due time.
+ *
+ * If the signed-in user can assign tasks, a small form assigns a new one-off task (the
+ * manager's view of the same screen).
+ */
+
+import { useActionState } from 'react';
+import {
+  createTaskAction,
+  setTaskStatusAction,
+  tickChecklistItemAction,
+} from './actions';
+import { initialTaskState } from './state';
+
+export interface TaskItemView {
+  readonly id: string;
+  readonly title: string;
+  readonly instructions: string | null;
+  readonly done: boolean;
+  readonly staffName: string | null;
+  readonly completedAt: string | null;
+}
+
+export interface ChecklistDayView {
+  readonly id: string;
+  readonly name: string;
+  readonly venueName: string;
+  readonly items: readonly TaskItemView[];
+}
+
+export interface OneOffTaskView {
+  readonly id: string;
+  readonly title: string;
+  readonly instructions: string | null;
+  readonly dueAt: string | null;
+  readonly status: 'open' | 'done';
+}
+
+export interface StaffOption {
+  readonly id: string;
+  readonly name: string;
+}
+
+export function TasksManager({
+  checklists,
+  myTasks,
+  assignable,
+  staff,
+  currentUserId,
+}: {
+  checklists: readonly ChecklistDayView[];
+  myTasks: readonly OneOffTaskView[];
+  assignable: boolean;
+  staff: readonly StaffOption[];
+  currentUserId: string;
+}) {
+  return (
+    <div style={{ display: 'grid', gap: '1.75rem' }}>
+      <section>
+        <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.125rem' }}>Today&apos;s checklists</h2>
+        {checklists.length === 0 ? (
+          <p style={{ fontSize: '0.875rem', color: '#64748b' }}>No checklists for today.</p>
+        ) : (
+          <div style={{ display: 'grid', gap: '0.75rem' }}>
+            {checklists.map((checklist) => (
+              <ChecklistDayCard key={checklist.id} checklist={checklist} currentUserId={currentUserId} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.125rem' }}>My tasks</h2>
+        {myTasks.length === 0 ? (
+          <p style={{ fontSize: '0.875rem', color: '#64748b' }}>No one-off tasks assigned to you.</p>
+        ) : (
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
+            {myTasks.map((task) => (
+              <OneOffTaskRow key={task.id} task={task} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {assignable && (
+        <section>
+          <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.125rem' }}>Assign a one-off task</h2>
+          <AssignTaskForm staff={staff} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ChecklistDayCard({
+  checklist,
+  currentUserId,
+}: {
+  checklist: ChecklistDayView;
+  currentUserId: string;
+}) {
+  const ticked = checklist.items.filter((item) => item.done).length;
+  return (
+    <section style={{ border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff', overflow: 'hidden' }}>
+      <header style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+        <h3 style={{ margin: 0, fontSize: '1rem' }}>
+          {checklist.name}
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: '#64748b' }}>
+            {checklist.venueName} · {ticked}/{checklist.items.length} done
+          </span>
+        </h3>
+      </header>
+      <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+        {checklist.items.map((item) => (
+          <ChecklistTaskRow key={item.id} item={item} currentUserId={currentUserId} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ChecklistTaskRow({ item, currentUserId }: { item: TaskItemView; currentUserId: string }) {
+  const [state, action, pending] = useActionState(tickChecklistItemAction, initialTaskState);
+  const isMine = item.done && item.staffName !== null;
+  const canUntick = !item.done || (item.done && isMine);
+
+  return (
+    <li style={{ padding: '0.625rem 1rem', borderTop: '1px solid #f1f5f9' }}>
+      <form action={action} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', flexWrap: 'wrap' }}>
+        <input type="hidden" name="itemId" value={item.id} />
+        <input type="hidden" name="tick" value={item.done ? 'false' : 'true'} />
+        <button
+          type="submit"
+          disabled={pending || (item.done && !canUntick)}
+          aria-pressed={item.done}
+          style={{
+            flex: '0 0 auto',
+            marginTop: 2,
+            minWidth: '1.5rem',
+            height: '1.5rem',
+            borderRadius: 5,
+            border: `1px solid ${item.done ? '#16a34a' : '#cbd5e1'}`,
+            background: item.done ? '#16a34a' : '#fff',
+            color: '#fff',
+            fontWeight: 700,
+            fontSize: '0.75rem',
+            cursor: pending ? 'not-allowed' : item.done && !canUntick ? 'not-allowed' : 'pointer',
+            opacity: item.done && !canUntick ? 0.6 : 1,
+          }}
+        >
+          {item.done ? '✓' : ''}
+        </button>
+        <div style={{ flex: 1, minWidth: '12rem' }}>
+          <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600, color: item.done ? '#166534' : '#0f172a' }}>
+            {item.title}
+          </p>
+          {item.instructions !== null && (
+            <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>{item.instructions}</p>
+          )}
+          {item.done && item.staffName !== null && (
+            <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: '#475569' }}>
+              Ticked by {item.staffName}
+              {item.completedAt !== null && ` at ${new Date(item.completedAt).toLocaleString()}`}
+            </p>
+          )}
+        </div>
+      </form>
+      {state.message !== null && (
+        <p role="status" style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}>
+          {state.message}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function OneOffTaskRow({ task }: { task: OneOffTaskView }) {
+  const [state, action, pending] = useActionState(setTaskStatusAction, initialTaskState);
+  const done = task.status === 'done';
+  return (
+    <li
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '0.75rem',
+        padding: '0.625rem 0.875rem',
+        border: '1px solid #e2e8f0',
+        borderRadius: 8,
+        background: '#fff',
+        flexWrap: 'wrap',
+      }}
+    >
+      <div>
+        <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600, color: done ? '#166534' : '#0f172a' }}>
+          {task.title}
+        </p>
+        {task.instructions !== null && (
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>{task.instructions}</p>
+        )}
+        {task.dueAt !== null && (
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+            Due {new Date(task.dueAt).toLocaleString()}
+          </p>
+        )}
+      </div>
+      <form action={action}>
+        <input type="hidden" name="taskId" value={task.id} />
+        <input type="hidden" name="done" value={done ? 'false' : 'true'} />
+        <button
+          type="submit"
+          disabled={pending}
+          style={{
+            padding: '0.25rem 0.6rem',
+            background: done ? '#fff' : '#16a34a',
+            color: done ? '#166534' : '#fff',
+            border: `1px solid ${done ? '#bbf7d0' : 'none'}`,
+            borderRadius: 5,
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            cursor: pending ? 'not-allowed' : 'pointer',
+          }}
+        >
+          {pending ? '…' : done ? 'Reopen' : 'Mark done'}
+        </button>
+      </form>
+      {state.message !== null && (
+        <p role="status" style={{ margin: 0, width: '100%', fontSize: '0.75rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}>
+          {state.message}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function AssignTaskForm({ staff }: { staff: readonly StaffOption[] }) {
+  const [state, action, pending] = useActionState(createTaskAction, initialTaskState);
+  if (staff.length === 0) {
+    return <p style={{ fontSize: '0.875rem', color: '#64748b' }}>Add staff before assigning tasks.</p>;
+  }
+  return (
+    <form action={action} style={{ display: 'grid', gap: '0.5rem', padding: '1rem', border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff', maxWidth: '32rem' }}>
+      <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
+        Title
+        <input name="title" required placeholder="Restock the wine fridge" style={inputStyle} />
+      </label>
+      <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
+        Instructions (optional)
+        <input name="instructions" style={inputStyle} />
+      </label>
+      <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
+        Assign to
+        <select name="assignedTo" required style={inputStyle}>
+          {staff.map((s) => (
+            <option key={s.id} value={s.id}>{s.name}</option>
+          ))}
+        </select>
+      </label>
+      <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
+        Due (optional)
+        <input name="dueAt" type="datetime-local" style={inputStyle} />
+      </label>
+      {state.message !== null && (
+        <p role="status" style={{ margin: 0, fontSize: '0.75rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}>
+          {state.message}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={pending}
+        style={{ justifySelf: 'start', padding: '0.4rem 0.9rem', background: pending ? '#94a3b8' : '#2563eb', color: '#fff', border: 'none', borderRadius: 6, fontSize: '0.875rem', fontWeight: 600, cursor: pending ? 'not-allowed' : 'pointer' }}
+      >
+        {pending ? 'Saving…' : 'Assign task'}
+      </button>
+    </form>
+  );
+}
+
+const inputStyle: React.CSSProperties = {
+  padding: '0.5rem 0.625rem',
+  border: '1px solid #cbd5e1',
+  borderRadius: 6,
+  fontSize: '0.875rem',
+  width: '100%',
+  boxSizing: 'border-box',
+  fontFamily: 'inherit',
+};

@@ -14,7 +14,8 @@ import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
 import { getServiceClient } from '@/lib/supabase';
 import { orderScopeFor, venueFilterFor } from '@/lib/venue-scope';
-import { OrderBoard, type BoardOrderView, type BoardSessionView } from './order-board';
+import { staffOnShiftNow } from '@/lib/tasks';
+import { OrderBoard, type BoardOrderView, type BoardSessionView, type BoardStaffing } from './order-board';
 
 export const dynamic = 'force-dynamic';
 
@@ -117,10 +118,49 @@ export default async function OrdersPage() {
     sessionsQuery.in('venue_id', [...venueFilter]);
   }
 
-  const [{ data: orderRows }, { data: sessionRows }] = await Promise.all([
+  const [{ data: orderRows }, { data: sessionRows }, { data: staffingRows }, { data: shiftRows }] = await Promise.all([
     ordersQuery.returns<OrderRow[]>(),
     sessionsQuery.returns<SessionRow[]>(),
+    supabase
+      .from('venues')
+      .select('id, name')
+      .eq('business_id', business.id)
+      .order('sort_order')
+      .returns<{ id: string; name: string }[]>(),
+    supabase
+      .from('shifts')
+      .select('venue_id, staff_id, starts_at, ends_at')
+      .eq('business_id', business.id)
+      .returns<{ venue_id: string; staff_id: string; starts_at: string; ends_at: string }[]>(),
   ]);
+
+  /*
+   * FR-044: who is on an active shift right now, per venue. Named by the member's
+   * display name, fetched once for the staff who are actually on shift.
+   */
+  const onShiftIds = new Set((shiftRows ?? []).map((row) => row.staff_id));
+  const nameById = new Map<string, string>();
+  if (onShiftIds.size > 0) {
+    const { data: memberRows } = await supabase
+      .from('business_members')
+      .select('user_id, display_name')
+      .eq('business_id', business.id)
+      .in('user_id', [...onShiftIds]);
+    for (const row of memberRows ?? []) {
+      if (row.user_id) nameById.set(row.user_id, row.display_name || row.user_id.slice(0, 8));
+    }
+  }
+  const now = new Date();
+  const staffing: BoardStaffing[] = (staffingRows ?? []).map((venue) => {
+    const forVenue = (shiftRows ?? [])
+      .filter((shift) => shift.venue_id === venue.id)
+      .map((shift) => ({ staffId: shift.staff_id, startsAt: shift.starts_at, endsAt: shift.ends_at }));
+    return {
+      venueId: venue.id,
+      venueName: venue.name,
+      onShift: staffOnShiftNow(forVenue, now).map((id) => nameById.get(id) ?? id.slice(0, 8)),
+    };
+  });
 
   const orderIds = (orderRows ?? []).map((row) => row.id);
 
@@ -152,6 +192,7 @@ export default async function OrdersPage() {
     customerPhone: row.customer_phone,
     servicePointLabel: row.service_points?.label ?? null,
     venueName: row.venues?.name ?? null,
+    venueId: row.venue_id,
     notes: row.notes,
     createdAt: row.created_at,
     items: (itemsByOrder.get(row.id) ?? []).map((item) => ({
@@ -236,6 +277,7 @@ export default async function OrdersPage() {
         orders={orders}
         sessions={sessions}
         paymentTiming={paymentTiming}
+        staffing={staffing}
         can={{
           recordCash: allows(actor, 'payment.record_cash'),
           closeSession: allows(actor, 'session.close'),

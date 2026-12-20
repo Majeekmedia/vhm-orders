@@ -36,6 +36,8 @@ export interface BoardOrderView {
   readonly customerPhone: string | null;
   readonly servicePointLabel: string | null;
   readonly venueName: string | null;
+  /** FR-044: which venue the order is for, to check who is on shift. */
+  readonly venueId: string | null;
   readonly notes: string;
   readonly createdAt: string;
   readonly items: readonly {
@@ -76,11 +78,19 @@ const NEXT_ACTION: Record<string, { action: string; label: string; permissionHin
   ready: { action: 'serve', label: 'Served', permissionHint: 'order.serve' },
 };
 
+export interface BoardStaffing {
+  readonly venueId: string;
+  readonly venueName: string;
+  /** Names of staff on an active shift for this venue right now (FR-044). */
+  readonly onShift: readonly string[];
+}
+
 export function OrderBoard({
   orders,
   sessions,
   paymentTiming,
   can,
+  staffing,
 }: {
   orders: readonly BoardOrderView[];
   sessions: readonly BoardSessionView[];
@@ -92,6 +102,8 @@ export function OrderBoard({
     /** FR-023: may this role take an order for a guest? */
     readonly takeOrder: boolean;
   };
+  /** FR-044: who is on shift now, per venue. */
+  staffing: readonly BoardStaffing[];
 }) {
   /*
    * Under `before_kitchen` an unpaid order is not kitchen work (FR-020a). It is shown in
@@ -118,8 +130,39 @@ export function OrderBoard({
     byStage.set(order.fulfilmentStatus, list);
   }
 
+  /* FR-044: a venue with nobody on shift still queues orders, but the board says so. */
+  const onShiftByVenue = new Map(staffing.map((entry) => [entry.venueId, entry]));
+  const staffingFor = (venueId: string | null): BoardStaffing | null =>
+    venueId === null ? null : onShiftByVenue.get(venueId) ?? null;
+
   return (
     <div style={{ display: 'grid', gap: '2rem' }}>
+      {staffing.length > 0 && (
+        <section aria-label="Who is on shift">
+          <h2 style={{ margin: '0 0 0.25rem', fontSize: '0.9375rem' }}>On shift now</h2>
+          <p style={{ margin: '0 0 0.375rem', fontSize: '0.75rem', color: '#94a3b8' }}>
+            Only staff on an active shift are shown; they are the people an order can be
+            assigned to.
+          </p>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {staffing.map((entry) => (
+              <li
+                key={entry.venueId}
+                style={{
+                  padding: '0.375rem 0.625rem',
+                  borderRadius: 8,
+                  border: `1px solid ${entry.onShift.length > 0 ? '#bbf7d0' : '#fde68a'}`,
+                  background: entry.onShift.length > 0 ? '#f0fdf4' : '#fffbeb',
+                  fontSize: '0.8125rem',
+                }}
+              >
+                <strong>{entry.venueName}:</strong>{' '}
+                {entry.onShift.length > 0 ? entry.onShift.join(', ') : 'nobody on shift'}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {awaitingPayment.length > 0 && (
         <section>
           <h2 style={{ margin: '0 0 0.125rem', fontSize: '0.9375rem' }}>
@@ -218,11 +261,14 @@ function OrderCard({
   order,
   canRecordCash,
   blockedByPayment = false,
+  nobodyOnShift = false,
 }: {
   order: BoardOrderView;
   canRecordCash: boolean;
   /** True when this business takes payment before the kitchen (FR-020a). */
   blockedByPayment?: boolean;
+  /** FR-044: true when the order's venue has nobody on shift. */
+  nobodyOnShift?: boolean;
 }) {
   const [state, action, pending] = useActionState(advanceOrderAction, initialBoardState);
   const next = NEXT_ACTION[order.fulfilmentStatus];
@@ -291,6 +337,23 @@ function OrderCard({
           }}
         >
           Order note: {order.notes}
+        </p>
+      )}
+
+      {nobodyOnShift && (
+        <p
+          role="status"
+          style={{
+            margin: '0.5rem 0 0',
+            padding: '0.375rem 0.5rem',
+            background: '#fef9c3',
+            border: '1px solid #fde68a',
+            borderRadius: 5,
+            fontSize: '0.75rem',
+            color: '#854d0e',
+          }}
+        >
+          Nobody is on shift for this venue. The order is queued and will not be missed.
         </p>
       )}
 
