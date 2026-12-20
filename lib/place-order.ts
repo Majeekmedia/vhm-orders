@@ -29,7 +29,7 @@
 import { getServiceClient } from './supabase';
 import { formatNaira } from './money';
 import { isWellFormedQrToken } from './venues';
-import { generateGuestToken, isWellFormedGuestToken } from './sessions';
+import { generateGuestToken, generateStatusToken, isWellFormedGuestToken } from './sessions';
 import {
   buildTickets,
   priceBasket,
@@ -82,6 +82,11 @@ export type PlaceOrderOutcome =
        * which browser will come back.
        */
       readonly guestToken: string;
+      /**
+       * Token for the customer order status page (FR-063). Returned so the confirmation
+       * screen can link to the status page; it is not proof for anything else.
+       */
+      readonly statusToken: string;
       /** True when these lines were appended to a bill that already existed. */
       readonly joined: boolean;
     }
@@ -96,13 +101,14 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
   if (request.idempotencyKey) {
     const { data: existing } = await supabase
       .from('orders')
-      .select('id, reference, total_kobo, guest_token')
+      .select('id, reference, total_kobo, guest_token, status_token')
       .eq('idempotency_key', request.idempotencyKey)
       .maybeSingle<{
         id: string;
         reference: string;
         total_kobo: number;
         guest_token: string | null;
+        status_token: string | null;
       }>();
 
     if (existing) {
@@ -119,6 +125,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
          * guest what a single tap would — including the ability to read their bill.
          */
         guestToken: existing.guest_token ?? '',
+        statusToken: existing.status_token ?? '',
         joined: false,
       };
     }
@@ -429,7 +436,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
 
     const { data: target } = await supabase
       .from('orders')
-      .select('id, reference, subtotal_kobo, discount_kobo, total_kobo, commissionable_kobo, tax_kobo, service_charge_kobo, service_fee_kobo, payment_status, fulfilment_status, business_id, service_point_id')
+      .select('id, reference, subtotal_kobo, discount_kobo, total_kobo, commissionable_kobo, tax_kobo, service_charge_kobo, service_fee_kobo, payment_status, fulfilment_status, business_id, service_point_id, status_token')
       .eq('guest_token', joinGuestToken)
       .eq('business_id', business.id)
       .maybeSingle<{
@@ -446,6 +453,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
         fulfilment_status: string;
         business_id: string;
         service_point_id: string | null;
+        status_token: string | null;
       }>();
 
     /*
@@ -523,6 +531,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
           totalFormatted: formatNaira(settled?.total_kobo ?? target.total_kobo),
           tickets: [],
           guestToken: joinGuestToken,
+          statusToken: target.status_token ?? '',
           joined: true,
         };
       }
@@ -619,12 +628,14 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
       totalFormatted: formatNaira(updated?.total_kobo ?? target.total_kobo),
       tickets: buildTickets(priced.lines),
       guestToken: joinGuestToken ?? '',
+      statusToken: target.status_token ?? '',
       joined: true,
     };
   }
 
   // ── Write ────────────────────────────────────────────────────────────────
   const guestToken = generateGuestToken();
+  const statusToken = generateStatusToken();
 
   const { data: order, error: orderError } = await supabase
     .from('orders')
@@ -634,6 +645,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
       service_point_id: servicePointId,
       order_session_id: sessionId,
       guest_token: guestToken,
+      status_token: statusToken,
       channel,
       fulfilment_status: 'new',
       payment_status: 'unpaid',
@@ -659,9 +671,9 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
     if (orderError?.code === '23505' && idempotencyKey) {
       const { data: winner } = await supabase
         .from('orders')
-        .select('id, reference, total_kobo')
+        .select('id, reference, total_kobo, status_token')
         .eq('idempotency_key', idempotencyKey)
-        .maybeSingle<{ id: string; reference: string; total_kobo: number }>();
+        .maybeSingle<{ id: string; reference: string; total_kobo: number; status_token: string | null }>();
 
       if (winner) {
         return {
@@ -673,6 +685,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
           totalFormatted: formatNaira(winner.total_kobo),
           tickets: [],
           guestToken: '',
+          statusToken: winner.status_token ?? '',
           joined: false,
         };
       }
@@ -762,6 +775,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
     totalFormatted: formatNaira(order.total_kobo),
     tickets,
     guestToken,
+    statusToken,
     joined: false,
   };
 }

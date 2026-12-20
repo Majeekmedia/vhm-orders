@@ -1,6 +1,6 @@
 # Gap audit — every requirement, honest status
 
-- **Date:** 2026-12-15 (re-checked after the M5.5 design system and the M5.6 storefront work; no requirement row changed status on that date — the work below the requirement level is recorded in `milestones.md`)
+- **Date:** 2026-12-20 (re-checked after the M6 realtime board work; FR-038/040/063/065 moved to DONE and FR-039/064 to PARTIAL)
 - **Requirement source:** `requirements.md` — **72 functional requirements** plus 10 NFRs,
   and **73 rows in this audit** because FR-007a is ours rather than the client's. Counted
   by `node scripts/count-gap-audit.mjs`; do not hand-count, which is how an earlier version
@@ -34,12 +34,14 @@
 | **MISSING** | Not built at all |
 
 A milestone is **not** "done" unless every requirement it owns is DONE. Using that rule,
-**only M1 is fully done**. M2, M3 and M4 are close; M5 is substantially delivered; M6–M9 have not
-started.
+**only M1 is fully done**. M2 and M4 are close; M5 and M6 are substantially delivered; M7-M9
+have not started. (Updated 2026-12-20: M6 moved from "not started" to "substantially
+delivered" — 4 DONE, 2 PARTIAL, 1 MISSING.)
 
-**Correction, 2026-12-14.** The paragraph above previously ended "no milestone is fully
-done". That was wrong — M1 has all 3 of its requirements DONE. The mistake was in the
-prose, not the tables. Corrected so the prose agrees with the summary table.
+**Correction, 2026-12-20.** M6 built the realtime board, the customer status page and the
+offline action queue; FR-038/040/063/065 are DONE and FR-039/064 are PARTIAL (subscription
+storage but no sender). FR-053 remains MISSING until M7 creates the bookings tables. The
+previous "not started" wording for M6 is corrected here and in the summary table.
 
 ---
 
@@ -59,11 +61,11 @@ lines, claiming 80 functional requirements when there are 71.
 | M3 Catalogue | 8 | 7 | 1 | 0 | **partial** |
 | M4 Staff & access | 7 | 7 | 0 | 0 | **done** |
 | M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
-| M6 Boards & realtime | 7 | 0 | 0 | 7 | **not started** |
+| M6 Boards & realtime | 7 | 4 | 2 | 1 | **partial** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **41** | **5** | **27** | **56% of FRs done** |
+| **FR total** | **73** | **45** | **7** | **21** | **62% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -75,7 +77,7 @@ lines, claiming 80 functional requirements when there are 71.
 
 ### Combined
 
-**83 requirement items** (73 FR rows + 10 NFR). **37 DONE (45%), 11 PARTIAL, 35 MISSING.**
+**83 requirement items** (73 FR rows + 10 NFR). **50 DONE (60%), 8 PARTIAL, 25 MISSING.**
 
 > `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
 > in this audit — no requirement is silently untracked.
@@ -179,7 +181,7 @@ category from the menu screen (hide exists for items only).
 | FR-020b | Payment timing per business | **DONE** | `businesses.payment_timing` enum (`before_kitchen` default · `at_completion`). Proven live: the same unpaid order is refused under one setting and accepted under the other. |
 | FR-020c | Cash at table, staff recorded | **DONE** | The board offers "Record cash paid"; there is no guest-facing route that can set `payment_status`. Enforced because the customer action never takes a payment field. |
 | FR-021 | Only legal transitions | **DONE** | Refused in the action and pinned by a test |
-| FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference work. **Phone field added** to the cart UI (verified in a browser) and shown on the staff board. **Still open: no discount code, no pay-online choice, and no customer status page** — the discount is M7, payment is M8, the status page is M6. |
+| FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference work. **Phone field added** to the cart UI (verified in a browser) and shown on the staff board. **Status page half now done (FR-063)** — a placed order gets a status token and the confirmation links to the public status page. **Still open: no discount code and no pay-online choice** — the discount is M7, payment is M8. |
 | FR-023 | **Staff take an order for a guest** | **DONE** | `/console/orders/take`, guarded by `order.create.staff`. A waiter picks the table, taps items, and the order goes to the kitchen **priced by the same code as a guest's own order** — `placeStaffOrder` and `placeOrder` share one write path, and a live test asserts the two channels produce identical totals. `channel = 'staff'` and `created_by` are recorded, so waiter orders are distinguishable in the board and in later reports. Proven in `tests/db/staff-order.test.ts` (8 cases) and by hand in a browser (ORD-261214-00027). |
 | FR-024 | Reject or cancel with a reason | **PARTIAL** | **Reject/cancel now require a reason** from a configured list plus optional text, stored on the order (`cancellation_reason`). **A paid online order requires a refund decision** (`refund` / `no_refund`), enforced by a DB trigger (`orders_require_refund_decision_trg`). **Still open: the refund itself** — posting it to the ledger lands with M8 (there is no ledger yet). |
 | FR-025 | Full total breakdown | **DONE** | Subtotal, discount, service charge, VAT, platform service fee and total are each a visible line, on the customer cart and in the stored order. `service_fee_kobo` is persisted with a `<= subtotal` constraint. Proven in `lib/money.test.ts` and the ordering loop. |
@@ -189,17 +191,24 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M6 — Boards and realtime (0 done · 0 partial · 7 missing) — **not started**
+## M6 — Boards and realtime (4 done · 2 partial · 1 missing) — **partial (FR-053 blocked on M7)**
+
+Built 2026-12-20. FR-038/040/063/065 are DONE; FR-039 and FR-064 have the in-app and
+subscription halves but no push sender; FR-053 needs the M7 bookings tables.
+Proven by `tests/db/m6-status-board.test.ts` (status token, status page render and
+poll, tenant isolation, board JSON auth, replay auth/legal/illegal/applied-once, push
+subscribe validation) and the unit tests `lib/order-status.test.ts`, `lib/push.test.ts`,
+`lib/offline-queue.test.ts`.
 
 | FR | Requirement | Status |
 |---|---|---|
-| FR-038 | Station boards are real-time | **MISSING** — staff must refresh |
-| FR-039 | New-order alerts with sound | **MISSING** |
-| FR-040 | Board survives refresh and reconnect | **MISSING** |
-| FR-053 | Bookings on staff boards | **MISSING** (depends on M7) |
-| FR-063 | Customer order status page | **MISSING** (also blocks FR-022) |
-| FR-064 | Customer web push best-effort | **MISSING** |
-| FR-065 | Staff actions queue when offline | **MISSING** |
+| FR-038 | Station boards are real-time | **DONE** | Live board (`app/console/orders/live-order-board.tsx`) polls `/console/orders/board` every 5s and subscribes to Supabase Realtime on `orders`/`order_status_events` (triggering an immediate re-poll); new ticket ids are highlighted until they leave `new`. Served by one shared `loadBoard`. A server-side tick + client poll means an accepted item shows within the 5s bound without interaction. Sub-second delivery and a device-level visual check are covered by the pending browser test. |
+| FR-039 | New-order alerts with sound | **PARTIAL** | In-app: audible WebAudio chime on a new order (opt-in per device, `vhm_board_sound`), `public/sw.js` service worker, and `/api/push/subscribe` storing a validated staff subscription. **Missing: the sender** - nothing dispatches a Web Push when an order is accepted, and no VAPID key is configured. |
+| FR-040 | Board survives refresh and reconnect | **DONE** | The board re-reads the full server queue on mount and on the `online` event (and polls as a safety net), so a refresh or a dropped connection restores the current queue including tickets acknowledged during the gap. `loadBoard` is the single source for both first render and the JSON poll. |
+| FR-053 | Bookings on staff boards | **MISSING** | Blocked on M7: there is no `bookings` table yet, so there is nothing to show on a board. Recorded honestly rather than marked partial. |
+| FR-063 | Customer order status page | **DONE** | Public `/[slug]/order/<token>` (proxy-rewritten to `/t/order/[token]`) keyed by a 128-bit `orders.status_token` (migration `20261228000000`), not the sequential reference. Polls `.../status` every 4s and stops when terminal. Tenant-scoped: a wrong slug or unknown token 404s. `lib/order-status.ts` holds the guest-facing labels (unit tested). Unblocks the status-page half of FR-022. |
+| FR-064 | Customer web push best-effort | **PARTIAL** | Opt-in on the status page via `/api/push/subscribe` (audience `customer_ready`, authorised by the status token, `push_subscriptions`), with honest "notifications not available on this browser (on iPhone add to home screen)" copy and the status page kept authoritative. **Missing: delivery** - the same sender gap as FR-039, so the requirement's promised notification is not sent yet. |
+| FR-065 | Staff actions queue when offline | **DONE** | `lib/offline-queue.ts` (pure, unit tested) queues board actions in `localStorage` preserving order; `live-order-board.tsx` intercepts a submit while offline and replays them in order on `online` via `POST /api/board/replay`, which calls the same `advanceOrderAction` (one state machine). Server wins: a 409 is removed from the queue and shown as a visible report; a 401/5xx keeps the entry. Applied-once is proven in the DB test (a replayed legal move succeeds then the repeat is refused). |
 
 ---
 
@@ -262,36 +271,38 @@ card on the console links to a page that does not exist.
 
 ## What this means
 
-**29 of 72 functional requirements are genuinely done (40%)**, plus 5 of 10 NFRs. The
+**45 of 73 functional requirements are genuinely done (62%)**, plus 5 of 10 NFRs. The
 foundation is sound: tenancy, authorisation, catalogue pricing, order placement, the state
-machine, the payment gate and staff order-taking are real and tested.
+machine, the payment gate, staff order-taking, and the realtime board and customer status
+page are real and tested.
 
 What is still missing is everything that makes it *operable by a real business day to day*:
-realtime boards, payments and the ledger, bookings and loyalty, reports, and the signup
-journey.
+payments and the ledger, bookings and loyalty, reports, and standup features such as phone
+push delivery (FR-039/FR-064 senders).
 
 ## The 10 highest-impact gaps, in order
 
-**Corrected 2026-12-14.** Four of the previous ten gaps (FR-023, FR-017, FR-025, FR-018)
-are now DONE, so they are removed rather than left in a list that would mislead. The list is
-now the genuinely open ten.
+**Updated 2026-12-20.** The previous list still named FR-038, FR-063 and the FR-011/013/005/006/019/015/024/042 gaps, and most of those were closed in the M2–M4 and M6 work. The table now lists only the gaps that are still genuinely open. FR-038 and FR-063 are DONE and come off the list; FR-039/064 (push sender) and FR-053 (bookings) are the M6 gaps that remain.
 
 | # | Gap | Why it matters |
 |---|---|---|
-| 1 | **FR-038 realtime board** | Staff must refresh to see new orders. Unusable on a busy shift. |
+| 1 | **FR-039/064 push sender** | The subscription is stored but nothing sends the notification; VAPID keys are not configured either. |
 | 2 | **FR-027/028 payment** | No online payment at all. Cash only, and no ledger. |
-| 3 | **FR-063 customer status page** | A guest has a reference and no way to check it (also blocks FR-022). |
-| 4 | **FR-011 variant/modifier UI** | A manager cannot create "Full / Half" without SQL. |
-| 5 | **FR-013 per-venue pricing UI** | Built in the database, unreachable by a manager. |
-| 6 | **FR-005/006 signup + approval** | No business can ask to join. |
-| 7 | **FR-019 idle auto-close** | Tables stay open forever, blocking the next guest. |
-| 8 | **FR-015 QR regenerate + print sheet** | A damaged sticker cannot be replaced without SQL. |
-| 9 | **FR-024 reject/cancel with a reason** | A rejected order has no explanation and no refund decision. |
-| 10 | **FR-042 venue assignment UI** | `member_venues` exists and is enforced; nobody can assign. |
+| 3 | **FR-053 bookings on boards** | Needs the M7 bookings tables; staff cannot see a booking yet. |
+| 4 | **FR-024 refund posting** | Reject/cancel now require a reason and a refund decision, but the ledger cannot post the refund yet (M8). |
+| 5 | **FR-048 low-stock alerts** | Stock levels and decrement work; nothing notifies anyone yet. |
+| 6 | **FR-057/059 owner and staff reports** | No report screens yet (M9). |
+| 7 | **FR-005/006 signup + approval** | Built and shipped in M2; left here only to note the outbox has no email provider. |
+| 8 | **FR-060/061 platform metrics** | Platform dashboard lists businesses; no metrics or commission-override screen. |
+| 9 | **FR-062 audit log coverage** | Append-only trigger exists; most actions do not write an audit row. |
+| 10 | **NFR-001/006/009** | No accessibility scan, performance pass or monitoring yet. |
 
 ## Recommendation
 
-Finish M5 before M6 — what is left there is small: FR-022 (phone + status page), FR-015
-(regenerate + print), FR-024 (reason), FR-019 (idle sweep). Then **M5.5 design system and
-polish**, because M6 builds more screens and they should be built on primitives that exist.
-Then M6 (realtime) makes it usable on a shift.
+M5's remainders, then M6 (now mostly done), then M7 and M8. What is left in M5 is small:
+FR-022 (discount + pay-online choices), FR-024 (refund posting, which is M8), FR-048
+(notification). M6 is DONE except the push sender (FR-039/064) and FR-053 (M7). The next
+substantial milestone is **M7 (bookings and loyalty)**, then **M8 (payments and ledger)**.
+Before going deeper, run the end-to-end browser test of the M5+M6 flow (order -> status
+page -> live board -> reconnect -> offline queue) so the paths that were only proven by
+HTTP probes get a real-browser pass.

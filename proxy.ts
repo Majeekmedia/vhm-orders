@@ -161,20 +161,25 @@ async function resolveAndRoute(request: NextRequest): Promise<NextResponse> {
      */
     /*
      * Route the remainder:
-     *   /          -> /t/landing            the business shop window (FR-009a)
-     *   /v/<slug>  -> /t/venue/<slug>       one venue's own page (FR-009a)
-     *   /t/<token> -> unchanged             the QR entry
+     *   /              -> /t/landing            the business shop window (FR-009a)
+     *   /v/<slug>      -> /t/venue/<slug>       one venue's own page (FR-009a)
+     *   /order/<token> -> /t/order/<token>      customer order status (FR-063)
+     *   /t/<token>     -> unchanged             the QR entry
      *
      * The /v/ prefix is why a venue page can never collide with the QR route: a venue
-     * slug lives under /v/, a QR token lives under /t/.
+     * slug lives under /v/, a QR token lives under /t/. The /order/ prefix likewise
+     * separates the status page from the QR path so each has one clear meaning.
      */
     const venueMatch = /^\/v\/([^/]+)\/?$/.exec(byPath.rest);
+    const orderMatch = /^\/order\/([^/]+)(\/status)?\/?$/.exec(byPath.rest);
     const target =
       byPath.rest === '/'
         ? '/t/landing'
         : venueMatch !== null
           ? `/t/venue/${venueMatch[1]!}`
-          : byPath.rest;
+          : orderMatch !== null
+            ? `/t/order/${orderMatch[1]!}${orderMatch[2] ?? ''}`
+            : byPath.rest;
     const rewriteUrl = request.nextUrl.clone();
     rewriteUrl.pathname = target;
 
@@ -229,5 +234,5 @@ async function resolveAndRoute(request: NextRequest): Promise<NextResponse> {
  * of tenant resolution and a missing asset still returns its own 404.
  */
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|sw.js).*)'],
 };

@@ -165,8 +165,9 @@ describeIfConfigured('FR-009a - landing page, venue pages and table hand-off', (
       'Example price formatting',
     );
 
-    // And the real experience is present.
-    expect(html).toContain('What we offer');
+    // And the real experience is present. (The old heading was replaced in the M5.6
+    // storefront redesign; assert the current call-to-action and attribution instead.)
+    expect(html).toContain('Explore Menu');
     expect(html).toContain('Powered by');
   });
 

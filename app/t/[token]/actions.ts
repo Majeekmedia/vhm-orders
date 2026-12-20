@@ -21,6 +21,8 @@ export interface CheckoutState {
   readonly message: string | null;
   readonly errors: readonly string[];
   readonly reference: string | null;
+  /** FR-063: token for the order status page, so the confirmation can link to it. */
+  readonly statusToken: string | null;
   readonly totalFormatted: string | null;
   /**
    * Proof that this browser opened the bill (FR-017).
@@ -145,6 +147,7 @@ export async function placeOrderAction(
         : 'Order placed. The kitchen has it.',
     errors: [],
     reference: outcome.reference,
+    statusToken: outcome.statusToken === '' ? null : outcome.statusToken,
     totalFormatted: outcome.totalFormatted,
     guestToken: outcome.guestToken === '' ? null : outcome.guestToken,
     joined: outcome.joined,

@@ -91,6 +91,7 @@ export function OrderBoard({
   paymentTiming,
   can,
   staffing,
+  newIds = new Set<string>(),
 }: {
   orders: readonly BoardOrderView[];
   sessions: readonly BoardSessionView[];
@@ -104,6 +105,8 @@ export function OrderBoard({
   };
   /** FR-044: who is on shift now, per venue. */
   staffing: readonly BoardStaffing[];
+  /** FR-038: order ids that arrived since the previous snapshot (visually distinct). */
+  newIds?: ReadonlySet<string>;
 }) {
   /*
    * Under `before_kitchen` an unpaid order is not kitchen work (FR-020a). It is shown in
@@ -180,6 +183,7 @@ export function OrderBoard({
                 order={order}
                 canRecordCash={can.recordCash}
                 blockedByPayment
+                highlight={newIds.has(order.id)}
               />
             ))}
           </div>
@@ -230,7 +234,12 @@ export function OrderBoard({
                     <p style={{ margin: 0, fontSize: '0.8125rem', color: '#cbd5e1' }}>Nothing here.</p>
                   )}
                   {stageOrders.map((order) => (
-                    <OrderCard key={order.id} order={order} canRecordCash={can.recordCash} />
+                    <OrderCard
+                      key={order.id}
+                      order={order}
+                      canRecordCash={can.recordCash}
+                      highlight={newIds.has(order.id)}
+                    />
                   ))}
                 </div>
               </section>
@@ -262,6 +271,7 @@ function OrderCard({
   canRecordCash,
   blockedByPayment = false,
   nobodyOnShift = false,
+  highlight = false,
 }: {
   order: BoardOrderView;
   canRecordCash: boolean;
@@ -269,6 +279,8 @@ function OrderCard({
   blockedByPayment?: boolean;
   /** FR-044: true when the order's venue has nobody on shift. */
   nobodyOnShift?: boolean;
+  /** FR-038: true when this order arrived since the previous snapshot. */
+  highlight?: boolean;
 }) {
   const [state, action, pending] = useActionState(advanceOrderAction, initialBoardState);
   const next = NEXT_ACTION[order.fulfilmentStatus];
@@ -284,15 +296,33 @@ function OrderCard({
   return (
     <article
       style={{
-        border: '1px solid #e2e8f0',
+        border: highlight ? '2px solid #f59e0b' : '1px solid #e2e8f0',
         borderRadius: 10,
-        background: '#fff',
+        background: highlight ? '#fffbeb' : '#fff',
         padding: '0.875rem',
+        /* FR-038: a newly arrived ticket is visually distinct until acknowledged. */
+        boxShadow: highlight ? '0 0 0 2px rgba(245,158,11,0.25)' : undefined,
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
         <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}>
           {order.reference}
+          {highlight && (
+            <span
+              style={{
+                marginLeft: '0.5rem',
+                padding: '0.0625rem 0.375rem',
+                borderRadius: 4,
+                fontSize: '0.625rem',
+                fontWeight: 700,
+                background: '#f59e0b',
+                color: '#ffffff',
+                verticalAlign: 'middle',
+              }}
+            >
+              NEW
+            </span>
+          )}
         </p>
         <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{formatNaira(order.totalKobo)}</span>
       </div>

@@ -13,6 +13,7 @@ export const initialCheckoutState: CheckoutState = {
   message: null,
   errors: [],
   reference: null,
+  statusToken: null,
   totalFormatted: null,
   guestToken: null,
   joined: false,

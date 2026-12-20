@@ -127,6 +127,21 @@ export function isWellFormedGuestToken(token: string): boolean {
   return /^[0-9a-f]{32}$/.test(token);
 }
 
+/**
+ * A fresh status token for the customer order status page (FR-063).
+ *
+ * The public reference is deliberately short and sequential, so possession of it alone
+ * cannot authorise reading an order's status. This token is 128 bits of randomness; the
+ * status URL carries it and the page authorises on the token plus the tenant.
+ */
+export function generateStatusToken(): string {
+  return randomBytes(16).toString('hex');
+}
+
+export function isWellFormedStatusToken(token: string): boolean {
+  return /^[0-9a-f]{32}$/.test(token);
+}
+
 export interface JoinableOrderSummary {
   readonly reference: string;
   readonly lines: readonly {

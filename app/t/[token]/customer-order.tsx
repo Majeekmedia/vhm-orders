@@ -499,6 +499,29 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--sf-text-muted)' }}>
             Quote this reference if you need to ask a member of staff about your order.
           </p>
+          {state.statusToken !== null && (
+            <a
+              href={`/${slug}/order/${state.statusToken}`}
+              className="sf-focus"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '2.75rem',
+                marginTop: '1rem',
+                padding: '0 1.5rem',
+                borderRadius: '999px',
+                background: 'var(--sf-surface)',
+                color: 'var(--sf-text)',
+                border: '1px solid var(--sf-border)',
+                textDecoration: 'none',
+                fontSize: '0.9375rem',
+                fontWeight: 700,
+              }}
+            >
+              Track your order
+            </a>
+          )}
           {/*
             A full reload rather than router state, because the confirmation replaced the
             menu. Reloading picks up the bill this browser now holds, so a second round is
