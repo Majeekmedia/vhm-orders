@@ -77,6 +77,7 @@ export default async function ScanPage({ params }: { params: Promise<{ token: st
         openingHours: menu.openingHours,
         contactPhone: menu.contactPhone,
         socialLinks: menu.socialLinks,
+        menuLayout: menu.menuLayout,
         orderable: menu.orderable,
         closedReason: menu.closedReason,
         categories: menu.categories,

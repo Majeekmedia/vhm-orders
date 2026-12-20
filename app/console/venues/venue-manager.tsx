@@ -13,11 +13,13 @@
  */
 
 import { useActionState, useState } from 'react';
+import { LAYOUT_LABELS, MENU_LAYOUTS, type MenuLayout } from '@/lib/branding';
 import { VENUE_KIND_LABELS, KIND_LABELS, SERVICE_POINT_KINDS, type ServicePointKind, type VenueKind } from '@/lib/venues';
 import {
   createServicePointAction,
   createVenueAction,
   regenerateQrAction,
+  setVenueLayoutAction,
   toggleServicePointAction,
 } from './actions';
 import { initialVenueState } from './state';
@@ -41,6 +43,10 @@ export interface VenueView {
   readonly slug: string | null;
   readonly description: string;
   readonly coverImageUrl: string | null;
+  /** FR-008: this venue's explicit menu layout override, or null when it inherits. */
+  readonly layoutOverride: MenuLayout | null;
+  /** FR-008: the layout customers see here (override or the business's choice). */
+  readonly effectiveLayout: MenuLayout;
   readonly points: readonly ServicePointView[];
 }
 
@@ -82,6 +88,64 @@ export function VenueManager({ venues }: { venues: readonly VenueView[] }) {
         venues.map((venue) => <VenueCard key={venue.id} venue={venue} />)
       )}
     </div>
+  );
+}
+
+/**
+ * Set this venue's menu layout (FR-008).
+ *
+ * FR-008: the layout is set at business level with an optional per-venue override.
+ * "Use the business setting" removes the override; picking a layout stores one. Only
+ * the venue's own customers see the difference.
+ */
+function VenueLayoutControl({ venue }: { venue: VenueView }) {
+  const [state, action, pending] = useActionState(setVenueLayoutAction, initialVenueState);
+
+  return (
+    <form action={action} style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+      <input type="hidden" name="venueId" value={venue.id} />
+      <label
+        htmlFor={`layout-${venue.id}`}
+        style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}
+      >
+        Menu layout
+      </label>
+      <select
+        id={`layout-${venue.id}`}
+        name="menuLayout"
+        defaultValue={venue.layoutOverride ?? ''}
+        onChange={(event) => event.currentTarget.form?.requestSubmit()}
+        style={{
+          padding: '0.25rem 0.375rem',
+          border: '1px solid #cbd5e1',
+          borderRadius: 5,
+          fontSize: '0.75rem',
+          background: '#fff',
+          color: '#0f172a',
+          fontFamily: 'inherit',
+        }}
+      >
+        <option value="">Use business setting ({venue.effectiveLayout})</option>
+        {MENU_LAYOUTS.map((layout) => (
+          <option key={layout} value={layout}>
+            {layout} - {LAYOUT_LABELS[layout].split(' - ')[0]}
+          </option>
+        ))}
+      </select>
+      {pending && <span style={{ fontSize: '0.6875rem', color: '#64748b' }}>saving…</span>}
+      {state.message !== null && (
+        <span
+          role="status"
+          style={{
+            fontSize: '0.6875rem',
+            color: state.status === 'error' ? '#991b1b' : '#166534',
+            maxWidth: '12rem',
+          }}
+        >
+          {state.message}
+        </span>
+      )}
+    </form>
   );
 }
 
@@ -173,9 +237,12 @@ function VenueCard({ venue }: { venue: VenueView }) {
             </p>
           )}
         </div>
-        <button type="button" onClick={() => setAdding((value) => !value)} style={secondaryButtonStyle}>
-          {adding ? 'Cancel' : 'Add table / room'}
-        </button>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <VenueLayoutControl venue={venue} />
+          <button type="button" onClick={() => setAdding((value) => !value)} style={secondaryButtonStyle}>
+            {adding ? 'Cancel' : 'Add table / room'}
+          </button>
+        </div>
       </header>
 
       {adding && <NewServicePointForm venueId={venue.id} onDone={() => setAdding(false)} />}

@@ -22,6 +22,7 @@ import { getServiceClient } from './supabase';
 import { findJoinableBill } from './sessions';
 import { buildCategoryTree, pruneEmptyCategories } from './menu-tree';
 import { readPublishedTheme } from './published-branding';
+import { readBranding, resolveMenuLayout } from './branding';
 import {
   isAbsentFromCustomerMenu,
   resolveAvailability,
@@ -88,6 +89,8 @@ export interface CustomerMenu {
   readonly tagline: string;
   readonly primaryColor: string;
   readonly secondaryColor: string;
+  /** FR-008: the layout the business chose, or this venue's override when set. */
+  readonly menuLayout: 'grid' | 'list' | 'gallery';
   /** FR-007 content fields. Empty/null when the owner has not set them. */
   readonly aboutText: string;
   readonly openingHours: string;
@@ -137,7 +140,13 @@ interface ServicePointRow {
   kind: string;
   status: string;
   venue_id: string;
-  venues: { id: string; name: string; is_active: boolean } | null;
+  venues: {
+    id: string;
+    name: string;
+    is_active: boolean;
+    /** FR-008: optional per-venue theme override (may carry menuLayout). */
+    theme_override: Record<string, unknown> | null;
+  } | null;
 }
 
 /**
@@ -176,7 +185,7 @@ export async function loadMenuForServicePoint(
 
   const { data: point } = await supabase
     .from('service_points')
-    .select('id, label, kind, status, venue_id, venues ( id, name, is_active )')
+    .select('id, label, kind, status, venue_id, venues ( id, name, is_active, theme_override )')
     .eq('qr_token', qrToken)
     .eq('business_id', business.id)
     .maybeSingle<ServicePointRow>();
@@ -187,6 +196,13 @@ export async function loadMenuForServicePoint(
 
   const branding = business.published_branding ?? business.branding ?? {};
   const content = readPublishedTheme(branding);
+  /*
+   * FR-008: the business-level layout, with the venue's optional override applied.
+   * The business value comes from the published theme, so an unpublished draft does
+   * not change the customer site.
+   */
+  const businessLayout = readBranding(branding).menuLayout;
+  const menuLayout = resolveMenuLayout(businessLayout, point.venues?.theme_override ?? null);
   const readColour = (key: string, fallback: string): string => {
     const value = branding[key];
     return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
@@ -228,6 +244,7 @@ export async function loadMenuForServicePoint(
     tagline: typeof branding['tagline'] === 'string' ? branding['tagline'] : '',
     primaryColor: readColour('primaryColor', '#0f172a'),
     secondaryColor: readColour('secondaryColor', '#334155'),
+    menuLayout,
     aboutText: content.aboutText,
     openingHours: content.openingHours,
     contactPhone: content.contactPhone,

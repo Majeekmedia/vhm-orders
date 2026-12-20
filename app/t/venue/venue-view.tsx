@@ -182,13 +182,7 @@ export function VenueView({ page }: { page: VenuePage }) {
                 heading, so nothing is hidden behind a heading with no dishes under it.
               */}
               {category.items.length > 0 && (
-                <ul
-                  style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}
-                >
-                  {category.items.map((item) => (
-                    <VenueDish key={item.id} item={item} />
-                  ))}
-                </ul>
+                <VenueDishList items={category.items} layout={page.menuLayout} />
               )}
 
               {(category.children ?? []).map((child) => (
@@ -205,13 +199,7 @@ export function VenueView({ page }: { page: VenuePage }) {
                   >
                     {child.name}
                   </h4>
-                  <ul
-                    style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}
-                  >
-                    {child.items.map((item) => (
-                      <VenueDish key={item.id} item={item} />
-                    ))}
-                  </ul>
+                  <VenueDishList items={child.items} layout={page.menuLayout} />
                 </div>
               ))}
             </section>
@@ -250,6 +238,211 @@ export function VenueView({ page }: { page: VenuePage }) {
         Powered by <strong>Village Headmaster</strong>
       </footer>
     </main>
+  );
+}
+
+/**
+ * Renders one list of dishes in the FR-008 layout the venue resolved to (the
+ * business's choice, or this venue's override).
+ *
+ * List is the row layout this page always had. Grid is two columns of photo tiles,
+ * and gallery is a single column of large 4:3 photo cards. The three are visibly
+ * different on purpose: FR-008 asks for three layouts, not one layout with a name.
+ */
+function VenueDishList({
+  items,
+  layout,
+}: {
+  items: readonly CustomerMenuItem[];
+  layout: 'grid' | 'list' | 'gallery';
+}) {
+  if (layout === 'gallery') {
+    return (
+      <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.875rem' }}>
+        {items.map((item) => (
+          <VenueGalleryDish key={item.id} item={item} />
+        ))}
+      </ul>
+    );
+  }
+
+  if (layout === 'grid') {
+    return (
+      <ul
+        style={{
+          margin: 0,
+          padding: 0,
+          listStyle: 'none',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: '0.625rem',
+        }}
+      >
+        {items.map((item) => (
+          <VenueGridDish key={item.id} item={item} />
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.625rem' }}>
+      {items.map((item) => (
+        <VenueDish key={item.id} item={item} />
+      ))}
+    </ul>
+  );
+}
+
+/** The grid tile on the venue page: a short 16:9 photo, name and price. */
+function VenueGridDish({ item }: { item: CustomerMenuItem }) {
+  const unavailable = item.priceKobo === null;
+
+  return (
+    <li
+      style={{
+        display: 'grid',
+        gap: '0.25rem',
+        padding: '0.375rem 0.375rem 0.5rem',
+        background: 'var(--sf-surface)',
+        border: '1px solid var(--sf-border)',
+        borderRadius: '0.875rem',
+        opacity: unavailable ? 0.6 : 1,
+      }}
+    >
+      <div
+        aria-hidden="true"
+        style={{
+          width: '100%',
+          aspectRatio: '16 / 9',
+          borderRadius: '0.625rem',
+          overflow: 'hidden',
+          background: 'var(--sf-chip)',
+          display: 'grid',
+          placeItems: 'center',
+        }}
+      >
+        {item.imageUrl !== null ? (
+          <img
+            src={item.imageUrl}
+            alt=""
+            width={360}
+            height={203}
+            loading="lazy"
+            decoding="async"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+        ) : (
+          <span
+            style={{
+              fontFamily: 'var(--font-display), Georgia, serif',
+              fontSize: '1.5rem',
+              fontWeight: 700,
+              color: 'var(--sf-primary)',
+            }}
+          >
+            {(item.name[0] ?? '').toUpperCase()}
+          </span>
+        )}
+      </div>
+      <p style={{ margin: 0, fontSize: '0.8125rem', fontWeight: 700, lineHeight: 1.25 }}>
+        {item.name}
+      </p>
+      <p
+        style={{
+          margin: 0,
+          fontSize: '0.8125rem',
+          fontWeight: 700,
+          color: 'var(--sf-accent)',
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}
+      </p>
+    </li>
+  );
+}
+
+/** The gallery card on the venue page: one large 4:3 photo, name, description, price. */
+function VenueGalleryDish({ item }: { item: CustomerMenuItem }) {
+  const unavailable = item.priceKobo === null;
+
+  return (
+    <li
+      style={{
+        display: 'grid',
+        gap: '0.375rem',
+        padding: '0.5rem 0.5rem 0.625rem',
+        background: 'var(--sf-surface)',
+        border: '1px solid var(--sf-border)',
+        borderRadius: '1rem',
+        opacity: unavailable ? 0.6 : 1,
+      }}
+    >
+      <div
+        aria-hidden="true"
+        style={{
+          width: '100%',
+          aspectRatio: '4 / 3',
+          borderRadius: '0.75rem',
+          overflow: 'hidden',
+          background: 'var(--sf-chip)',
+          display: 'grid',
+          placeItems: 'center',
+        }}
+      >
+        {item.imageUrl !== null ? (
+          <img
+            src={item.imageUrl}
+            alt=""
+            width={480}
+            height={360}
+            loading="lazy"
+            decoding="async"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+        ) : (
+          <span
+            style={{
+              fontFamily: 'var(--font-display), Georgia, serif',
+              fontSize: '2.25rem',
+              fontWeight: 700,
+              color: 'var(--sf-primary)',
+            }}
+          >
+            {(item.name[0] ?? '').toUpperCase()}
+          </span>
+        )}
+      </div>
+      <p style={{ margin: 0, fontSize: '1rem', fontWeight: 700, padding: '0 0.125rem' }}>
+        {item.name}
+      </p>
+      {item.description !== '' && (
+        <p
+          style={{
+            margin: 0,
+            fontSize: '0.8125rem',
+            lineHeight: 1.45,
+            color: 'var(--sf-text-muted)',
+            padding: '0 0.125rem',
+          }}
+        >
+          {item.description}
+        </p>
+      )}
+      <p
+        style={{
+          margin: 0,
+          fontSize: '1rem',
+          fontWeight: 700,
+          color: 'var(--sf-accent)',
+          fontVariantNumeric: 'tabular-nums',
+          padding: '0 0.125rem',
+        }}
+      >
+        {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}
+      </p>
+    </li>
   );
 }
 

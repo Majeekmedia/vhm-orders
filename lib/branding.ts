@@ -27,15 +27,52 @@
 
 import { isValidPhoneNumber } from './phone';
 
-/** The three layouts an owner may choose between (FR-008). */
-export const MENU_LAYOUTS = ['grid', 'list', 'featured'] as const;
+/**
+ * The three menu layouts an owner chooses between (FR-008): grid, list or gallery.
+ *
+ * The requirement names them exactly: "Grid, list or gallery". `featured` was an
+ * earlier name for the gallery layout and is still read from stored rows (see
+ * `normaliseLayout`) so a theme saved before the rename keeps rendering correctly.
+ */
+export const MENU_LAYOUTS = ['grid', 'list', 'gallery'] as const;
 export type MenuLayout = (typeof MENU_LAYOUTS)[number];
 
 export const LAYOUT_LABELS: Record<MenuLayout, string> = {
-  grid: 'Grid — image tiles, best for restaurants with photos',
-  list: 'List — compact rows, best for long menus and bars',
-  featured: 'Featured — large hero item, then a list',
+  grid: 'Grid - image tiles in two columns, best for menus with photos',
+  list: 'List - compact rows with names and prices, best for long menus and bars',
+  gallery: 'Gallery - a large photo card of each dish, one after another',
 };
+
+/**
+ * Normalise a stored layout value to one of the three current names.
+ *
+ * `featured` was the old name of the gallery layout; a row written before the rename
+ * maps forward rather than silently falling back to the default. Anything else is
+ * not a layout and returns null, so the caller decides whether to use its own default.
+ */
+export function normaliseLayout(value: unknown): MenuLayout | null {
+  if (value === 'featured') return 'gallery';
+  return typeof value === 'string' && (MENU_LAYOUTS as readonly string[]).includes(value)
+    ? (value as MenuLayout)
+    : null;
+}
+
+/**
+ * The layout a customer actually sees for one venue (FR-008).
+ *
+ * FR-008: the layout is "set at business level with optional per-venue override". A
+ * venue's `theme_override` blob may carry a `menuLayout`; when it names a real layout it
+ * wins, otherwise the business setting applies. An unknown or missing override is
+ * ignored rather than breaking the theme - the business-level setting is always a
+ * valid answer.
+ */
+export function resolveMenuLayout(
+  businessLayout: MenuLayout,
+  venueOverride: Record<string, unknown> | null | undefined,
+): MenuLayout {
+  const override = normaliseLayout(venueOverride?.['menuLayout']);
+  return override ?? businessLayout;
+}
 
 export interface BrandingDraft {
   readonly primaryColor: string;
@@ -156,9 +193,7 @@ export function readBranding(raw: Record<string, unknown> | null | undefined): B
       : DEFAULT_BRANDING.secondaryColor,
     tagline: asString(raw['tagline']).slice(0, TAGLINE_MAX),
     logoUrl: isSafeLogoUrl(logo) ? logo : null,
-    menuLayout: (MENU_LAYOUTS as readonly string[]).includes(layout)
-      ? (layout as MenuLayout)
-      : DEFAULT_BRANDING.menuLayout,
+    menuLayout: normaliseLayout(raw['menuLayout']) ?? DEFAULT_BRANDING.menuLayout,
     coverImageUrl: isSafeLogoUrl(cover) ? cover : null,
     coverImageUrls: coverList,
     aboutText: asString(raw['aboutText']).slice(0, ABOUT_TEXT_MAX),
@@ -270,8 +305,8 @@ export function validateBranding(
   if (logo.length > LOGO_URL_MAX) {
     errors['logoUrl'] = `Logo address must be ${LOGO_URL_MAX} characters or fewer.`;
   }
-  if (layout !== '' && !(MENU_LAYOUTS as readonly string[]).includes(layout)) {
-    errors['menuLayout'] = 'Choose one of the three menu layouts.';
+  if (layout !== '' && normaliseLayout(layout) === null) {
+    errors['menuLayout'] = 'Choose one of the three menu layouts: grid, list or gallery.';
   }
 
   /*
@@ -343,9 +378,7 @@ export function validateBranding(
       secondaryColor: secondary.toLowerCase(),
       tagline,
       logoUrl: logo === '' ? null : logo,
-      menuLayout: (MENU_LAYOUTS as readonly string[]).includes(layout)
-        ? (layout as MenuLayout)
-        : DEFAULT_BRANDING.menuLayout,
+      menuLayout: normaliseLayout(layout) ?? DEFAULT_BRANDING.menuLayout,
       coverImageUrl: cover === '' ? null : cover,
       coverImageUrls: coverList.slice(1, MAX_COVER_IMAGES),
       aboutText,

@@ -707,14 +707,21 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
         </div>
 
         <div style={{ padding: '1rem' }}>
+          {/*
+            Mirror the three FR-008 layouts: the grid is two columns of small tiles, the
+            list is full-width rows, and the gallery is one large photo card after
+            another. The preview is what tells the owner the difference before they
+            publish, so it has to show all three distinctly.
+          */}
           <div
             style={{
               display: 'grid',
               gap: '0.5rem',
-              gridTemplateColumns: draft.menuLayout === 'list' ? '1fr' : 'repeat(3, 1fr)',
+              gridTemplateColumns:
+                draft.menuLayout === 'grid' ? 'repeat(3, 1fr)' : '1fr',
             }}
           >
-            {Array.from({ length: draft.menuLayout === 'list' ? 3 : 6 }).map((_, index) => (
+            {Array.from({ length: draft.menuLayout === 'grid' ? 6 : 3 }).map((_, index) => (
               <div
                 key={index}
                 style={{
@@ -722,9 +729,11 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
                   border: '1px solid #e2e8f0',
                   borderRadius: 8,
                   padding: draft.menuLayout === 'list' ? '0.625rem 0.75rem' : '0.75rem',
-                  height: draft.menuLayout === 'featured' && index === 0 ? 92 : undefined,
-                  gridColumn:
-                    draft.menuLayout === 'featured' && index === 0 ? 'span 3' : undefined,
+                  height: draft.menuLayout === 'gallery' ? 96 : undefined,
+                  display: draft.menuLayout === 'gallery' ? 'grid' : undefined,
+                  gridTemplateColumns: draft.menuLayout === 'gallery' ? '5.5rem 1fr' : undefined,
+                  gap: draft.menuLayout === 'gallery' ? '0.625rem' : undefined,
+                  alignItems: draft.menuLayout === 'gallery' ? 'center' : undefined,
                 }}
               >
                 <div
@@ -732,12 +741,21 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
                     background: draft.primaryColor,
                     opacity: 0.15,
                     borderRadius: 4,
-                    height: draft.menuLayout === 'list' ? 8 : 34,
+                    height: draft.menuLayout === 'list' ? 8 : draft.menuLayout === 'gallery' ? '100%' : 34,
                     width: draft.menuLayout === 'list' ? '60%' : '100%',
-                    marginBottom: draft.menuLayout === 'list' ? 0 : 8,
+                    marginBottom: draft.menuLayout === 'list' || draft.menuLayout === 'gallery' ? 0 : 8,
                   }}
                 />
-                <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '80%' }} />
+                {draft.menuLayout !== 'gallery' && (
+                  <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '80%' }} />
+                )}
+                {draft.menuLayout === 'gallery' && (
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    <div style={{ height: 8, background: draft.primaryColor, opacity: 0.5, borderRadius: 3, width: '70%' }} />
+                    <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '90%' }} />
+                    <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '40%' }} />
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -21,6 +21,7 @@ import { revalidatePath } from 'next/cache';
 import { getConsoleContext } from '@/lib/console-context';
 import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
+import { normaliseLayout } from '@/lib/branding';
 import { generateQrToken, validateServicePoint, validateVenue } from '@/lib/venues';
 
 export interface VenueActionState {
@@ -216,6 +217,80 @@ export async function regenerateQrAction(
   return {
     status: 'saved',
     message: `${point.label}: new QR code issued. Any previously printed sticker for this table no longer works — print the new one.`,
+    fieldErrors: {},
+  };
+}
+
+/**
+ * Set or clear a venue's menu layout override (FR-008).
+ *
+ * FR-008: the layout is "set at business level with optional per-venue override".
+ * Empty string means "use the business setting" and removes the key from the venue's
+ * `theme_override` blob rather than storing a sentinel - the blob is shared with other
+ * theme overrides, so only `menuLayout` is touched and the rest is preserved.
+ */
+export async function setVenueLayoutAction(
+  _previous: VenueActionState,
+  formData: FormData,
+): Promise<VenueActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const venueId = String(formData.get('venueId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(venueId)) {
+    return { status: 'error', message: 'Unknown venue.', fieldErrors: {} };
+  }
+
+  const rawLayout = String(formData.get('menuLayout') ?? '').trim();
+  const nextLayout = rawLayout === '' ? null : normaliseLayout(rawLayout);
+  if (rawLayout !== '' && nextLayout === null) {
+    return {
+      status: 'error',
+      message: 'Choose one of the three layouts, or "Use the business setting".',
+      fieldErrors: {},
+    };
+  }
+
+  const supabase = getServiceClient();
+
+  // Scoped to this business: a forged id from another tenant matches nothing.
+  const { data: venue } = await supabase
+    .from('venues')
+    .select('id, name, theme_override')
+    .eq('id', venueId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string; theme_override: Record<string, unknown> | null }>();
+
+  if (!venue) {
+    return { status: 'error', message: 'That venue does not exist.', fieldErrors: {} };
+  }
+
+  /*
+   * Merge into the existing blob rather than replacing it, because `theme_override` can
+   * carry other per-venue overrides later. Clearing removes just this key.
+   */
+  const merged: Record<string, unknown> = { ...(venue.theme_override ?? {}) };
+  if (nextLayout === null) delete merged['menuLayout'];
+  else merged['menuLayout'] = nextLayout;
+
+  const { error } = await supabase
+    .from('venues')
+    .update({ theme_override: Object.keys(merged).length === 0 ? null : merged })
+    .eq('id', venue.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[venues] layout override failed', { code: error.code });
+    return { status: 'error', message: 'Could not save the layout. Please try again.', fieldErrors: {} };
+  }
+
+  revalidatePath('/console/venues');
+  return {
+    status: 'saved',
+    message:
+      nextLayout === null
+        ? `${venue.name} now uses the business menu layout.`
+        : `${venue.name} uses the ${nextLayout} layout.`,
     fieldErrors: {},
   };
 }

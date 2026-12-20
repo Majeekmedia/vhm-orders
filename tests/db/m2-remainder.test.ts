@@ -169,7 +169,7 @@ describeIfConfigured('M2 remainder — provisioning form and branding editor', (
       headers: { host: HOST, cookie: cookieHeader! },
     });
     const html = await response.text();
-    for (const layout of ['value="grid"', 'value="list"', 'value="featured"']) {
+    for (const layout of ['value="grid"', 'value="list"', 'value="gallery"']) {
       expect(html, layout).toContain(layout);
     }
     // And nothing else that looks like a fourth option.

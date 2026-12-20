@@ -29,6 +29,7 @@ import { getServiceClient } from './supabase';
 import { loadMenu, type CustomerMenuCategory } from './customer-menu';
 import { flattenCategoryItems } from './menu-tree';
 import { readPublishedTheme } from './published-branding';
+import { readBranding, resolveMenuLayout, type MenuLayout } from './branding';
 
 /** A table a guest can choose from the landing page or a venue page. */
 export interface SelectableTable {
@@ -104,6 +105,8 @@ export interface VenuePage {
   readonly openingHours: string;
   readonly contactPhone: string | null;
   readonly socialLinks: readonly string[];
+  /** FR-008: the business layout, or this venue's override when set. */
+  readonly menuLayout: MenuLayout;
   readonly venue: {
     readonly id: string;
     readonly slug: string;
@@ -139,6 +142,8 @@ interface VenueRow {
   description: string;
   cover_image_url: string | null;
   is_active: boolean;
+  /** Only selected on the venue-page lookup; absent on the landing listing. */
+  theme_override?: Record<string, unknown> | null;
 }
 
 interface PointRow {
@@ -379,7 +384,7 @@ export async function loadVenuePage(
 
   const { data: venue } = await supabase
     .from('venues')
-    .select('id, slug, name, kind, description, cover_image_url, is_active')
+    .select('id, slug, name, kind, description, cover_image_url, is_active, theme_override')
     .eq('business_id', business.id)
     .eq('slug', venueSlug)
     .maybeSingle<VenueRow>();
@@ -417,6 +422,10 @@ export async function loadVenuePage(
     openingHours: shared.openingHours,
     contactPhone: shared.contactPhone,
     socialLinks: shared.socialLinks,
+    menuLayout: resolveMenuLayout(
+      readBranding(business.published_branding ?? business.branding ?? {}).menuLayout,
+      venue.theme_override ?? null,
+    ),
     venue: {
       id: venue.id,
       slug: venue.slug,

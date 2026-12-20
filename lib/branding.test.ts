@@ -10,6 +10,7 @@ import {
   isSafeSocialUrl,
   planPublish,
   readBranding,
+  resolveMenuLayout,
   validateBranding,
 } from './branding';
 
@@ -334,15 +335,28 @@ describe('branding — defensive reads', () => {
   });
 });
 
-describe('branding — menu layout', () => {
-  it('offers exactly three layouts', () => {
+describe('branding — menu layout (FR-008)', () => {
+  it('accepts each of the three named layouts: grid, list and gallery', () => {
+    for (const layout of ['grid', 'list', 'gallery']) {
+      const result = validateBranding({
+        primaryColor: '#000000',
+        secondaryColor: '#ffffff',
+        menuLayout: layout,
+      });
+      expect(result.valid, layout).toBe(true);
+      expect(result.value.menuLayout).toBe(layout);
+    }
+  });
+
+  it('maps the legacy featured value to gallery so stored rows keep working', () => {
     const result = validateBranding({
       primaryColor: '#000000',
       secondaryColor: '#ffffff',
       menuLayout: 'featured',
     });
     expect(result.valid).toBe(true);
-    expect(result.value.menuLayout).toBe('featured');
+    expect(result.value.menuLayout).toBe('gallery');
+    expect(readBranding({ menuLayout: 'featured' }).menuLayout).toBe('gallery');
   });
 
   it('rejects a layout that does not exist', () => {
@@ -352,6 +366,19 @@ describe('branding — menu layout', () => {
       menuLayout: 'masonry',
     });
     expect(result.errors['menuLayout']).toBeTruthy();
+  });
+
+  it('uses the business layout when a venue sets no override', () => {
+    expect(resolveMenuLayout('grid', null)).toBe('grid');
+    expect(resolveMenuLayout('list', {})).toBe('list');
+    expect(resolveMenuLayout('gallery', { menuLayout: 'not-a-layout' })).toBe('gallery');
+  });
+
+  it('lets a venue override the business layout', () => {
+    expect(resolveMenuLayout('grid', { menuLayout: 'list' })).toBe('list');
+    expect(resolveMenuLayout('list', { menuLayout: 'gallery' })).toBe('gallery');
+    // A legacy override also resolves forward.
+    expect(resolveMenuLayout('list', { menuLayout: 'featured' })).toBe('gallery');
   });
 });
 

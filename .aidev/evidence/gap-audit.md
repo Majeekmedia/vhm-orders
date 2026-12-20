@@ -55,7 +55,7 @@ lines, claiming 80 functional requirements when there are 71.
 | Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
-| M2 Tenancy | 11 | 10 | 1 | 0 | **partial** |
+| M2 Tenancy | 11 | 11 | 0 | 0 | **done** |
 | M3 Catalogue | 8 | 5 | 3 | 0 | **partial** |
 | M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
 | M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
@@ -63,7 +63,7 @@ lines, claiming 80 functional requirements when there are 71.
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **33** | **9** | **31** | **45% of FRs done** |
+| **FR total** | **73** | **34** | **8** | **31** | **47% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -108,7 +108,7 @@ entries underneath it.
 
 ---
 
-## M2 — Tenancy, branding, provisioning (10 done · 1 partial · 0 missing)
+## M2 — Tenancy, branding, provisioning (11 done · 0 partial · 0 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -122,7 +122,7 @@ entries underneath it.
 | FR-006a | Short share links | **DONE** | `/s/[key]` + atomic counter |
 | FR-007 | Business controls its theme | **DONE** | Built 2026-12-20 - the four fields that were missing: about text, opening hours, contact phone and social links. All nine FR-007 controls now exist: logo, both colours, cover images, tagline, about text, opening hours, contact phone, social links (plus menu layout for FR-008). Edited in `/console/branding` (`app/console/branding/*`), validated in `lib/branding.ts` (`isSafeSocialUrl`, phone check via `lib/phone.ts`), read on the customer site through one defensive reader (`lib/published-branding.ts`) and shown in the `BusinessInfo` block (`app/t/parts/business-info.tsx`) on the landing, venue and QR menu pages. Draft/publish unchanged: an unpublished change is invisible to customers. Unit tests in `lib/branding.test.ts` and `lib/published-branding.test.ts`. |
 | FR-007a | Tenant landing page is a real shop window | **DONE** | **Was MISSING; built 2026-12-14.** `/zema` rendered a milestone placeholder ("the menu and ordering arrive with the catalogue milestone" plus an example price). It now renders `/t/landing`: hero photos, tagline, chef's picks and the full menu. Proven live. |
-| FR-008 | **Three menu layouts** | **PARTIAL** | The layout value is **stored and validated**, but the **customer menu does not yet render three distinct layouts** (grid, list, gallery) from that setting. What exists is a **customer-facing list/grid toggle** (`viewMode` state, list default) - a guest picks the view, it is not the business-level setting, and there is no gallery layout. All three setting values still render the same. |
+| FR-008 | **Three menu layouts** | **DONE** | Built 2026-12-20. The three layouts are now grid, list and gallery (the requirement's words; the old `featured` value maps forward to gallery through `normaliseLayout`). The business-level choice in the published theme drives the customer menu's default view (`CustomerOrder` starts at `menu.menuLayout`), and a venue can override it through `venues.theme_override.menuLayout` (`resolveMenuLayout`, editable on `/console/venues`). All three render distinctly: the customer menu builds a list (rows), a two-column grid, or a full-width gallery card per dish, and the venue page builds list/grid/gallery variants (`VenueDishList`). Verified by HTTP probe across zema: the business setting grid/list/gallery each rendered its own `data-layout`, a per-venue override won, and clearing it returned to the business layout. Unit tests in `lib/branding.test.ts` (layout vocabulary, legacy alias, resolver). |
 | FR-009 | VHM attribution not removable | **DONE** | Server-rendered footer, asserted in two tests |
 
 ---

@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
 import { getServiceClient } from '@/lib/supabase';
+import { readBranding, resolveMenuLayout, type MenuLayout } from '@/lib/branding';
 import { servicePointUrl, type ServicePointKind, type VenueKind } from '@/lib/venues';
 import { VenueManager, type ServicePointView, type VenueView } from './venue-manager';
 
@@ -30,6 +31,8 @@ interface VenueRow {
   slug: string | null;
   description: string;
   cover_image_url: string | null;
+  /** FR-008: optional per-venue theme override; may carry menuLayout. */
+  theme_override: Record<string, unknown> | null;
 }
 
 interface PointRow {
@@ -51,10 +54,10 @@ export default async function VenuesPage() {
   const { business } = context;
   const supabase = getServiceClient();
 
-  const [{ data: venueRows }, { data: pointRows }] = await Promise.all([
+  const [{ data: venueRows }, { data: pointRows }, { data: brandingRow }] = await Promise.all([
     supabase
       .from('venues')
-      .select('id, name, kind, is_active, sort_order, slug, description, cover_image_url')
+      .select('id, name, kind, is_active, sort_order, slug, description, cover_image_url, theme_override')
       .eq('business_id', business.id)
       .order('sort_order')
       .returns<VenueRow[]>(),
@@ -64,7 +67,18 @@ export default async function VenuesPage() {
       .eq('business_id', business.id)
       .order('sort_order')
       .returns<PointRow[]>(),
+    supabase
+      .from('businesses')
+      .select('published_branding, branding')
+      .eq('id', business.id)
+      .maybeSingle<{
+        published_branding: Record<string, unknown> | null;
+        branding: Record<string, unknown> | null;
+      }>(),
   ]);
+
+  const businessLayout =
+    readBranding(brandingRow?.published_branding ?? brandingRow?.branding ?? {}).menuLayout;
 
   const pointsByVenue = new Map<string, ServicePointView[]>();
   for (const row of pointRows ?? []) {
@@ -91,6 +105,10 @@ export default async function VenuesPage() {
     slug: row.slug,
     description: row.description,
     coverImageUrl: row.cover_image_url,
+    /** FR-008: the venue's layout override, null when it follows the business. */
+    layoutOverride: (row.theme_override?.['menuLayout'] as MenuLayout | undefined) ?? null,
+    /** The layout customers actually see for this venue. */
+    effectiveLayout: resolveMenuLayout(businessLayout, row.theme_override),
     points: pointsByVenue.get(row.id) ?? [],
   }));
 
