@@ -28,6 +28,7 @@ import {
   inviteStaffAction,
   revokeInvitationAction,
   setMemberStatusAction,
+  setMemberVenuesAction,
 } from './actions';
 import { initialStaffState } from './state';
 
@@ -39,6 +40,13 @@ export interface MemberView {
   readonly roleName: string;
   readonly status: 'invited' | 'active' | 'disabled';
   readonly isOwner: boolean;
+  /** FR-042: the venues this member is assigned to. Empty = no venue scope yet. */
+  readonly venueIds: readonly string[];
+}
+
+export interface VenueOption {
+  readonly id: string;
+  readonly name: string;
 }
 
 export interface InvitationView {
@@ -61,11 +69,13 @@ export function StaffManager({
   members,
   invitations,
   roles,
+  venues,
   currentUserId,
 }: {
   members: readonly MemberView[];
   invitations: readonly InvitationView[];
   roles: readonly RoleOption[];
+  venues: readonly VenueOption[];
   currentUserId: string;
 }) {
   const pending = invitations.filter((row) => row.status === 'pending' && !row.isExpired);
@@ -94,7 +104,12 @@ export function StaffManager({
           ) : (
             <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
               {members.map((member) => (
-                <MemberRow key={member.id} member={member} isSelf={member.userId === currentUserId} />
+                <MemberRow
+                  key={member.id}
+                  member={member}
+                  venues={venues}
+                  isSelf={member.userId === currentUserId}
+                />
               ))}
             </ul>
           )}
@@ -287,7 +302,15 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
   );
 }
 
-function MemberRow({ member, isSelf }: { member: MemberView; isSelf: boolean }) {
+function MemberRow({
+  member,
+  venues,
+  isSelf,
+}: {
+  member: MemberView;
+  venues: readonly VenueOption[];
+  isSelf: boolean;
+}) {
   const [state, action, pending] = useActionState(setMemberStatusAction, initialStaffState);
   const nextStatus = member.status === 'disabled' ? 'active' : 'disabled';
 
@@ -360,29 +383,120 @@ function MemberRow({ member, isSelf }: { member: MemberView; isSelf: boolean }) 
         )}
       </div>
 
-      <form action={action}>
-        <input type="hidden" name="memberId" value={member.id} />
-        <input type="hidden" name="status" value={nextStatus} />
+      <div style={{ display: 'grid', gap: '0.5rem', justifyItems: 'end' }}>
+        <VenueAssignForm member={member} venues={venues} />
+        <form action={action}>
+          <input type="hidden" name="memberId" value={member.id} />
+          <input type="hidden" name="status" value={nextStatus} />
+          <button
+            type="submit"
+            disabled={pending || (isSelf && nextStatus === 'disabled')}
+            title={isSelf && nextStatus === 'disabled' ? 'You cannot disable your own account' : undefined}
+            style={{
+              padding: '0.25rem 0.5rem',
+              background: '#fff',
+              border: '1px solid #cbd5e1',
+              borderRadius: 5,
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              cursor: pending || (isSelf && nextStatus === 'disabled') ? 'not-allowed' : 'pointer',
+              color: nextStatus === 'disabled' ? '#991b1b' : '#166534',
+              opacity: isSelf && nextStatus === 'disabled' ? 0.4 : 1,
+            }}
+          >
+            {nextStatus === 'disabled' ? 'Disable' : 'Re-enable'}
+          </button>
+        </form>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Venue assignment control for one member (FR-042).
+ *
+ * Shows a checkbox per venue. Saving replaces the member's `member_venues` set with
+ * the ticked venues; unticking everything clears their venue scope, which limits them
+ * to nothing (fail closed) unless their role is business-wide.
+ */
+function VenueAssignForm({
+  member,
+  venues,
+}: {
+  member: MemberView;
+  venues: readonly VenueOption[];
+}) {
+  const [state, action, pending] = useActionState(setMemberVenuesAction, initialStaffState);
+
+  if (venues.length === 0) {
+    return (
+      <p style={{ margin: 0, fontSize: '0.6875rem', color: '#94a3b8' }}>
+        Add a venue to assign this member.
+      </p>
+    );
+  }
+
+  return (
+    <form action={action} style={{ display: 'grid', gap: '0.375rem', justifyItems: 'end' }}>
+      <input type="hidden" name="memberId" value={member.id} />
+      <fieldset
+        style={{
+          border: '1px solid #e2e8f0',
+          borderRadius: 6,
+          padding: '0.375rem 0.5rem',
+          margin: 0,
+          display: 'flex',
+          gap: '0.625rem',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        <legend style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#475569', padding: '0 0.25rem' }}>
+          Venues
+        </legend>
+        {venues.map((venue) => (
+          <label
+            key={venue.id}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem' }}
+          >
+            <input
+              type="checkbox"
+              name="venueIds"
+              value={venue.id}
+              defaultChecked={member.venueIds.includes(venue.id)}
+            />
+            {venue.name}
+          </label>
+        ))}
         <button
           type="submit"
-          disabled={pending || (isSelf && nextStatus === 'disabled')}
-          title={isSelf && nextStatus === 'disabled' ? 'You cannot disable your own account' : undefined}
+          disabled={pending}
           style={{
-            padding: '0.25rem 0.5rem',
+            padding: '0.2rem 0.5rem',
             background: '#fff',
             border: '1px solid #cbd5e1',
             borderRadius: 5,
-            fontSize: '0.75rem',
+            fontSize: '0.6875rem',
             fontWeight: 600,
-            cursor: pending || (isSelf && nextStatus === 'disabled') ? 'not-allowed' : 'pointer',
-            color: nextStatus === 'disabled' ? '#991b1b' : '#166534',
-            opacity: isSelf && nextStatus === 'disabled' ? 0.4 : 1,
+            cursor: pending ? 'not-allowed' : 'pointer',
           }}
         >
-          {nextStatus === 'disabled' ? 'Disable' : 'Re-enable'}
+          {pending ? '…' : 'Save venues'}
         </button>
-      </form>
-    </li>
+      </fieldset>
+      {state.message !== null && (
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            fontSize: '0.6875rem',
+            color: state.status === 'error' ? '#991b1b' : '#166534',
+          }}
+        >
+          {state.message}
+        </p>
+      )}
+    </form>
   );
 }
 

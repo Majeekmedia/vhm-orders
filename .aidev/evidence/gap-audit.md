@@ -57,13 +57,13 @@ lines, claiming 80 functional requirements when there are 71.
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
 | M2 Tenancy | 11 | 11 | 0 | 0 | **done** |
 | M3 Catalogue | 8 | 7 | 1 | 0 | **partial** |
-| M4 Staff & access | 7 | 2 | 1 | 4 | **partial** |
+| M4 Staff & access | 7 | 3 | 0 | 4 | **partial** |
 | M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
 | M6 Boards & realtime | 7 | 0 | 0 | 7 | **not started** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 0 | 0 | 11 | **not started** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **36** | **6** | **31** | **49% of FRs done** |
+| **FR total** | **73** | **37** | **5** | **31** | **51% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -146,12 +146,12 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M4 — Staff, roles, access (2 done · 1 partial · 4 missing · plus 2 NFR done)
+## M4 — Staff, roles, access (3 done · 0 partial · 4 missing · plus 2 NFR done)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
 | FR-041 | Custom roles from permission checkboxes | **DONE** | `/console/roles` — create, edit, copy, delete |
-| FR-042 | Staff assigned to venues | **PARTIAL** | `member_venues` table, RLS and the cross-tenant trigger are complete and tested; venue scope is evaluated by `lib/policy.ts`. **No UI to assign a person to a venue.** |
+| FR-042 | Staff assigned to venues | **DONE** | Built 2026-12-20. Two parts: (1) **assignment UI** on `/console/staff` — a per-member venue checkbox set saved with `setMemberVenuesAction` (replaces the member's `member_venues` set; venue ids validated to belong to the business); (2) **enforcement**, which was missing: the orders board and take-order page now filter to the actor's assigned venues via `lib/venue-scope.ts` (`orderScopeFor` / `venueFilterFor` / `canSeeOrderInScope`), and `advanceOrderAction` / `closeSessionAction` re-check the order's `venue_id` against that scope so a venue-limited role cannot act on another venue's order by URL. Owners, platform admins and roles holding `order.read.all` remain business-wide. Unit tests in `lib/venue-scope.test.ts` (10). Verified end-to-end with a throwaway bar-only waiter: board showed 0 restaurant orders (26 bar open orders), take-order page hid the restaurant; the owner control still saw both venues. Cleaned up afterwards. |
 | FR-043 | Staff invites and deactivation | **DONE** | `/console/staff`, `/invite`; no email provider, so links are copied by hand |
 | FR-044 | **Shifts define who is on duty** | **MISSING** | No table, no screen. |
 | FR-045 | **Manager creates checklists** | **MISSING** | No table, no screen. |

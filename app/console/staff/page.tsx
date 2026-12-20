@@ -18,6 +18,7 @@ import {
   type InvitationView,
   type MemberView,
   type RoleOption,
+  type VenueOption,
 } from './staff-manager';
 
 export const dynamic = 'force-dynamic';
@@ -59,7 +60,13 @@ export default async function StaffPage() {
   const { business, actor } = context;
   const supabase = getServiceClient();
 
-  const [{ data: memberRows }, { data: invitationRows }, { data: roleRows }] = await Promise.all([
+  const [
+    { data: memberRows },
+    { data: invitationRows },
+    { data: roleRows },
+    { data: venueRows },
+    { data: assignmentRows },
+  ] = await Promise.all([
     supabase
       .from('business_members')
       .select('id, user_id, display_name, status, is_owner, roles ( name )')
@@ -79,7 +86,25 @@ export default async function StaffPage() {
       .eq('business_id', business.id)
       .order('name')
       .returns<RoleRow[]>(),
+    supabase
+      .from('venues')
+      .select('id, name')
+      .eq('business_id', business.id)
+      .order('sort_order')
+      .returns<{ id: string; name: string }[]>(),
+    supabase
+      .from('member_venues')
+      .select('user_id, venue_id')
+      .eq('business_id', business.id)
+      .returns<{ user_id: string; venue_id: string }[]>(),
   ]);
+
+  const venuesByUser = new Map<string, string[]>();
+  for (const row of assignmentRows ?? []) {
+    const list = venuesByUser.get(row.user_id) ?? [];
+    list.push(row.venue_id);
+    venuesByUser.set(row.user_id, list);
+  }
 
   /*
    * Member emails live in `auth.users`, not in `business_members`. One lookup for the
@@ -103,6 +128,7 @@ export default async function StaffPage() {
     roleName: row.roles?.name ?? '(no role)',
     status: row.status,
     isOwner: row.is_owner,
+    venueIds: venuesByUser.get(row.user_id) ?? [],
   }));
 
   const now = new Date();
@@ -123,6 +149,8 @@ export default async function StaffPage() {
     name: row.name,
     permissionCount: row.role_permissions.length,
   }));
+
+  const venues: VenueOption[] = (venueRows ?? []).map((row) => ({ id: row.id, name: row.name }));
 
   return (
     <main
@@ -156,6 +184,7 @@ export default async function StaffPage() {
         members={members}
         invitations={invitations}
         roles={roles}
+        venues={venues}
         currentUserId={actor.userId}
       />
     </main>

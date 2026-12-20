@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { orderScopeFor, canSeeOrderInScope } from '@/lib/venue-scope';
 import { getServiceClient } from '@/lib/supabase';
 import { loadMenu } from '@/lib/customer-menu';
 import { TakeOrder, type TakeOrderCategory, type TakeOrderPoint } from '../take-order-screen';
@@ -51,6 +52,7 @@ export default async function TakeOrderPage() {
 
   const { business } = context;
   const supabase = getServiceClient();
+  const orderScope = orderScopeFor(context.actor);
 
   /*
    * Every table in the business, not just the open ones. A waiter arrives at a table that
@@ -68,6 +70,8 @@ export default async function TakeOrderPage() {
     // A venue that is closed is a business decision; offering its tables would produce a
     // form that always fails.
     .filter((row) => row.venues?.is_active !== false)
+    // FR-042: a venue-scoped staff member only takes orders at their assigned venues.
+    .filter((row) => canSeeOrderInScope(orderScope, row.venue_id))
     .map((row) => ({
       id: row.id,
       label: row.label,

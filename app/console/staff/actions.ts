@@ -371,3 +371,100 @@ export async function setMemberStatusAction(
     invitationLink: null,
   };
 }
+
+/**
+ * Replace a member's venue assignments (FR-042).
+ *
+ * FR-042: "A staff member has one or more venue assignments and one role. Their feed
+ * and reports are limited to assigned venues unless the role grants business-wide
+ * visibility."
+ *
+ * The set is replaced wholesale from the checkboxes submitted: `member_venues` is a
+ * pure join table, so "save these" is delete-then-insert scoped to the member. Venue ids
+ * are verified to belong to this business before any row is written — a forged id from
+ * another tenant would otherwise grant scope over a competitor's venue.
+ */
+export async function setMemberVenuesAction(
+  _previous: StaffActionState,
+  formData: FormData,
+): Promise<StaffActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const memberId = String(formData.get('memberId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(memberId)) {
+    return { status: 'error', message: 'Unknown member.', fieldErrors: {}, invitationLink: null };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: member } = await supabase
+    .from('business_members')
+    .select('id, user_id')
+    .eq('id', memberId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; user_id: string }>();
+
+  if (!member) {
+    return { status: 'error', message: 'That member does not exist.', fieldErrors: {}, invitationLink: null };
+  }
+
+  // Only ids that really are this business's venues are kept.
+  const submitted = formData
+    .getAll('venueIds')
+    .map((value) => String(value))
+    .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+
+  let validIds: string[] = [];
+  if (submitted.length > 0) {
+    const { data: venueRows } = await supabase
+      .from('venues')
+      .select('id')
+      .eq('business_id', guardResult.businessId)
+      .in('id', submitted);
+    validIds = (venueRows ?? []).map((row) => row.id as string);
+  }
+
+  const { error: deleteError } = await supabase
+    .from('member_venues')
+    .delete()
+    .eq('business_id', guardResult.businessId)
+    .eq('user_id', member.user_id);
+
+  if (deleteError) {
+    console.error('[staff] venue assignments clear failed', { code: deleteError.code });
+    return {
+      status: 'error',
+      message: 'Could not save the venue assignments. Please try again.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  if (validIds.length > 0) {
+    const { error: insertError } = await supabase.from('member_venues').insert(
+      validIds.map((venueId) => ({
+        business_id: guardResult.businessId,
+        user_id: member.user_id,
+        venue_id: venueId,
+      })),
+    );
+    if (insertError) {
+      console.error('[staff] venue assignments insert failed', { code: insertError.code });
+      return {
+        status: 'error',
+        message: 'Could not save the venue assignments. Please try again.',
+        fieldErrors: {},
+        invitationLink: null,
+      };
+    }
+  }
+
+  revalidatePath('/console/staff');
+  return {
+    status: 'idle',
+    message: validIds.length === 0 ? 'No venue assignments set.' : `Assigned to ${validIds.length} venue(s).`,
+    fieldErrors: {},
+    invitationLink: null,
+  };
+}

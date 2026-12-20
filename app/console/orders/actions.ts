@@ -13,6 +13,7 @@ import { revalidatePath } from 'next/cache';
 import { getConsoleContext } from '@/lib/console-context';
 import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
+import { orderScopeFor, canSeeOrderInScope } from '@/lib/venue-scope';
 import {
   canTransitionFulfilment,
   isRejectCancelReason,
@@ -67,7 +68,7 @@ export async function advanceOrderAction(
   // Scoped to this business: an order id from another tenant matches nothing.
   const { data: order } = await supabase
     .from('orders')
-    .select('id, reference, fulfilment_status, payment_status, payment_method')
+    .select('id, reference, fulfilment_status, payment_status, payment_method, venue_id')
     .eq('id', orderId)
     .eq('business_id', context.business.id)
     .maybeSingle<{
@@ -76,9 +77,21 @@ export async function advanceOrderAction(
       fulfilment_status: FulfilmentStatus;
       payment_status: string;
       payment_method: string | null;
+      venue_id: string | null;
     }>();
 
   if (!order) return { status: 'error', message: 'That order does not exist.' };
+
+  /*
+   * FR-042: a venue-scoped role may only act on orders for its assigned venues even by
+   * URL. The board list already filters, but the action is a public endpoint and the
+   * page filter alone would not stop a crafted id — this is the enforcement.
+   */
+  if (!canSeeOrderInScope(orderScopeFor(context.actor), order.venue_id)) {
+    // Deliberately the same message as a missing order so another venue's existence
+    // is not confirmed.
+    return { status: 'error', message: 'That order does not exist.' };
+  }
 
   /*
    * Recording cash is a payment action, not a fulfilment one. It is handled separately
@@ -305,12 +318,17 @@ export async function closeSessionAction(
 
   const { data: session } = await supabase
     .from('order_sessions')
-    .select('id, status, service_point_id')
+    .select('id, status, service_point_id, venue_id')
     .eq('id', sessionId)
     .eq('business_id', context.business.id)
-    .maybeSingle<{ id: string; status: string; service_point_id: string }>();
+    .maybeSingle<{ id: string; status: string; service_point_id: string; venue_id: string }>();
 
   if (!session) return { status: 'error', message: 'That session does not exist.' };
+
+  // FR-042: a venue-scoped role may only close sessions in its assigned venues.
+  if (!canSeeOrderInScope(orderScopeFor(context.actor), session.venue_id)) {
+    return { status: 'error', message: 'That session does not exist.' };
+  }
   if (session.status !== 'open') {
     return { status: 'ok', message: 'That session is already closed.' };
   }

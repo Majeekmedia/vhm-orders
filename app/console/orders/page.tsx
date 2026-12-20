@@ -13,6 +13,7 @@ import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
 import { getServiceClient } from '@/lib/supabase';
+import { orderScopeFor, venueFilterFor } from '@/lib/venue-scope';
 import { OrderBoard, type BoardOrderView, type BoardSessionView } from './order-board';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,7 @@ interface OrderRow {
   customer_phone: string | null;
   notes: string;
   created_at: string;
+  venue_id: string | null;
   service_points: { label: string } | null;
   venues: { name: string } | null;
 }
@@ -52,6 +54,7 @@ interface ItemRow {
 interface SessionRow {
   id: string;
   opened_at: string;
+  venue_id: string;
   service_points: { label: string } | null;
   venues: { name: string } | null;
 }
@@ -83,25 +86,40 @@ export default async function OrdersPage() {
 
   const paymentTiming = businessRow?.payment_timing ?? 'before_kitchen';
 
+  /*
+   * FR-042: the board is limited to the actor's assigned venues unless the role is
+   * business-wide. Without this a bar-only waiter opening the board would see every
+   * venue's orders (and the acceptance criterion names exactly that).
+   */
+  const venueFilter = venueFilterFor(orderScopeFor(actor));
+
+  const ordersQuery = supabase
+    .from('orders')
+    .select(
+      'id, reference, fulfilment_status, payment_status, payment_method, total_kobo, customer_name, customer_phone, notes, created_at, venue_id, service_points ( label ), venues ( name )',
+    )
+    .eq('business_id', business.id)
+    // Only what still needs doing. Completed orders belong in a report, not on a board.
+    .in('fulfilment_status', ['new', 'accepted', 'preparing', 'ready'])
+    .order('created_at')
+    .limit(100);
+
+  const sessionsQuery = supabase
+    .from('order_sessions')
+    .select('id, opened_at, venue_id, service_points ( label ), venues ( name )')
+    .eq('business_id', business.id)
+    .eq('status', 'open')
+    .order('opened_at');
+
+  // `null` means business-wide (no filter); an array (possibly empty) means only those venues.
+  if (venueFilter !== null) {
+    ordersQuery.in('venue_id', [...venueFilter]);
+    sessionsQuery.in('venue_id', [...venueFilter]);
+  }
+
   const [{ data: orderRows }, { data: sessionRows }] = await Promise.all([
-    supabase
-      .from('orders')
-      .select(
-        'id, reference, fulfilment_status, payment_status, payment_method, total_kobo, customer_name, customer_phone, notes, created_at, service_points ( label ), venues ( name )',
-      )
-      .eq('business_id', business.id)
-      // Only what still needs doing. Completed orders belong in a report, not on a board.
-      .in('fulfilment_status', ['new', 'accepted', 'preparing', 'ready'])
-      .order('created_at')
-      .limit(100)
-      .returns<OrderRow[]>(),
-    supabase
-      .from('order_sessions')
-      .select('id, opened_at, service_points ( label ), venues ( name )')
-      .eq('business_id', business.id)
-      .eq('status', 'open')
-      .order('opened_at')
-      .returns<SessionRow[]>(),
+    ordersQuery.returns<OrderRow[]>(),
+    sessionsQuery.returns<SessionRow[]>(),
   ]);
 
   const orderIds = (orderRows ?? []).map((row) => row.id);

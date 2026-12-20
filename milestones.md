@@ -201,9 +201,11 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 - **Status:** parked
 - **Gaps (see gap-audit.md):** FR-044 shifts, FR-045 checklists, FR-046 tasks and
-  FR-047 one-off assignment are **not built at all** — no tables, no screens. FR-042 has
-  the table, RLS and cross-tenant trigger working, but **no UI to assign a person to a
-  venue**. No password reset beyond Supabase's raw recovery link.
+  FR-047 one-off assignment are **not built at all** — no tables, no screens. No
+  password reset beyond Supabase's raw recovery link.
+- **Closed 2026-12-20:** FR-042 — venue assignment checkboxes on `/console/staff`
+  (`setMemberVenuesAction`), and venue-scope enforcement on the orders board,
+  take-order page and per-order actions via `lib/venue-scope.ts`.
 - **Requirements:** FR-041, FR-042, FR-043, FR-044, FR-045, FR-046, FR-047,
   NFR-002, NFR-003
 - **Files:** `lib/permissions.ts`, `lib/policy.ts`, `lib/auth.ts`,
