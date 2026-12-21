@@ -13,10 +13,12 @@
 
 import { NextResponse } from 'next/server';
 import { getServiceClient } from '@/lib/supabase';
-import { getSignedInUser } from '@/lib/auth';
+import { getConsoleContext } from '@/lib/console-context';
 import { readPushSubscription, isPushAudience } from '@/lib/push';
 
 export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f-]{36}$/i;
 
 export async function POST(request: Request): Promise<NextResponse> {
   let body: unknown;
@@ -38,13 +40,38 @@ export async function POST(request: Request): Promise<NextResponse> {
   const supabase = getServiceClient();
 
   if (audience === 'staff_station') {
-    const user = await getSignedInUser();
-    if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+    // The console context is the tenant scope: the business is never taken from the body.
+    const context = await getConsoleContext();
+    if (!context) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+
+    /*
+     * FR-039: a staff member may pin their device to one station, or leave it unset to
+     * receive every station in the business. A station id from the body is validated
+     * against THIS business so a crafted id cannot subscribe a device to another tenant's
+     * station (or to a random uuid).
+     */
+    const rawStation = typeof obj['stationId'] === 'string' ? obj['stationId'].trim() : '';
+    let stationId: string | null = null;
+    if (rawStation !== '') {
+      if (!UUID.test(rawStation)) {
+        return NextResponse.json({ error: 'Invalid station' }, { status: 400 });
+      }
+      const { data: station } = await supabase
+        .from('stations')
+        .select('id')
+        .eq('id', rawStation)
+        .eq('business_id', context.business.id)
+        .maybeSingle<{ id: string }>();
+      if (!station) return NextResponse.json({ error: 'Invalid station' }, { status: 400 });
+      stationId = station.id;
+    }
 
     const { error } = await supabase.from('push_subscriptions').upsert(
       {
-        user_id: user.id,
+        user_id: context.actor.userId,
         order_id: null,
+        business_id: context.business.id,
+        station_id: stationId,
         endpoint: sub.endpoint,
         p256dh: sub.p256dh,
         auth: sub.auth,
@@ -56,7 +83,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       console.error('[push] staff subscribe failed', { code: error.code });
       return NextResponse.json({ error: 'Could not save subscription' }, { status: 500 });
     }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, stationId });
   }
 
   // customer_ready: authorised by the order's status token.

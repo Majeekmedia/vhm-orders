@@ -15,6 +15,12 @@ import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
 import { orderScopeFor, canSeeOrderInScope } from '@/lib/venue-scope';
 import {
+  notifyCustomerOrderReady,
+  notifyStaffOfAcceptedOrder,
+  schedulePush,
+} from '@/lib/push-sender';
+import { pushTriggerForStatus } from '@/lib/push';
+import {
   canTransitionFulfilment,
   isRejectCancelReason,
   isRefundDecision,
@@ -285,6 +291,24 @@ export async function advanceOrderAction(
 
   if (ticketError) {
     console.error('[board] ticket update failed', { code: ticketError.code });
+  }
+
+  /*
+   * FR-039 / FR-064: notify after the response is sent, never before.
+   *
+   * - A newly **accepted** order notifies devices subscribed to the station(s) its
+   *   tickets route to (`notifyStaffOfAcceptedOrder`).
+   * - A newly **ready** order notifies the guest's subscribed browser
+   *   (`notifyCustomerOrderReady`) — "order ready" is the only customer event (FR-064).
+   * Both are best-effort: the board and the status page stay authoritative, and a
+   * missing VAPID key or a dead subscription must never fail this action. `schedulePush`
+   * runs the work after the action returns and swallows any error.
+   */
+  const pushTrigger = pushTriggerForStatus(target.status);
+  if (pushTrigger === 'staff') {
+    schedulePush(() => notifyStaffOfAcceptedOrder(order.id, context.business.id));
+  } else if (pushTrigger === 'customer') {
+    schedulePush(() => notifyCustomerOrderReady(order.id, context.business.id));
   }
 
   revalidatePath('/console/orders');

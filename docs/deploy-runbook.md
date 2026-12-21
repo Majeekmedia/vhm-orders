@@ -44,6 +44,22 @@ Add each one for **Production, Preview and Development** unless stated.
 Not yet needed (M8): `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`,
 `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`, `CRON_SECRET`.
 
+### Web Push (M6, optional — FR-039 / FR-064)
+
+Push is best-effort: with these unset the board polls and the status page is the
+source of truth, and no notification is sent. To enable notifications:
+
+| Name | Value | Notes |
+|---|---|---|
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | from `npx web-push generate-vapid-keys` | safe in browser |
+| `VAPID_PRIVATE_KEY` | from the same command | **server only** |
+| `VAPID_SUBJECT` | e.g. `mailto:orders@vhm.ng` or `https://order.vhm.ng` | optional; defaults to the platform domain |
+
+**iOS:** Safari only delivers Web Push to a site that has been **added to the home
+screen** (Share -> Add to Home Screen) and opened from that icon. On a plain Safari
+tab the status page says notifications are not available and remains the live status.
+Android Chrome delivers push without installing.
+
 > **Rotate first.** The `service_role` key and database password were shared in
 > chat. Rotate them in Supabase before you paste the new values here, and use the
 > **new** ones in Vercel.

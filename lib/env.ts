@@ -90,6 +90,29 @@ const SPEC: readonly EnvSpec[] = [
     description: 'Shared secret for scheduled job endpoints (required from M6)',
     validate: isNonEmpty,
   },
+  {
+    key: 'NEXT_PUBLIC_VAPID_PUBLIC_KEY',
+    required: false,
+    public: true,
+    description:
+      'Web Push VAPID public key — safe for the browser (FR-039/FR-064; optional, push is best-effort)',
+    validate: isNonEmpty,
+  },
+  {
+    key: 'VAPID_PRIVATE_KEY',
+    required: false,
+    public: false,
+    description: 'Web Push VAPID private key — server only, never in a client bundle (FR-039/FR-064)',
+    validate: isNonEmpty,
+  },
+  {
+    key: 'VAPID_SUBJECT',
+    required: false,
+    public: false,
+    description:
+      'Web Push VAPID subject (a mailto: or https: contact the push service can use); defaults to the platform domain',
+    validate: isNonEmpty,
+  },
 ] as const;
 
 export interface EnvIssue {

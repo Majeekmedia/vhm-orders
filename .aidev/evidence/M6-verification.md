@@ -1,11 +1,36 @@
-# M6 verification — live board, customer status page, offline queue
+# M6 verification — live board, customer status page, offline queue, push sender
 
-- **Date:** 2026-12-20
+- **Date:** 2026-12-20, push sender 2026-12-21
 - **Milestone:** M6 — kitchen and staff boards, realtime, notifications
 - **Requirements in scope:** FR-038, FR-039, FR-040, FR-053, FR-063, FR-064, FR-065
-- **Status:** parked — 4 DONE, 2 PARTIAL, 1 MISSING (FR-053 blocked on M7)
+- **Status:** parked — 6 DONE, 0 PARTIAL, 1 MISSING (FR-053 blocked on M7)
 
-## Tally from this increment (measured 2026-12-20)
+## Increment 2026-12-21 — Web Push sender (FR-039, FR-064)
+
+**unit: passed 646 · failed 0** (38 files).
+
+**live database: `m6-push-delivery` passed 4/4; `m6-status-board` passed 7/7.**
+
+| Check | Command / action | Result | Evidence |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | passed — 0 errors | clean output |
+| Unit suite | `npm run test` | **passed: 646 · failed: 0** (38 files) | adds `lib/push-sender.test.ts` and the `pushTriggerForStatus` cases |
+| Production build | `npm run build` | passed | compiled; `check-client-secrets` clean (the client never imports `web-push`) |
+| Migration (with backup) | `npm run db:push -- --label push-station-target` on `20261229000000_m6_push_station_target.sql` | passed | backup `backups/vhm-orders_2026-12-21_13-56-15_push-station-target.dump`; adds `push_subscriptions.station_id`, `last_attempt_at`, `last_success_at`, `last_error` |
+| Push delivery DB test | `npm run test:db -- tests/db/m6-push-delivery.test.ts` | **passed: 4/4** | broad staff subscription notified; station-pinned notified only for its station (not another); customer ready uses `/<slug>/order/<token>`; 410 deletes the row, 500 records `http_500` |
+| Status-board DB test | `npm run test:db -- tests/db/m6-status-board.test.ts` | **passed: 7/7** | subscribe route still accepts a staff subscription after the `business_id`/`station_id` change |
+
+What the sender does: `lib/push.ts` holds the pure pieces (payload builders, `stationMatches`,
+`pushTriggerForStatus`, error policy); `lib/push-sender.ts` does the DB reads and the
+`web-push` call. `advanceOrderAction` schedules the staff push on `accepted` and the customer
+push on `ready` via `after()` so the response is never delayed; the board lets staff pin a
+device to one station (or all). With no VAPID key `pushConfig()` returns null and the sender
+is inert (unit tested) — the board and status page stay authoritative (FR-064).
+
+**Not yet demonstrated:** delivery to a real browser/device. That needs a VAPID keypair set
+in the environment (see `docs/deploy-runbook.md`) and is the remaining human step.
+
+## Tally from the 2026-12-20 increment
 
 **unit: passed 630 · failed 0** (37 files).
 
@@ -41,11 +66,11 @@ The FR-039/FR-064 delivery assertion cannot pass until a push sender exists.
 | FR | Status | What exists | What is still open |
 |---|---|---|---|
 | FR-038 real-time board | **DONE** | `app/console/orders/live-order-board.tsx` polls `/console/orders/board` every 5 s and subscribes to Supabase Realtime on `orders` / `order_status_events`; a new ticket id is highlighted until it leaves the board. | A visual check confirmed in a browser; the 5 s poll meets the acceptance bound, sub-second delivery is not asserted. |
-| FR-039 phone alerts with sound | **PARTIAL** | In-app WebAudio chime (opt-in per device, `vhm_board_sound`); `public/sw.js`; `POST /api/push/subscribe` stores a validated staff subscription. | **No sender** — nothing dispatches a push on a new order; no VAPID key is configured. |
+| FR-039 phone alerts with sound | **DONE** | In-app WebAudio chime (opt-in per device, `vhm_board_sound`); `public/sw.js`; `POST /api/push/subscribe` stores a validated staff subscription (optional `station_id`); `notifyStaffOfAcceptedOrder` sends on `accepted` to broad or station-pinned devices, with delivery recorded | Live delivery needs a VAPID keypair configured; iOS home-screen requirement documented |
 | FR-040 survives refresh and reconnect | **DONE** | Mount and `online` both re-read the full server queue via `loadBoard`; the poll is a safety net. | Real 60 s device-level drop not yet done by a human. |
 | FR-053 bookings on boards | **MISSING** | — | Needs M7 to create the bookings tables. |
 | FR-063 customer status page | **DONE** | Public `/[slug]/order/<status_token>`, 4 s poll, terminal stops polling, guest-facing labels in `lib/order-status.ts`. | — |
-| FR-064 customer web push best-effort | **PARTIAL** | Opt-in on the status page authorised by the status token; honest "notifications unavailable" copy including the iPhone add-to-home-screen note; status page remains the source of truth. | **No sender** (same gap as FR-039). |
+| FR-064 customer web push best-effort | **DONE** | Opt-in on the status page authorised by the status token; honest "notifications unavailable" copy including the iPhone add-to-home-screen note; status page remains the source of truth; `notifyCustomerOrderReady` sends on `ready` with the canonical status URL | Live delivery needs a VAPID keypair configured |
 | FR-065 offline action queue | **DONE** | Pure queue in `lib/offline-queue.ts`; `live-order-board.tsx` intercepts an offline submit, persists it, and replays in order on `online` via `POST /api/board/replay` (the same `advanceOrderAction`); a 409 is reported and dropped, a 401/5xx is kept. | — |
 
 ## What was built
@@ -59,14 +84,19 @@ The FR-039/FR-064 delivery assertion cannot pass until a push sender exists.
 | Queue logic (pure) | `lib/offline-queue.ts` | Ordering and conflict handling are pure and unit-tested; storage is injected. |
 | Replay endpoint | `app/api/board/replay/route.ts` | Rebuilds FormData and calls the real action — one state machine, one permission check. 401 for auth, 409 for a refusal. |
 | Browser Supabase client | `lib/supabase-browser.ts` | Pulled out of `lib/supabase.ts` because that module imports `next/headers`; the production build caught the client-import of a server-only module. |
+| Push pure logic | `lib/push.ts` | Payload text, station matching, trigger selection and error policy are pure and unit-tested; the sender adds I/O. |
+| Push sender | `lib/push-sender.ts` | `web-push` behind an injectable transport; `after()` defers it past the response; delivery outcome recorded on the row. |
+| Station picker | `live-order-board.tsx` + `lib/board-loader.ts` | A staff device can be pinned to one station or all; the board payload carries the active stations. |
+| Push migration | `20261229000000_m6_push_station_target.sql` | Adds `station_id` (staff only), delivery bookkeeping columns and indexes; additive only. |
 
 ## Open
 
-1. **Push sender** (FR-039, FR-064): wire a VAPID keypair and a dispatch step on order
-   acceptance / readiness. Until then both stay PARTIAL.
+1. **Live push on a real device**: set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+   (and optionally `VAPID_SUBJECT`) and confirm an Android Chrome notification arrives —
+   the code path is proven with a fake transport, not yet with a real push service.
 2. **FR-053**: unblocked by M7.
 3. **Real-device review**: a human runs the flow on a real device and network and confirms
    the reconnect banner and a deliberate network drop.
 4. **End-to-end browser test**: the M5+M6 flow (scan -> order -> status page live update ->
    staff board -> reconnect -> offline accept replay) has only been proven by HTTP probes
-   and unit/database tests. See the recommendation in the reply.
+   and unit/database tests.

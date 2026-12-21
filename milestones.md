@@ -29,12 +29,11 @@ the work) or `done` (which was false completion). Neither was true.
 Per-requirement detail lives in `.aidev/evidence/gap-audit.md`. That file is the authority
 on what is built; this file is the plan. When the two disagree, the audit is right.
 
-Current position: **45 of 73 audit FR rows done (62%)**, structured across 71 client
-requirements. Including NFRs: 50 of 83 (60%). Only M1 is `done`. M6 is the active
-milestone (parked pending the remaining push-sender work and the browser test): 4 of 7
-requirements done (FR-038, FR-040, FR-063, FR-065), 2 partial (FR-039, FR-064 —
-subscription stored, sender missing), 1 missing (FR-053 — blocked on M7). M2, M3, M4,
-M5, M5.5 and M5.6 are `parked` with named gaps.
+Current position: **47 of 73 audit FR rows done (64%)**, structured across 71 client
+requirements. Including NFRs: 52 of 83 (63%). Only M1 is `done`. M6 is parked pending the
+browser test: 6 of 7 requirements done (FR-038, FR-039, FR-040, FR-063, FR-064, FR-065),
+1 missing (FR-053 — blocked on M7 for the bookings tables). M2, M3, M4, M5, M5.5 and M5.6
+are `parked` with named gaps.
 
 > The count comes from `.aidev/evidence/gap-audit.md` and is verifiable by running
 > `node scripts/count-gap-audit.mjs`. It has been out of date in this file before.
@@ -386,7 +385,7 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M6 — Kitchen and staff boards, realtime, notifications
 
-- **Status:** parked (4 of 7 requirements done; FR-039/FR-064 need a push sender, FR-053 needs M7)
+- **Status:** parked (6 of 7 requirements done; FR-053 needs M7)
 - **Requirements:** FR-038, FR-039, FR-040, FR-053, FR-063, FR-064, FR-065
 - **Built 2026-12-20:** the live board (`/console/orders` via `LiveOrderBoard`) polls
   `/console/orders/board` every 5s and subscribes to Supabase Realtime; new tickets are
@@ -396,9 +395,17 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
   `POST /api/board/replay`. Migration `20261228000000` added `orders.status_token`,
   `push_subscriptions` and the realtime publication. Verified by
   `tests/db/m6-status-board.test.ts` (7 cases) plus unit tests.
-- **Not done:** the Web Push *sender* (no dispatch on a new order; no VAPID key configured)
-  covers FR-039/FR-064; FR-053 cannot be built until M7 creates the bookings tables; the
-  real-device network-drop review and the end-to-end browser test are still open.
+- **Push sender 2026-12-21:** `lib/push-sender.ts` (`web-push`, `after()`) notifies staff
+  station subscribers on `accepted` (station-pinned or business-wide, `stationMatches`) and
+  the customer on `ready` with the canonical status URL; the board lets staff pick a station
+  for their device. Migration `20261229000000` added `push_subscriptions.station_id` and
+  delivery bookkeeping (`last_attempt_at`, `last_success_at`, `last_error`). Verified by
+  `tests/db/m6-push-delivery.test.ts` (4 cases) and `lib/push.test.ts` /
+  `lib/push-sender.test.ts`. Delivery requires VAPID keys; with them unset the sender is
+  inert and the board/status page remain authoritative (FR-064).
+- **Not done:** FR-053 cannot be built until M7 creates the bookings tables; the
+  real-device network-drop review and the end-to-end browser test are still open. Live
+  delivery on a real device needs VAPID keys configured (see `docs/deploy-runbook.md`).
 - **Deliverable:** Station boards on tablet and phone; realtime updates with
   polling fallback; push with sound; board survives refresh and reconnect; staff
   write queue with banners; booking calendar for the court; customer live status

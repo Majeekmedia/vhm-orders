@@ -16,10 +16,17 @@ import { orderScopeFor, venueFilterFor } from './venue-scope';
 import { staffOnShiftNow } from './tasks';
 import type { BoardOrderView, BoardSessionView, BoardStaffing } from '@/app/console/orders/order-board';
 
+export interface BoardStation {
+  readonly id: string;
+  readonly name: string;
+}
+
 export interface BoardData {
   readonly orders: readonly BoardOrderView[];
   readonly sessions: readonly BoardSessionView[];
   readonly staffing: readonly BoardStaffing[];
+  /** FR-039: stations a staff member may pin phone alerts to. */
+  readonly stations: readonly BoardStation[];
   readonly paymentTiming: 'before_kitchen' | 'at_completion';
 }
 
@@ -100,7 +107,7 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
     sessionsQuery.in('venue_id', [...venueFilter]);
   }
 
-  const [{ data: orderRows }, { data: sessionRows }, { data: staffingRows }, { data: shiftRows }] =
+  const [{ data: orderRows }, { data: sessionRows }, { data: staffingRows }, { data: shiftRows }, { data: stationRows }] =
     await Promise.all([
       ordersQuery.returns<OrderRow[]>(),
       sessionsQuery.returns<SessionRow[]>(),
@@ -115,6 +122,13 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
         .select('venue_id, staff_id, starts_at, ends_at')
         .eq('business_id', business.id)
         .returns<{ venue_id: string; staff_id: string; starts_at: string; ends_at: string }[]>(),
+      supabase
+        .from('stations')
+        .select('id, name')
+        .eq('business_id', business.id)
+        .eq('is_active', true)
+        .order('sort_order')
+        .returns<{ id: string; name: string }[]>(),
     ]);
 
   // FR-044: who is on an active shift right now, per venue.
@@ -214,5 +228,5 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
     };
   });
 
-  return { orders, sessions, staffing, paymentTiming };
+  return { orders, sessions, staffing, stations: (stationRows ?? []).map((row) => ({ id: row.id, name: row.name })), paymentTiming };
 }

@@ -58,6 +58,7 @@ export interface BoardPayload {
   readonly orders: readonly BoardOrderView[];
   readonly sessions: readonly BoardSessionView[];
   readonly staffing: readonly BoardStaffing[];
+  readonly stations: readonly { readonly id: string; readonly name: string }[];
   readonly paymentTiming: 'before_kitchen' | 'at_completion';
 }
 
@@ -80,6 +81,9 @@ export function LiveOrderBoard({
   const [pushState, setPushState] = useState<'unknown' | 'unsupported' | 'off' | 'on' | 'denied'>(
     'unknown',
   );
+  // FR-039: the station this device's alerts are pinned to ('' = every station).
+  const [pushStation, setPushStation] = useState('');
+  const [pushStationId, setPushStationId] = useState<string | null>(null);
   // FR-065: queued actions waiting for connectivity.
   const [queue, setQueue] = useState<QueuedAction[]>([]);
   const [reports, setReports] = useState<string[]>([]);
@@ -140,8 +144,13 @@ export function LiveOrderBoard({
       await fetch('/api/push/subscribe', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ audience: 'staff_station', subscription }),
+        body: JSON.stringify({
+          audience: 'staff_station',
+          subscription,
+          ...(pushStation !== '' ? { stationId: pushStation } : {}),
+        }),
       });
+      setPushStationId(pushStation === '' ? null : pushStation);
       setPushState('on');
     } catch {
       setPushState('denied');
@@ -459,26 +468,63 @@ export function LiveOrderBoard({
         >
           {soundOn ? 'Sound on' : 'Sound off'}
         </button>
-        <span style={{ fontSize: '0.75rem' }}>
+        <span style={{ fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}>
           {pushState === 'off' && (
-            <button
-              type="button"
-              onClick={() => void enablePush()}
-              style={{
-                padding: '0.25rem 0.6rem',
-                borderRadius: 5,
-                border: '1px solid #cbd5e1',
-                background: '#ffffff',
-                color: '#0f172a',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Enable phone alerts
-            </button>
+            <>
+              {data.stations.length > 0 && (
+                <label htmlFor="push-station" style={{ fontSize: '0.75rem' }}>
+                  <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+                    Alerts for station
+                  </span>
+                  <select
+                    id="push-station"
+                    value={pushStation}
+                    onChange={(event) => setPushStation(event.target.value)}
+                    aria-label="Station to alert this device for"
+                    style={{
+                      fontSize: '0.75rem',
+                      padding: '0.25rem 0.4rem',
+                      borderRadius: 5,
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#0f172a',
+                    }}
+                  >
+                    <option value="">All stations</option>
+                    {data.stations.map((station) => (
+                      <option key={station.id} value={station.id}>
+                        {station.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button
+                type="button"
+                onClick={() => void enablePush()}
+                style={{
+                  padding: '0.25rem 0.6rem',
+                  borderRadius: 5,
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#0f172a',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Enable phone alerts
+              </button>
+            </>
           )}
-          {pushState === 'on' && 'Phone alerts on'}
+          {pushState === 'on' && (
+            <span>
+              Phone alerts on
+              {pushStationId !== null
+                ? ` (${data.stations.find((station) => station.id === pushStationId)?.name ?? 'station'})`
+                : ' (all stations)'}
+            </span>
+          )}
           {pushState === 'denied' && 'Phone alerts blocked in this browser'}
           {pushState === 'unsupported' && 'Phone alerts not available on this browser'}
         </span>
