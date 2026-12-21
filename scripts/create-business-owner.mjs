@@ -37,6 +37,7 @@
  */
 
 import { loadEnv } from './lib/load-env.mjs';
+import { requireBackup } from './lib/backup-gate.mjs';
 
 loadEnv();
 
@@ -183,6 +184,8 @@ if (!apply) {
   console.log('DRY RUN — nothing was changed. Re-run with --apply.');
   process.exit(0);
 }
+
+requireBackup('before-create-business-owner');
 
 // ── Apply: account ────────────────────────────────────────────────────────
 

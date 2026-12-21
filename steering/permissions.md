@@ -12,9 +12,14 @@ the project.**
 1. **Never delete, drop, truncate, or overwrite database data without explicit
    permission for that specific action.** Silence is not permission. An earlier
    approval is not permission for a later action.
-2. **Always back up before any schema change.** Use `npm run db:push`, which takes a
-   verified backup first and **aborts the migration if the backup fails**. Do not run
-   `supabase db push` directly.
+2. **Always back up before any schema change OR any delete.** Use `npm run db:push`
+   for migrations, which takes a verified backup first and **aborts the migration if
+   the backup fails**. Do not run `supabase db push` directly. Every destructive
+   script (`purge-test-orders`, `purge-test-data`, `create-business-owner`,
+   `seed-demo-photos`, `seed-extras`) calls `requireBackup()` from
+   `scripts/lib/backup-gate.mjs` before it writes: the gate takes a verified
+   `backups/..._before-*.dump` and exits 1 if the backup fails. That is the rule as
+   code, not a habit — do not bypass the gate.
 3. **Before any DELETE or DROP, state exactly what will be destroyed, whether a
    backup exists, and how it would be recovered — then wait for a yes.**
 4. **Destructive SQL against the live database requires the client's explicit

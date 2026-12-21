@@ -20,8 +20,41 @@ passed: 11 · failed: 0 · blocked: 0
 | `scripts/full-restore-drill.mjs` | Full cycle: dump → restore identity → restore data → hash compare → prove usable |
 | `scripts/prune-backups.mjs` | Retention with a no-delete floor and protected labels |
 | `scripts/db-push-with-backup.mjs` | Backup first; **aborts the migration if the backup fails** |
+| `scripts/lib/backup-gate.mjs` | `requireBackup(label)` — shared gate for **every destructive `--apply`** (see below) |
 
 Available as `npm run db:backup`, `db:verify-restore`, `db:drill`, `db:prune`, `db:push`.
+
+## Correction (2026-12-21) — the backup rule applied to migrations, not to deletes
+
+The rule said "always back up before deleting", but only `db:push` enforced it.
+`purge-test-orders.mjs --apply`, `purge-test-data.mjs --apply`,
+`create-business-owner.mjs --apply`, `seed-demo-photos.mjs --apply` and
+`seed-extras.mjs --apply` would all write with **no backup at all** — the rule lived
+as a habit, and a habit fails when someone is in a hurry.
+
+Now every destructive `--apply` calls `requireBackup(label)` from
+`scripts/lib/backup-gate.mjs` *after* the dry-run guard and *before* any write. It
+runs `scripts/backup-database.mjs --label <label>` and **exits 1 if that fails**,
+so nothing is deleted or overwritten without a complete, verified
+`backups/..._before-*.dump`.
+
+Proof (the gate seen failing, same technique as test 7):
+
+```
+BACKUP GATE — a verified backup is required before this action.
+  label : gate-selftest
+Writing backups/..._gate-selftest.dump (public schema) ...
+pg_dump failed ... Connection refused
+ABORTED — the backup did not succeed. Nothing was deleted or changed.
+exit code: 1
+```
+
+Covered by `tests/unit/backup-gate.test.ts` (6 tests): abort on non-zero, abort when
+the backup could not run (`status: null`), proceed only on exit 0, the label is passed
+through, labels are slugified, and `backupFailed` classification.
+
+`prune-backups.mjs` now also protects the `before-*` label family, so a backup taken
+to guard a delete is never pruned by retention.
 
 ## Correction — auth IS backupable
 
@@ -138,6 +171,17 @@ exit code: 1
 No `supabase db push` ran. This is the difference between a habit and a gate: the
 habit fails when someone is in a hurry, and a hurry is exactly when a migration is
 most dangerous.
+
+### 2026-12-21 — leaked-order cleanup (the delete this gate was built for)
+
+The Playwright E2E run left 96 test orders on the demo tenant `zema` (cascade of
+`order_status_events` was refused before migration 20261230000000). Cleaned with
+`node scripts/purge-test-orders.mjs --apply`:
+
+- backup taken first: `backups/vhm-orders_2026-12-21_16-19-33_before-leaked-order-cleanup.dump` (264 KB)
+- dry run showed `Orders on zema: 96 / will delete: 96 / will skip: 0` and the explicit list
+- user approved in writing, then `Deleted 96 order(s); 0 failed.`
+- verified: re-run dry run shows `Orders on zema: 0`
 
 ## What the restore test discovered
 

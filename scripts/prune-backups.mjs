@@ -49,8 +49,16 @@ const BACKUPS_DIR = join(process.cwd(), 'backups');
  */
 const DUMP_PATTERN = /^vhm-orders_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})_([a-z0-9-]+)\.dump$/i;
 
-/** Labels that mark a deliberate checkpoint and are never pruned by default. */
+/**
+ * Labels that mark a deliberate checkpoint and are never pruned by default.
+ *
+ * The `before-*` labels are written by the backup gate (`scripts/lib/backup-gate.mjs`)
+ * immediately before a destructive `--apply` — purging test data, seeding over data,
+ * detaching a business owner. A backup taken to protect a delete is the last one you
+ * want a retention rule to quietly remove.
+ */
 const PROTECTED_LABELS = ['pre-migration', 'manual', 'pre-release'];
+const PROTECTED_PREFIXES = ['before-'];
 
 function main() {
   let entries;
@@ -98,8 +106,13 @@ function main() {
       kept.push({ dump, reason: `within the newest ${keep}` });
       return;
     }
-    // Rule 4: a labelled checkpoint is a deliberate act, not clutter.
-    if (!includeLabelled && PROTECTED_LABELS.includes(dump.label)) {
+    // Rule 4: a labelled checkpoint is a deliberate act, not clutter. Both exact
+    // labels and the `before-*` family written by the backup gate are protected.
+    if (
+      !includeLabelled &&
+      (PROTECTED_LABELS.includes(dump.label) ||
+        PROTECTED_PREFIXES.some((prefix) => dump.label.startsWith(prefix)))
+    ) {
       kept.push({ dump, reason: `protected label "${dump.label}"` });
       return;
     }

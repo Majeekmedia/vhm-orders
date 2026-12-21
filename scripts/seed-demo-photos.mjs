@@ -27,6 +27,7 @@
 
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import { requireBackup } from './lib/backup-gate.mjs';
 
 const APPLY = process.argv.includes('--apply');
 const SLUG = 'zema';
@@ -132,6 +133,8 @@ async function main() {
     console.log('\nDry run. Re-run with --apply to write these values.');
     return;
   }
+
+  requireBackup('before-seed-demo-photos');
 
   const { error: businessError } = await supabase
     .from('businesses')

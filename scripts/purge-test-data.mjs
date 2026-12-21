@@ -28,6 +28,7 @@
  */
 
 import { loadEnv } from './lib/load-env.mjs';
+import { requireBackup } from './lib/backup-gate.mjs';
 
 loadEnv();
 
@@ -211,6 +212,8 @@ if (!apply) {
 }
 
 // ── Apply ─────────────────────────────────────────────────────────────────
+
+requireBackup('before-purge-test-data');
 
 console.log('');
 console.log('Deleting businesses (cascades roles, catalogue, venues, stock history)…');
