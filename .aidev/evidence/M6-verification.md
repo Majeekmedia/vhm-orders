@@ -1,9 +1,24 @@
 # M6 verification — live board, customer status page, offline queue, push sender
 
-- **Date:** 2026-12-20, push sender 2026-12-21
+- **Date:** 2026-12-20; push sender 2026-12-21; Playwright E2E 2026-12-21
 - **Milestone:** M6 — kitchen and staff boards, realtime, notifications
 - **Requirements in scope:** FR-038, FR-039, FR-040, FR-053, FR-063, FR-064, FR-065
 - **Status:** parked — 6 DONE, 0 PARTIAL, 1 MISSING (FR-053 blocked on M7)
+
+## Increment 2026-12-21 — Playwright end-to-end journey (FR-038, FR-040, FR-063, FR-065)
+
+**E2E: passed 2 · failed 0 · blocked 0** (`npm run test:e2e`, Chromium 1248, real
+production build via `next start`, host `order.vhm.ng` resolved to 127.0.0.1).
+
+| Check | Command / action | Result | Evidence |
+|---|---|---|---|
+| E2E journey | `npm run test:e2e` | **passed: 2/2** | guest order -> open board picks it up and marks it NEW -> status page follows Accept / Preparing -> offline "Mark ready" queues and replays once -> status "Ready"; plus a signed-out `/console/orders` 404 |
+| Board ordering fix (found by E2E) | `lib/board-loader.ts` | passed | the loader took the OLDEST 100 open orders (`.order('created_at')` + `limit(100)`), so past 100 open tickets a new order would never appear on the board. Now fetches the newest 100 and reverses for oldest-first work order. |
+| Order-events cascade fix (found by E2E) | `20261230000000_m6_order_events_cascade_fix.sql` | passed | `order_status_events` is append-only and refused cascade delete from `orders`, so test cleanups silently left orders behind (94 open orders on the demo tenant, 122 events). The rule now mirrors the m3 `stock_adjustments` cascade fix: DELETE refused while the order exists (tamper guard), allowed once the order is gone (cascade); UPDATE always refused. Verified by `tests/db/m6-order-events-cascade.test.ts` **3/3** and by the E2E leaving no point or order behind. |
+
+**Not yet demonstrated:** delivery to a real browser/device (push) — needs a VAPID keypair
+set in the environment (see `docs/deploy-runbook.md`). The E2E also cannot exercise the
+real push notification (no VAPID key in test env).
 
 ## Increment 2026-12-21 — Web Push sender (FR-039, FR-064)
 

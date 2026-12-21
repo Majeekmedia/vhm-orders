@@ -92,7 +92,12 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
     )
     .eq('business_id', business.id)
     .in('fulfilment_status', ['new', 'accepted', 'preparing', 'ready'])
-    .order('created_at')
+    /*
+     * Newest 100, then reversed below so the board still reads oldest-first (FIFO is how
+     * a kitchen works a queue). Ordering ascending in the query would cut the NEWEST
+     * orders off at the limit — a busy venue would stop seeing new tickets (FR-038).
+     */
+    .order('created_at', { ascending: false })
     .limit(100);
 
   const sessionsQuery = supabase
@@ -174,7 +179,12 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
     itemsByOrder.set(row.order_id, list);
   }
 
-  const orders: BoardOrderView[] = (orderRows ?? []).map((row) => ({
+  /*
+   * The query fetched the newest 100 (`.order('created_at', { ascending: false })`).
+   * Reverse here so the board still presents them oldest-first, the order a kitchen
+   * actually works through a queue.
+   */
+  const orders: BoardOrderView[] = [...(orderRows ?? [])].reverse().map((row) => ({
     id: row.id,
     reference: row.reference,
     fulfilmentStatus: row.fulfilment_status,
