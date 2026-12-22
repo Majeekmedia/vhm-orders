@@ -31,7 +31,19 @@ function secretMatches(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
+/*
+ * Vercel Cron invokes this route with GET; a POST-only handler would return 405 to
+ * every scheduled run. GET is the cron entry; POST stays for manual/test calls.
+ */
+export async function GET(request: Request): Promise<NextResponse> {
+  return handleSweep(request);
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
+  return handleSweep(request);
+}
+
+async function handleSweep(request: Request): Promise<NextResponse> {
   const expected = (process.env['CRON_SECRET'] ?? '').trim();
   const header = request.headers.get('authorization') ?? '';
   const provided = header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : header;
