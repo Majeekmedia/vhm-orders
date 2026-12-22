@@ -16,6 +16,7 @@ import {
   webhookEventId,
   reconcileChargeSuccess,
   paystackReferenceForOrder,
+  resolveWebhookSecret,
   type OurPaymentRow,
   type PaystackEvent,
 } from './paystack';
@@ -184,5 +185,32 @@ describe('paystackReferenceForOrder', () => {
   it('is deterministic per order', () => {
     expect(paystackReferenceForOrder('abc')).toBe('vhm-abc');
     expect(paystackReferenceForOrder('abc')).toBe(paystackReferenceForOrder('abc'));
+  });
+});
+
+describe('resolveWebhookSecret (which secret verifies a webhook)', () => {
+  it('prefers PAYSTACK_WEBHOOK_SECRET when Paystack shows one', () => {
+    expect(
+      resolveWebhookSecret({ webhookSecret: 'whsec_abc', secretKey: 'sk_test_xyz' }),
+    ).toBe('whsec_abc');
+  });
+
+  it('falls back to PAYSTACK_SECRET_KEY when no signing secret exists (test mode)', () => {
+    // Paystack test mode shows Test Secret Key / Test Public Key / Callback / Webhook URL only.
+    expect(resolveWebhookSecret({ webhookSecret: undefined, secretKey: 'sk_test_xyz' })).toBe(
+      'sk_test_xyz',
+    );
+  });
+
+  it('treats an EMPTY PAYSTACK_WEBHOOK_SECRET as absent (does not disable the webhook)', () => {
+    expect(resolveWebhookSecret({ webhookSecret: '', secretKey: 'sk_test_xyz' })).toBe('sk_test_xyz');
+    expect(resolveWebhookSecret({ webhookSecret: '   ', secretKey: 'sk_test_xyz' })).toBe(
+      'sk_test_xyz',
+    );
+  });
+
+  it('returns empty string when neither is configured (so the route answers 503)', () => {
+    expect(resolveWebhookSecret({})).toBe('');
+    expect(resolveWebhookSecret({ webhookSecret: '', secretKey: '' })).toBe('');
   });
 });

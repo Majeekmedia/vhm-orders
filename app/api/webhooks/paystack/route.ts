@@ -19,17 +19,30 @@
  */
 
 import { NextResponse } from 'next/server';
-import { anyPaystackSignatureValid, type PaystackEvent } from '@/lib/paystack';
+import {
+  anyPaystackSignatureValid,
+  resolveWebhookSecret,
+  type PaystackEvent,
+} from '@/lib/paystack';
 import { processPaystackWebhook } from '@/lib/payment-webhook';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const secret = process.env['PAYSTACK_WEBHOOK_SECRET'] ?? process.env['PAYSTACK_SECRET_KEY'] ?? '';
+  /*
+   * Which secret verifies the signature: `PAYSTACK_WEBHOOK_SECRET` when Paystack
+   * shows one, otherwise the `PAYSTACK_SECRET_KEY` (test mode has no separate
+   * signing secret — the classic `x-paystack-signature` is HMAC-SHA512 of the raw
+   * body using the secret key). See `resolveWebhookSecret` in lib/paystack.ts.
+   */
+  const secret = resolveWebhookSecret({
+    webhookSecret: process.env['PAYSTACK_WEBHOOK_SECRET'],
+    secretKey: process.env['PAYSTACK_SECRET_KEY'],
+  });
 
   if (secret === '') {
     // No secret configured: we cannot verify anything, so we must not confirm payments.
-    console.error('[webhook] PAYSTACK_WEBHOOK_SECRET is not configured');
+    console.error('[webhook] neither PAYSTACK_WEBHOOK_SECRET nor PAYSTACK_SECRET_KEY is configured');
     return NextResponse.json({ error: 'Webhook not configured.' }, { status: 503 });
   }
 

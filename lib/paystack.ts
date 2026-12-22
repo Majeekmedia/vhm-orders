@@ -25,6 +25,27 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 // ── Webhook signature ───────────────────────────────────────────────────────
 
 /**
+ * Which secret verifies an incoming webhook signature.
+ *
+ * Paystack's test-mode dashboard shows only the Test Secret Key, Test Public Key,
+ * Test Callback URL and Test Webhook URL — **no separate signing secret**. In that
+ * case the webhook is signed with the secret key itself (`x-paystack-signature` is
+ * HMAC-SHA512 of the raw body with the secret key). When Paystack does show a
+ * `whsec_...` signing secret (newer `Paystack-Signature` header), that takes priority.
+ *
+ * Empty strings count as absent: `??` alone would let a bare `PAYSTACK_WEBHOOK_SECRET=`
+ * in .env win over a configured secret key and wrongly disable the webhook.
+ */
+export function resolveWebhookSecret(env: {
+  readonly webhookSecret?: string | undefined;
+  readonly secretKey?: string | undefined;
+}): string {
+  const webhook = (env.webhookSecret ?? '').trim();
+  if (webhook !== '') return webhook;
+  return (env.secretKey ?? '').trim();
+}
+
+/**
  * Verify the `x-paystack-signature` header against the raw body.
  *
  * `rawBody` must be the exact bytes received — not a re-serialised object. A
