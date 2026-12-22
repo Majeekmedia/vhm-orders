@@ -71,6 +71,31 @@ export interface SweepResult {
 }
 
 /**
+ * Close a single stale session if it is due — the lazy counterpart of the cron sweep.
+ *
+ * ## Why this exists
+ *
+ * FR-019's sweep was a Vercel Cron every 15 minutes. On Vercel's **Hobby** plan a cron
+ * may run only once per day, and the 15-minute expression fails the deployment. A
+ * daily cron is the backstop, but a table abandoned at 10am should not stay "open"
+ * until 3am: `placeOrder` reuses an open session on the table, so a stale one would
+ * make the next guest's order join a dead session.
+ *
+ * So when a guest places an order on a service point we check THAT point's open session
+ * (cheap, one row) and close it first if it is idle past the limit. Same rule, same
+ * `selectIdleSessions`, just targeted at one table and run on demand.
+ *
+ * Returns true when the session was closed (so the caller knows to open a fresh one).
+ */
+export function shouldCloseSessionOnTouch(
+  session: IdleSession,
+  now: Date,
+  idleHours: number = DEFAULT_IDLE_HOURS,
+): boolean {
+  return selectIdleSessions([session], now, idleHours).length === 1;
+}
+
+/**
  * Run one sweep.
  *
  * `now` is a parameter rather than `new Date()` so a test can pin the boundary. The

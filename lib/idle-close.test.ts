@@ -12,6 +12,7 @@ import {
   DEFAULT_IDLE_HOURS,
   runIdleSweep,
   selectIdleSessions,
+  shouldCloseSessionOnTouch,
   type IdleCloseStore,
   type IdleSession,
 } from './idle-close';
@@ -117,5 +118,24 @@ describe('runIdleSweep', () => {
 
     expect(closed).toHaveLength(1);
     expect(second.closed).toBe(0);
+  });
+});
+
+describe('shouldCloseSessionOnTouch (lazy sweep on order placement, FR-019)', () => {
+  it('closes an abandoned session with no open order', () => {
+    const stale = session({ lastActivityAt: '2026-12-15T00:00:00.000Z' });
+    expect(shouldCloseSessionOnTouch(stale, NOW)).toBe(true);
+  });
+
+  it('keeps an active session', () => {
+    expect(shouldCloseSessionOnTouch(session(), NOW)).toBe(false);
+  });
+
+  it('never closes a session that still has an open order, however idle', () => {
+    const busy = session({
+      lastActivityAt: '2026-12-15T00:00:00.000Z',
+      openOrderCount: 1,
+    });
+    expect(shouldCloseSessionOnTouch(busy, NOW)).toBe(false);
   });
 });

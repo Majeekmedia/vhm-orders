@@ -31,6 +31,7 @@ import { formatNaira } from './money';
 import { isWellFormedQrToken } from './venues';
 import { generateGuestToken, generateStatusToken, isWellFormedGuestToken } from './sessions';
 import { initializeTransaction, paystackReferenceForOrder } from './paystack';
+import { shouldCloseSessionOnTouch } from './idle-close';
 import {
   buildTickets,
   priceBasket,
@@ -327,6 +328,22 @@ export async function placeStaffOrder(request: StaffOrderRequest): Promise<Place
 }
 
 /**
+ * How many orders on this session are still in progress (new/accepted/preparing/ready).
+ *
+ * Used by the lazy idle-session check before reusing a session: a session with live
+ * kitchen work must never be closed, however long the table has been quiet.
+ */
+async function countOpenOrdersForSession(sessionId: string): Promise<number> {
+  const supabase = getServiceClient();
+  const { count } = await supabase
+    .from('orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('order_session_id', sessionId)
+    .in('fulfilment_status', ['new', 'accepted', 'preparing', 'ready']);
+  return count ?? 0;
+}
+
+/**
  * Everything after "this is a valid order request": session, pricing, write, stock, audit.
  *
  * ## Why this is shared rather than duplicated per channel
@@ -382,12 +399,45 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
   // The partial unique index guarantees at most one open session per point.
   const { data: openSession } = await supabase
     .from('order_sessions')
-    .select('id')
+    .select('id, last_activity_at')
     .eq('service_point_id', servicePointId)
     .eq('status', 'open')
-    .maybeSingle<{ id: string }>();
+    .maybeSingle<{ id: string; last_activity_at: string }>();
 
+  /*
+   * FR-019, lazily: if the open session is idle past the limit, close it first so the
+   * guest's order opens a fresh session instead of joining an abandoned one. The daily
+   * cron is the backstop; on Hobby a 15-minute cron is not permitted, so this keeps
+   * tables turning over promptly. A session with live work (an open order) is NOT
+   * closed — `shouldCloseSessionOnTouch` applies the same rule as the sweep.
+   */
   let sessionId = openSession?.id ?? null;
+
+  if (openSession && sessionId !== null) {
+    if (shouldCloseSessionOnTouch(
+      {
+        id: openSession.id,
+        businessId: business.id,
+        servicePointId,
+        lastActivityAt: openSession.last_activity_at,
+        // Reusing a session is only safe when it has no open order: an open order
+        // means the kitchen still has work for this table, so it must not be closed.
+        openOrderCount: await countOpenOrdersForSession(openSession.id),
+      },
+      new Date(),
+    )) {
+      await supabase
+        .from('order_sessions')
+        .update({
+          status: 'closed',
+          closed_at: new Date().toISOString(),
+          closure_reason: 'abandoned',
+        })
+        .eq('id', openSession.id)
+        .eq('status', 'open');
+      sessionId = null;
+    }
+  }
 
   if (sessionId === null) {
     const { data: created, error: sessionError } = await supabase

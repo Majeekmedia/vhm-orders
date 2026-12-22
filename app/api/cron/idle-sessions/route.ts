@@ -1,9 +1,17 @@
 /**
  * Idle session sweep (FR-019).
  *
- * A cron-triggered route: Vercel Cron calls it on a schedule (design.md: session
- * auto-close every 15 min). Each call closes sessions idle beyond the configured period
- * as `abandoned`, which frees the table for the next guest.
+ * A cron-triggered route: Vercel Cron calls it daily (`0 3 * * *`). Each call closes
+ * sessions idle beyond the configured period as `abandoned`, which frees the table for
+ * the next guest.
+ *
+ * ## Why daily, and why that is still enough
+ *
+ * FR-019 originally ran every 15 minutes. Vercel's **Hobby** plan permits a cron only
+ * once per day, and a 15-minute expression fails the deployment outright. The daily
+ * cron is the backstop; `placeOrder` also sweeps the table it is about to use
+ * (`shouldCloseSessionOnTouch`) so an abandoned table frees when the next guest scans —
+ * not hours later. Same rule, two triggers: scheduled and on-demand.
  *
  * ## Why CRON_SECRET is the guard
  *
