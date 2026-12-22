@@ -17,4 +17,5 @@ export const initialCheckoutState: CheckoutState = {
   totalFormatted: null,
   guestToken: null,
   joined: false,
+  paymentUrl: null,
 };

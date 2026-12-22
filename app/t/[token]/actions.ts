@@ -34,6 +34,8 @@ export interface CheckoutState {
   readonly guestToken: string | null;
   /** True when the items were added to an existing bill rather than a new one. */
   readonly joined: boolean;
+  /** FR-027: Paystack URL when the guest chose to pay online. */
+  readonly paymentUrl?: string | null;
 }
 
 /* `initialCheckoutState` lives in ./state.ts - a `'use server'` module may only
@@ -73,6 +75,9 @@ export async function placeOrderAction(
    * explicitly given it. Absent means "order separately", which is the default.
    */
   const joinGuestToken = String(formData.get('joinGuestToken') ?? '').trim();
+  /* FR-027: 'online' pays through Paystack; absent/anything else is pay-at-counter. */
+  const rawPaymentChoice = String(formData.get('paymentChoice') ?? '').trim();
+  const paymentChoice: 'online' | 'cash' = rawPaymentChoice === 'online' ? 'online' : 'cash';
 
   if (slug === '' || token === '') {
     return { ...initialCheckoutState, status: 'error', errors: ['That QR code is not valid.'] };
@@ -129,6 +134,7 @@ export async function placeOrderAction(
     ...(notes !== '' ? { notes } : {}),
     ...(idempotencyKey !== '' ? { idempotencyKey } : {}),
     ...(joinGuestToken !== '' ? { joinGuestToken } : {}),
+    ...(paymentChoice === 'online' ? { paymentChoice: 'online' as const } : {}),
   });
 
   if (!outcome.ok) {
@@ -144,12 +150,15 @@ export async function placeOrderAction(
       ? 'This order was already placed — here is the same reference.'
       : outcome.joined
         ? 'Added to the bill for this table.'
-        : 'Order placed. The kitchen has it.',
+        : outcome.paymentStatus === 'pending_payment'
+          ? 'Order received. Complete the payment to send it to the kitchen.'
+          : 'Order placed. The kitchen has it.',
     errors: [],
     reference: outcome.reference,
     statusToken: outcome.statusToken === '' ? null : outcome.statusToken,
     totalFormatted: outcome.totalFormatted,
     guestToken: outcome.guestToken === '' ? null : outcome.guestToken,
     joined: outcome.joined,
+    ...(outcome.paymentUrl !== undefined ? { paymentUrl: outcome.paymentUrl } : {}),
   };
 }

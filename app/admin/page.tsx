@@ -112,10 +112,36 @@ export default async function PlatformConsolePage() {
       }}
     >
       <header style={{ marginBottom: '2rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Platform Console</h1>
-        <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
-          Signed in as {user.email ?? 'unknown'}
-        </p>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Platform Console</h1>
+            <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+              Signed in as {user.email ?? 'unknown'}
+            </p>
+          </div>
+          <Link
+            href="/admin/payouts"
+            style={{
+              padding: '0.5rem 0.875rem',
+              border: '1px solid #cbd5e1',
+              color: '#0f172a',
+              borderRadius: 6,
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            Payouts
+          </Link>
+        </div>
       </header>
 
       <section style={{ marginBottom: '2rem' }}>

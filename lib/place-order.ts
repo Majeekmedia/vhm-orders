@@ -30,6 +30,7 @@ import { getServiceClient } from './supabase';
 import { formatNaira } from './money';
 import { isWellFormedQrToken } from './venues';
 import { generateGuestToken, generateStatusToken, isWellFormedGuestToken } from './sessions';
+import { initializeTransaction, paystackReferenceForOrder } from './paystack';
 import {
   buildTickets,
   priceBasket,
@@ -62,6 +63,14 @@ export interface PlaceOrderRequest {
    * which is the separate-party case.
    */
   readonly joinGuestToken?: string | null;
+  /**
+   * FR-022 / FR-027: whether the guest chose to pay online before the kitchen starts.
+   *
+   * When `online`, the order is created as `pending_payment` with a `payments` row so
+   * the verified Paystack webhook can confirm it. Defaults to `cash` (pay at counter),
+   * which is what the board has always done.
+   */
+  readonly paymentChoice?: 'online' | 'cash';
 }
 
 export type PlaceOrderOutcome =
@@ -89,6 +98,13 @@ export type PlaceOrderOutcome =
       readonly statusToken: string;
       /** True when these lines were appended to a bill that already existed. */
       readonly joined: boolean;
+      /**
+       * FR-027: when the guest chose to pay online, the URL to send them to (Paystack).
+       * Absent for a cash order. The order is `pending_payment` until the webhook confirms.
+       */
+      readonly paymentUrl?: string;
+      /** The order's payment status after placement: 'pending_payment' for online. */
+      readonly paymentStatus?: string;
     }
   | { readonly ok: false; readonly errors: readonly string[] };
 
@@ -190,6 +206,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
     ...(request.notes !== undefined ? { notes: request.notes } : {}),
     ...(request.idempotencyKey !== undefined ? { idempotencyKey: request.idempotencyKey } : {}),
     ...(request.joinGuestToken !== undefined ? { joinGuestToken: request.joinGuestToken } : {}),
+    ...(request.paymentChoice !== undefined ? { paymentChoice: request.paymentChoice } : {}),
   });
 }
 
@@ -338,6 +355,8 @@ interface WriteOrderArgs {
   readonly joinGuestToken?: string | null;
   /** Set when a staff member takes the order, for the audit trail (FR-023). */
   readonly createdBy?: string | null;
+  /** FR-027: 'online' creates a pending_payment order + payments row for Paystack. */
+  readonly paymentChoice?: 'online' | 'cash';
 }
 
 async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
@@ -355,6 +374,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
     idempotencyKey,
     joinGuestToken,
     createdBy,
+    paymentChoice,
   } = args;
 
   // ── Find or open the session ─────────────────────────────────────────────
@@ -637,6 +657,15 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
   const guestToken = generateGuestToken();
   const statusToken = generateStatusToken();
 
+  /*
+   * FR-027: paying online puts the order in `pending_payment` with method `online`
+   * immediately. The order stays unconfirmed until the verified Paystack webhook
+   * arrives. A cash order keeps the existing `unpaid` / null-method state.
+   */
+  const payingOnline = paymentChoice === 'online';
+  const initialPaymentStatus = payingOnline ? 'pending_payment' : 'unpaid';
+  const initialPaymentMethod = payingOnline ? 'online' : null;
+
   const { data: order, error: orderError } = await supabase
     .from('orders')
     .insert({
@@ -648,7 +677,8 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
       status_token: statusToken,
       channel,
       fulfilment_status: 'new',
-      payment_status: 'unpaid',
+      payment_status: initialPaymentStatus,
+      payment_method: initialPaymentMethod,
       customer_name: (customerName ?? '').slice(0, 120),
       customer_phone: customerPhone ?? null,
       notes: (notes ?? '').slice(0, 1000),
@@ -766,6 +796,44 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
     console.error('[orders] status event failed', { code: eventError.code });
   }
 
+  // ── Online payment (FR-027) ──────────────────────────────────────────────
+  // A payments row is created with a deterministic reference, then Paystack is
+  // initialised. If initialisation fails the order still exists as pending_payment
+  // and the guest can retry from the status page — no money has moved yet.
+  let paymentUrl: string | undefined;
+  if (payingOnline) {
+    const reference = paystackReferenceForOrder(order.id);
+    const { error: payError } = await supabase.from('payments').insert({
+      business_id: business.id,
+      order_id: order.id,
+      provider: 'paystack',
+      provider_ref: reference,
+      amount_kobo: order.total_kobo,
+      currency: 'NGN',
+      status: 'pending',
+    });
+    if (payError && payError.code !== '23505') {
+      console.error('[orders] payment row failed', { code: payError.code });
+    }
+
+    const initialized = await initializeTransaction({
+      // Paystack requires an email; the guest may not have given one. A stable
+      // placeholder on the platform domain keeps the transaction valid without
+      // inventing a customer email.
+      email: customerEmailOrPlaceholder(order.reference),
+      amountKobo: order.total_kobo,
+      reference,
+      callbackUrl: defaultCallbackUrl(),
+      metadata: { orderId: order.id, reference: order.reference },
+    });
+
+    if (initialized.ok) {
+      paymentUrl = initialized.authorizationUrl;
+    } else {
+      console.error('[orders] paystack init failed', { reason: initialized.error });
+    }
+  }
+
   return {
     ok: true,
     duplicate: false,
@@ -777,7 +845,21 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
     guestToken,
     statusToken,
     joined: false,
+    ...(payingOnline ? { paymentStatus: 'pending_payment' } : {}),
+    ...(paymentUrl !== undefined ? { paymentUrl } : {}),
   };
+}
+
+/** Paystack needs an email; use a stable placeholder when the guest did not give one. */
+function customerEmailOrPlaceholder(reference: string): string {
+  const domain = process.env['PLATFORM_BASE_DOMAIN'] ?? 'order.vhm.ng';
+  return `guest+${reference.toLowerCase()}@${domain}`;
+}
+
+/** Where Paystack returns the guest; the webhook is the authority either way. */
+function defaultCallbackUrl(): string {
+  const base = (process.env['PLATFORM_BASE_URL'] ?? `https://${process.env['PLATFORM_BASE_DOMAIN'] ?? 'order.vhm.ng'}`).replace(/\/+$/, '');
+  return `${base}/`;
 }
 
 /**

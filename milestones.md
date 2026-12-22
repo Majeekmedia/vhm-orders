@@ -243,7 +243,7 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M5 — Ordering: sessions, orders, state machine
 
-- **Status:** in-progress
+- **Status:** parked (FR-022's pay-online choice is M8, FR-022's discount code is M7)
 - **Files:** `lib/place-order.ts`, `lib/orders.ts`, `lib/sessions.ts`, `lib/catalogue.ts`,
   `app/t/[token]/**`, `app/t/landing/**`, `app/t/venue/**`, `app/console/orders/**`,
   `supabase/migrations/*_m5_*.sql`, `tests/db/ordering-loop.test.ts`
@@ -439,7 +439,8 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
 
 ### M8 — Money: payment, ledger, commission, wallet, payout
 
-- **Status:** todo
+- **Status:** in-progress
+- **Started:** 2026-12-22 (definition of done in `.aidev/evidence/M8-verification.md`)
 - **Requirements:** FR-027, FR-028, FR-029, FR-030, FR-031, FR-032, FR-033,
   FR-034, FR-035, FR-036, FR-058
 - **Reference implementation:** read `C:\Users\HP\Desktop\community.vhm.ng`

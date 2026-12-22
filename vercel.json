@@ -19,6 +19,7 @@
     { "source": "/health", "destination": "/api/health", "permanent": false }
   ],
   "crons": [
-    { "path": "/api/cron/idle-sessions", "schedule": "*/15 * * * *" }
+    { "path": "/api/cron/idle-sessions", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/release-reserves", "schedule": "0 2 * * *" }
   ]
 }

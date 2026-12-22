@@ -51,10 +51,6 @@ for (const line of lines) {
 // M7 and M8 list their requirements as prose, not table rows.
 const PROSE_IDS = {
   M7: ['FR-051', 'FR-052', 'FR-054', 'FR-055', 'FR-056'],
-  M8: [
-    'FR-027', 'FR-028', 'FR-029', 'FR-030', 'FR-031', 'FR-031a',
-    'FR-032', 'FR-033', 'FR-034', 'FR-035', 'FR-036',
-  ],
 };
 for (const [sec, ids] of Object.entries(PROSE_IDS)) {
   for (const id of ids) {

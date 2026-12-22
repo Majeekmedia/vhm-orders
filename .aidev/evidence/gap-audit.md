@@ -65,17 +65,17 @@ lines, claiming 80 functional requirements when there are 71.
 | M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
 | M6 Boards & realtime | 7 | 6 | 0 | 1 | **partial** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
-| M8 Money | 11 | 0 | 0 | 11 | **not started** |
+| M8 Money | 11 | 3 | 7 | 1 | **in-progress** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **47** | **5** | **21** | **64% of FRs done** |
+| **FR total** | **73** | **50** | **12** | **11** | **68% of FRs done** |
 
 ### Non-functional requirements (10)
 
 | Status | Count | Which |
 |---|---|---|
-| **DONE** | 5 | NFR-002 (MFA), NFR-003 (no escalation), NFR-004 (integer money), NFR-007 (backup/restore), NFR-010 (env validation) |
+| **DONE** | 6 | NFR-002 (MFA), NFR-003 (no escalation), NFR-004 (integer money), NFR-005 (webhooks — HMAC verified + idempotency pinned by tests), NFR-007 (backup/restore), NFR-010 (env validation) |
 | **PARTIAL** | 1 | NFR-008 (deployment — live on Vercel, no rollback drill) |
-| **MISSING** | 4 | NFR-001 (accessibility), NFR-005 (webhooks), NFR-006 (performance), NFR-009 (monitoring) |
+| **MISSING** | 3 | NFR-001 (accessibility), NFR-006 (performance), NFR-009 (monitoring) |
 
 ### Combined
 
@@ -226,17 +226,24 @@ no code path sets it. That is scaffolding, not the feature.
 
 ---
 
-## M8 — Money (0/11) — **not started**
+## M8 — Money (3 done · 7 partial · 1 missing) — **in-progress (skeleton built, sandbox not verified)**
 
-FR-027 Paystack · FR-028 webhook verification · FR-029 append-only ledger ·
-FR-030 tiered commission · FR-031 VHM bears gateway fee · FR-031a margin visibility ·
-FR-032 commission shown to the business · FR-033 payouts require settled funds ·
-FR-034 reserve held and released · FR-035 payout recorded and reversible ·
-FR-036 automatic payout earned · FR-058 reports separate cash from online.
+| FR | Requirement | Status | Gap |
+|---|---|---|---|
+| FR-027 | Online payment through Paystack | **PARTIAL** | `lib/paystack.ts` initialise; pay-online choice at checkout; order created `pending_payment` with a `payments` row. **Not yet verified against a real Paystack sandbox** — no sandbox keys in `.env.local`, so the actual redirect + webhook delivery has not run. |
+| FR-028 | Webhooks verified and idempotent | **PARTIAL** | `app/api/webhooks/paystack/route.ts` verifies HMAC-SHA512 over the raw body (units tested); `webhook_events (provider, event_id)` UNIQUE makes a repeat a no-op (DB test); amount/currency mismatch quarantined (unit). **No real webhook has been delivered** — verification is at unit/DB level. |
+| FR-029 | Every money movement is a ledger entry | **PARTIAL** | `ledger_entries` + `wallets` created; append-only trigger (UPDATE refused, DELETE refused while the business exists — DB test); balance derived from `SUM(amount_kobo)`; order payment posts `order_payment`/`commission`/`reserve_hold`. **Refund entry not wired to a refund action yet** (the M5 refund-decision trigger still only records the decision). |
+| FR-030 | Commission tiered and capped | **DONE** | `computeCommission` (lib/money.ts) pinned by unit tests; the webhook plan applies the schedule. |
+| FR-031 | VHM bears the gateway fee | **DONE** | Gateway fee is written only to `platform_ledger_entries` (`gateway_fee_expense`), never to the business ledger (unit-tested). |
+| FR-031a | Platform margin measured per order | **PARTIAL** | `computePlatformMargin` + per-order platform ledger entries recorded. **No margin report screen yet** (reporting is M9). |
+| FR-032 | Commission shown to the business | **PARTIAL** | The wallet statement lists commission entries. **No order-detail commission line yet.** |
+| FR-033 | Payouts require settled funds | **DONE** | `checkPayoutAllowed` + `/console/wallet` request form; unit tests for below-minimum and above-available refusals. |
+| FR-034 | Reserve held and released | **PARTIAL** | 5% `reserve_hold` posted on payment; `/api/cron/release-reserves` releases holds after 7 days (cron in `vercel.json`); unit tests for the due/release logic. **The cron has not been exercised against the database** (needs `CRON_SECRET` set and a 7-day-old hold). |
+| FR-035 | Payout execution recorded and reversible | **PARTIAL** | `/admin/payouts` approve/fail + `initiateTransfer` (`lib/paystack.ts`); `payout` and `payout_reversal` ledger entries. **No real transfer has been attempted** — Paystack keys not configured. |
+| FR-036 | Automatic daily payout earned, not default | **MISSING** | Not built: no 30-day eligibility check, no auto-payout toggle. |
 
-**The pure maths is built and well tested** (`lib/money.ts`: commission tiers, gateway fee,
-margin, reserve, `applyBps`). **No table, no endpoint, no wallet, no ledger.** The wallet
-card on the console links to a page that does not exist.
+**Also note:** FR-058 (reports separate cash from online) is listed under M9. The
+`/console/wallet` page now exists (the dashboard link was a dead link before M8).
 
 ---
 
@@ -263,7 +270,7 @@ card on the console links to a page that does not exist.
 | NFR-002 | MFA for platform admins | **DONE** |
 | NFR-003 | No privilege escalation | **DONE** |
 | NFR-004 | Integer money | **DONE** |
-| NFR-005 | Webhooks idempotent | **NOT STARTED** (M8) |
+| NFR-005 | Webhooks idempotent | **DONE** — HMAC-SHA512 over the raw body verified (unit-tested); `webhook_events (provider, event_id)` UNIQUE makes a repeat a no-op (DB-tested) |
 | NFR-006 | Performance targets | **NOT STARTED** |
 | NFR-007 | Backup and restore | **DONE** — with the off-site gap recorded |
 | NFR-008 | Deployment | **PARTIAL** — live on Vercel; no rollback drill |

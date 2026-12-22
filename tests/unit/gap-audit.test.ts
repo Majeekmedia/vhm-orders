@@ -78,10 +78,6 @@ function readRows(): Row[] {
 function proseMissing(): Row[] {
   const prose: Record<string, string[]> = {
     M7: ['FR-051', 'FR-052', 'FR-054', 'FR-055', 'FR-056'],
-    M8: [
-      'FR-027', 'FR-028', 'FR-029', 'FR-030', 'FR-031', 'FR-031a',
-      'FR-032', 'FR-033', 'FR-034', 'FR-035', 'FR-036',
-    ],
   };
   return Object.entries(prose).flatMap(([section, ids]) =>
     ids.map((id) => ({ id, section, status: 'MISSING' as Status })),
