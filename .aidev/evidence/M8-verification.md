@@ -81,14 +81,23 @@ Evidence:      .aidev/evidence/M8-verification.md (this file)
    behaviour text and is pinned by `lib/money.test.ts`; the ledger test asserts the
    same. **Needs client confirmation.**
 
-## Test-data note (data safety)
+## Test-data note (data safety) — CLEANED 2026-12-22 with explicit owner approval
 
 The first run of `tests/db/m8-money.test.ts` wrote 5 ledger entries into the **zema
-demo business's wallet** (`m8test-*` and `m8rel-*` references; cached balance now
-900,000 kobo). The test was corrected to use a throwaway `zz-test-*` business and
-now cleans up by cascade. The 5 entries on zema are test data, but the ledger is
-append-only so they cannot be deleted through the normal path — raising for explicit
-permission to remove (a compensating reversal or an approved cleanup).
+demo business's wallet** (`m8test-*` and `m8rel-*` references; cached balance 900,000
+kobo). The test was corrected to use a throwaway `zz-test-*` business (cleans up by
+cascade).
+
+The 5 entries were deleted on 2026-12-22 after the owner gave explicit approval:
+
+- backup first: `backups/vhm-orders_2026-12-22_17-31-27_before-m8-test-ledger-delete.dump`
+  (282 KB, 41 table-data entries; `.auth.dump` 18.9 KB, 2 entries — both verified by `pg_restore --list`)
+- one transaction: assert exactly the 5 expected references (and NO other zema ledger rows),
+  `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`, delete the 5,
+  recompute `wallets.cached_balance_kobo` from the remaining ledger (0), re-enable the trigger
+- verified: `remaining zema ledger rows = 0`, `zema wallet cache = 0`, trigger enabled again
+- one residue remains in `webhook_events` (`m8test-event-1797944035919`, no business_id) —
+  harmless, flagged to the owner
 
 ## Tally
 
