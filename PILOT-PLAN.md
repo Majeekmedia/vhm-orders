@@ -115,18 +115,66 @@ This is the highest-risk milestone and the requirement to go live is commercial
 
 ---
 
-## The decision I need from you
+## Decisions received (2026-12-22)
 
-1. **Pilot payment mode.** Is the first business cash-only for the pilot (so M8 can wait),
-   or must online payment work before they open? Cash-only lets us launch with P0 in days;
-   online payment means M8 first.
-2. **Owner sign-in path.** Are you happy for the owner to receive an invite/password link
-   from you (copy-paste, same as staff invites), or do you want an email provider wired
-   before launch?
-3. **Venue shape.** Confirm the first business is one business with two venues
-   (restaurant + bar) sharing one menu with per-venue availability/pricing, or two
-   separate businesses. The data model supports one business + two venues, and that is
-   the right shape for a restaurant with a bar.
+1. **Online payment — reuse the community.vhm.ng Paystack account.** Same company
+   (Village Headmaster) owns both platforms. Its `PAYSTACK_SECRET_KEY` and
+   `PAYSTACK_WEBHOOK_SECRET` are already configured on `community.vhm.ng`.
+   - Paystack supports **multiple webhook endpoints per account** (Developers →
+     Webhook endpoints). Add a second endpoint for this app at
+     `https://order.vhm.ng/api/webhooks/paystack`; events fan out to every
+     subscribed endpoint. No change to the community.vhm.ng handler is needed.
+   - The secret key is shared (same account), so the new endpoint verifies with the
+     same `PAYSTACK_WEBHOOK_SECRET` / `x-paystack-signature` HMAC-SHA512.
+   - **Must not copy the community.vhm.ng webhook code as-is**: it reads the body via
+     `request.clone().text()` and trusts `status` without amount/currency checks, and the
+     reference stores a mutable wallet balance. Ours must verify HMAC over the raw body,
+     reconcile amount + currency against our own order, and be idempotent by event id
+     (NFR-005). The pure fee maths in `lib/money.ts` is already built and tested.
+2. **Email — Zoho Mail (`order@vhm.ng`).** Same provider as `community.vhm.ng`.
+   - Supabase Auth supports custom SMTP: `smtp.zoho.com:465` SSL (or `smtppro.zoho.com`
+     for paid orgs) with the mailbox address + an application-specific password.
+     This lifts the 2-per-hour default limit to 30/hr (and can be raised via
+     `rate_limit_email_sent`).
+   - Supabase Auth sends its own confirmation/recovery/invite emails once SMTP is
+     configured. For our own notices (signup approved/rejected), use `email_outbox`
+     + a sender using the same Zoho SMTP.
+   - Needs from you: the mailbox address, the SMTP host (standard vs pro), and an
+     **app-specific password** (never the account password — and never paste it in chat;
+     put it in `.env.local` / Vercel env vars).
+3. **Venue model — confirmed as designed.** One business = landing page
+   (`/zema`) + several venues, each with its **own menu and its own QR codes** leading
+   to that venue's menu page. This is the existing schema:
+   `business → venues → service_points (QR)`; menu library owned by the business,
+   per-venue availability + price via `venue_items` (FR-013); each QR token resolves
+   to a service point, whose menu is loaded with `loadMenu(businessId, venueId)`.
+   What is **not yet true** and needs building for "a truly separate menu per venue":
+   - **Category-level venue scoping** — today only items can be excluded per venue;
+     a bar should not show the restaurant's "Mains" category at all. Need
+     `venue_categories` (or a venue scope on categories) and filtering in
+     `loadMenu`.
+   - **A venue's page shows the business's menu unless items are excluded** — i.e.
+     default is "everything at every venue". For a restaurant + bar the onboarding must
+     make it easy to start a venue with a clean slate rather than 60 exclusions.
+   - The **venue's own menu page** exists at `/<slug>/v/<venue-slug>` and the QR
+     (`/<slug>/t/<token>`) already loads that venue's menu.
+   - A **per-venue menu builder** in the console (pick venue → see only that venue's
+     menu, add/remove dishes for it) is the screen a real operator expects; the
+     current `/console/venue-menu` is a per-dish offered/excluded toggle across the
+     whole library.
+   - Station↔venue mapping is by dish/category station, not by venue; confirm whether
+     the bar venue should route to the Bar station automatically (today it is per-dish
+     or per-category).
+
+## Still outstanding for me to start
+
+- **Paystack account details**: confirm the platform may use the same Paystack
+  account's keys (no new account, no split payment). Confirm the exact webhook
+  endpoint URL to register: `https://order.vhm.ng/api/webhooks/paystack`.
+- **Zoho password** goes into `.env.local` / Vercel env vars directly — not into chat.
+- **Vercel plan** (Hobby vs Pro) — decides whether the daily payout cron exists later.
+- **VAT / service charge** numbers for the first client (currently both default 0).
+
 
 ## Suggested sequence (what I would do next, in order)
 
