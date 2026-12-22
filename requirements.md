@@ -75,9 +75,9 @@ the payment rail; the business owns its brand and its customers.
   peak/off-peak, duration, cash or online payment.
 - Online payment via Paystack into the VHM merchant account.
 - Per-business wallet with an immutable ledger.
-- Tiered commission: 5% up to ₦20,000 of an order, 2.5% above, capped ₦2,000.
+- Tiered commission: 2.5% flat, capped ₦5,000 (client decision 2026-12-22).
 - Payouts: on request after settlement, plus daily automatic for eligible
-  businesses; minimum ₦5,000; 5% reserve held 7 days.
+  businesses; minimum ₦5,000. Reserve is OFF by default (2026-12-22).
 - Loyalty points and discount codes with usage limits.
 - Reporting: sales, commission, stock, staff activity, per venue and consolidated.
 - Super admin: businesses, commission overrides, payouts, audit log.
@@ -613,15 +613,18 @@ Platform (VHM)
   through the application.
 - **Priority:** must-have
 
-### FR-030 — Commission is tiered and capped
+### FR-030 — Commission is a flat rate, capped (client decision 2026-12-22)
 
 - **Role:** Platform
-- **Behaviour:** Commission on an online payment is 5% of the portion up to
-  ₦20,000 plus 2.5% of the portion above, capped at ₦2,000 per order. Cash is ₦0.
-  The schedule is configurable per business by super admin.
+- **Behaviour:** Commission on an online payment is a flat **2.5%** of the
+  commissionable value, **capped at ₦5,000** per order. Cash is ₦0. The schedule
+  is configurable per business by super admin.
 - **Acceptance:** Given a ₦50,000 online order at the default schedule, commission
-  is ₦2,000 (cap applied, not ₦2,500); given ₦10,000, commission is ₦500.
+  is ₦1,250; given ₦10,000, commission is ₦250; given ₦500,000, commission is
+  capped at ₦5,000 (not ₦12,500).
 - **Priority:** must-have
+- **Change note (2026-12-22):** replaced the earlier tiered schedule (5% of the
+  first ₦20,000 + 2.5% above, capped ₦2,000) at the client's decision.
 
 ### FR-031 — VHM bears the gateway fee, out of its own commission
 
@@ -668,14 +671,19 @@ Platform (VHM)
   rejected and no transfer is created.
 - **Priority:** must-have
 
-### FR-034 — Reserve is held and released
+### FR-034 — Reserve is held and released — **OFF by default (client decision 2026-12-22)**
 
 - **Role:** Platform
-- **Behaviour:** 5% of each online payment is held 7 days as a refund reserve,
-  then released to available balance automatically.
-- **Acceptance:** Given a ₦10,000 payment today, ₦9,250 is available and ₦462.50
-  is held in reserve; after 7 days the reserve is released.
+- **Behaviour:** The refund reserve is **disabled by default** (0%): no money is
+  held back from an online payment. A business may opt in by setting
+  `reserve_pct_bps`; when set, that percentage of each online payment is held for
+  7 days and then released to available balance automatically.
+- **Acceptance:** Given a ₦10,000 online payment with the default (reserve off),
+  the whole amount is available and nothing is held. Given a business that opts in
+  at 5%, ₦500 is held and released after 7 days.
 - **Priority:** must-have
+- **Change note (2026-12-22):** the client asked not to hold customers' money in
+  reserve for now; the mechanism remains for a business that opts in.
 
 ### FR-035 — Payout execution is recorded and reversible on failure
 
@@ -1039,9 +1047,8 @@ unpaid ──▶ pending_payment ──▶ paid
 1. **The server is the authority** for prices, totals, permissions, stock and
    payment state. No client-supplied value is trusted.
 2. **Money is integer minor units (kobo).** No floating point in any money path.
-3. **Commission** = 5% of the first ₦20,000 of an online order's commissionable
-   value, plus 2.5% of the remainder, capped at ₦2,000. Cash = ₦0. Configurable
-   per business.
+3. **Commission** = a flat 2.5% of an online order's commissionable value, capped at
+   ₦5,000. Cash = ₦0. Configurable per business (client decision 2026-12-22).
 4. **Gateway fee is borne by Village Headmaster**, taken from its commission. It
    never reduces the amount credited to a business, and the business never sees it
    as a deduction. Commission is computed on the commissionable value, not on
@@ -1049,7 +1056,8 @@ unpaid ──▶ pending_payment ──▶ paid
    loss-making order is visible rather than silent.
 5. **Commissionable value excludes tax and service charge** and is calculated
    after discounts — the platform never charges commission on tax.
-6. **Reserve** = 5% of each online payment, held 7 days.
+6. **Reserve** = 0 by default (off, client decision 2026-12-22); a business may
+   opt in with a non-zero `reserve_pct_bps`, held 7 days then released.
 7. **Payout** requires available balance ≥ ₦5,000, settled (T+1) funds, and no
    open dispute on the business.
 8. **An order may only be placed on an active service point.**

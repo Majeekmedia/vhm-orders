@@ -6,6 +6,35 @@
   FR-033, FR-034, FR-035, FR-036
 - **Started:** 2026-12-22
 
+## Client decision 2026-12-22 — reserve OFF, commission flat 2.5% capped ₦5,000
+
+The two number questions raised on 2026-12-22 were settled by the client:
+
+1. **Reserve is dropped for now.** The 5% refund reserve hold is not taken from
+   customers' money. `computeReserve` defaults to 0; `planOnlinePayment` posts no
+   `reserve_hold` entry when the rate is 0; migration `20261232000000` sets the
+   `businesses.reserve_pct_bps` column default to 0 and resolves the existing
+   businesses (all demo/test data) to 0. The mechanism remains for a business that
+   opts in later.
+2. **Commission is a flat 2.5%, capped at ₦5,000 per order.** Replaces the tiered
+   5% of first ₦20,000 + 2.5% above, capped ₦2,000. `DEFAULT_COMMISSION` in
+   `lib/money.ts` was updated (flat rate via equal tier rates; cap ₦5,000).
+
+Consequences for the requirement numbers, updated in `requirements.md`:
+
+- FR-030: ₦10,000 → ₦250 commission; ₦50,000 → ₦1,250; ₦500,000 → capped ₦5,000
+  (cap binds at ₦200,000).
+- FR-034: default — nothing held; a ₦10,000 online payment is fully available.
+- FR-031a break-even moved: with a ₦50 service fee and 2.5% commission the
+  platform loses money below ₦5,000 (was ₦1,429).
+- Gap audit: FR-030 DONE, FR-034 DONE (reserve is off by default; opt-in path
+  unit-tested and the daily release cron exists). M8 = 4 done / 6 partial / 1
+  missing; FR total 51 done / 11 partial / 11 missing (70%).
+- Tests updated: `lib/money.test.ts` (42), `lib/ledger.test.ts` (26); full unit
+  suite 706 passed, `tests/db/m8-money.test.ts` 6/6 against the live schema.
+
+**Backup before the migration:** `backups/vhm-orders_2026-12-22_18-12-48_m8-reserve-off.dump`.
+
 ## Definition of done (written before any code)
 
 ```
@@ -36,10 +65,11 @@ Evidence:      .aidev/evidence/M8-verification.md (this file)
 | File | Purpose |
 |---|---|
 | `supabase/migrations/20261231000000_m8_money.sql` | `payments`, `webhook_events`, `wallets`, `ledger_entries` (append-only trigger + cache-sync trigger), `platform_ledger_entries`, `bank_accounts`, `payouts` (aal2 restrictive RLS) |
+| `supabase/migrations/20261232000000_m8_reserve_off_commission_flat.sql` | `businesses.reserve_pct_bps` default 500 -> 0; existing (demo/test) businesses resolved to 0 |
 | `lib/ledger.ts` | Pure: `deriveWalletBalance`, `planOnlinePayment`, `checkPayoutAllowed`, `holdsDueForRelease`, `planReserveRelease` |
-| `lib/ledger.test.ts` | 25 tests: AC-004 sum, AC-003 cash, commission cap/tier, gateway fee platform-only, negative margin, payout floor, reserve release |
+| `lib/ledger.test.ts` | 26 tests: AC-004 sum, AC-003 cash, flat 2.5% commission, cap ₦5,000, gateway fee platform-only, negative margin, payout floor, reserve opt-in + release |
 | `lib/paystack.ts` | Signature verification (both `x-paystack-signature` and `Paystack-Signature`), `webhookEventId`, `reconcileChargeSuccess`, `initializeTransaction`, `initiateTransfer` |
-| `lib/paystack.test.ts` | 22 tests: valid/tampered/wrong-secret signatures, replay window, duplicate event id, amount/currency quarantine |
+| `lib/paystack.test.ts` | 26 tests: valid/tampered/wrong-secret signatures, replay window, duplicate event id, amount/currency quarantine, secret resolution |
 | `lib/payment-webhook.ts` | Idempotent webhook processing: claim event → reconcile → confirm → ledger |
 | `app/api/webhooks/paystack/route.ts` | Raw-body HMAC verify, 200 for every decidable outcome, 500 only when we could not persist |
 | `app/api/cron/release-reserves/route.ts` | 7-day reserve release sweep, `CRON_SECRET` guarded, in `vercel.json` (daily) |
@@ -52,7 +82,7 @@ Evidence:      .aidev/evidence/M8-verification.md (this file)
 | Check | Result |
 |---|---|
 | `npm run typecheck` | passed |
-| `npm run test` (unit) | **699 passed** (41 files), including 25 ledger + 22 paystack + 7 gap-audit |
+| `npm run test` (unit) | **706 passed** (41 files), including 42 money + 26 ledger + 26 paystack + 7 gap-audit |
 | `npm run test:db -- tests/db/m8-money.test.ts` | **6 passed** against the live Supabase schema |
 | `npm run build:only` | passed (webhook + cron routes compile) |
 | Migration applied | `20261231000000_m8_money.sql`, with pre-migration backup `backups/vhm-orders_2026-12-22_12-52-04_m8-money.dump` |
@@ -66,20 +96,16 @@ Evidence:      .aidev/evidence/M8-verification.md (this file)
 | AC-004 | Wallet reconciles | **PASS** — DB test proves cache == ledger sum and derived total == literal sum |
 | NFR-005 | Webhooks idempotent | **PASS** — UNIQUE `(provider, event_id)` proven by DB test; replay returns `duplicate` |
 
-## Requirement inconsistencies found (recorded, not silently picked)
+## Requirement inconsistencies found — **RESOLVED by the 2026-12-22 decision**
 
-1. **FR-034's acceptance arithmetic does not add up.** It says a ₦10,000 payment
-   leaves "₦9,250 available and ₦462.50 held in reserve". But ₦9,250 + ₦462.50
-   = ₦9,712.50, not ₦10,000, and FR-031 says the business keeps ₦9,500 (₦10,000 −
-   ₦500 commission). The **rules** were implemented (5% reserve of the paid amount,
-   7-day hold, commission 5%/2.5% capped ₦2,000, gateway fee platform-side). **The
-   numbers in the example need the client to confirm.**
-2. **FR-030's acceptance contradicts its behaviour text.** Behaviour says progressive
-   (5% of first ₦20,000 + 2.5% above, capped ₦2,000), which gives **₦1,750** on
-   ₦50,000. The acceptance line says "₦50,000 → ₦2,000 (cap applied, not ₦2,500)" —
-   ₦2,500 would be a flat 5% on the whole order. `lib/money.ts` implements the
-   behaviour text and is pinned by `lib/money.test.ts`; the ledger test asserts the
-   same. **Needs client confirmation.**
+1. **FR-034's acceptance arithmetic did not add up.** It said a ₦10,000 payment
+   leaves "₦9,250 available and ₦462.50 held in reserve", which double-counted the
+   gateway fee that FR-031 forbids deducting and did not sum to ₦10,000.
+   **Resolved:** the client dropped the reserve for now — reserve defaults to 0, so
+   a ₦10,000 payment is fully available (no hold). FR-034 rewritten accordingly.
+2. **FR-030's acceptance contradicted its behaviour text** (progressive ₦1,750 vs
+   "₦2,000 cap applied"). **Resolved:** the client chose a flat **2.5% capped at
+   ₦5,000**; FR-030 rewritten and `lib/money.ts` updated. ₦50,000 → ₦1,250 now.
 
 ## Test-data note (data safety) — CLEANED 2026-12-22 with explicit owner approval
 

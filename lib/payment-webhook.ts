@@ -200,7 +200,11 @@ export async function processPaystackWebhook(event: PaystackEvent): Promise<Webh
     paidKobo: order.total_kobo,
     commissionableKobo: order.commissionable_kobo,
     serviceFeeKobo: order.service_fee_kobo,
-    reserveBps: businessRow?.reserve_pct_bps ?? 500,
+    /*
+     * Reserve is disabled by default (0). It is read from the business row so a
+     * business can opt in later; the migration sets the column default to 0.
+     */
+    reserveBps: businessRow?.reserve_pct_bps ?? 0,
     schedule: commissionScheduleFrom(businessRow?.commission_override),
   });
 

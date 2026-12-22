@@ -94,7 +94,7 @@ describe('deriveWalletBalance', () => {
 });
 
 describe('planOnlinePayment', () => {
-  it('posts order_payment, commission and reserve; never the gateway fee (FR-031)', () => {
+  it('posts order_payment and commission only; no reserve by default (client decision 2026-12-22); never the gateway fee (FR-031)', () => {
     const plan = planOnlinePayment({
       orderId: 'order-1',
       businessId: 'biz-1',
@@ -104,14 +104,15 @@ describe('planOnlinePayment', () => {
     });
 
     const types = plan.entries.map((e) => e.entryType);
-    expect(types).toEqual(['order_payment', 'commission', 'reserve_hold']);
+    expect(types).toEqual(['order_payment', 'commission']);
+    expect(types).not.toContain('reserve_hold');
     expect(types).not.toContain('gateway_fee');
 
     const byType = Object.fromEntries(plan.entries.map((e) => [e.entryType, e.amountKobo]));
     expect(byType['order_payment']).toBe(1_000_000);
-    expect(byType['commission']).toBeLessThan(0);
-    expect(byType['reserve_hold']).toBe(-50_000); // 5% of ₦10,000
-    expect(plan.reserveKobo).toBe(50_000);
+    // 2.5% of the ₦9,950 commissionable subtotal = ₦248.75
+    expect(byType['commission']).toBe(-24_875);
+    expect(plan.reserveKobo).toBe(0);
   });
 
   it('uses deterministic references so a retried posting is a no-op', () => {
@@ -126,21 +127,10 @@ describe('planOnlinePayment', () => {
     expect(plan.entries.map((e) => e.reference)).toEqual([
       'order_payment:order-2',
       'commission:order-2',
-      'reserve_hold:order-2',
     ]);
   });
 
-  it('applies the progressive schedule (FR-030): ₦50,000 → 5% of 20,000 + 2.5% of 30,000 = ₦1,750', () => {
-    /*
-     * FR-030's BEHAVIOUR text is progressive: 5% of the first ₦20,000 plus 2.5% of
-     * the remainder, capped at ₦2,000. At ₦50,000 that is ₦1,000 + ₦750 = ₦1,750.
-     *
-     * The FR-030 ACCEPTANCE line says "₦50,000 → ₦2,000 (cap applied, not ₦2,500)",
-     * which contradicts the behaviour text (₦2,500 would be a flat 5% on the whole
-     * order). lib/money.ts implements the behaviour text and is pinned by
-     * lib/money.test.ts; this test asserts the same rule. The conflict is recorded
-     * as a requirement inconsistency for the client to settle, not silently picked.
-     */
+  it('applies the flat 2.5% rate (client decision 2026-12-22): ₦50,000 → ₦1,250', () => {
     const plan = planOnlinePayment({
       orderId: 'order-3',
       businessId: 'biz-1',
@@ -149,22 +139,22 @@ describe('planOnlinePayment', () => {
       serviceFeeKobo: 0,
     });
 
-    expect(plan.commissionKobo).toBe(175_000); // ₦1,750, below the ₦2,000 cap
+    expect(plan.commissionKobo).toBe(125_000); // 2.5% of ₦50,000
   });
 
-  it('applies the ₦2,000 cap on a very large order (FR-030)', () => {
+  it('caps commission at ₦5,000 on a very large order (FR-030, client decision 2026-12-22)', () => {
     const plan = planOnlinePayment({
       orderId: 'order-3b',
       businessId: 'biz-1',
-      paidKobo: 10_000_000, // ₦100,000
-      commissionableKobo: 10_000_000,
+      paidKobo: 50_000_000, // ₦500,000; 2.5% = ₦12,500, capped to ₦5,000
+      commissionableKobo: 50_000_000,
       serviceFeeKobo: 0,
     });
 
-    expect(plan.commissionKobo).toBe(200_000);
+    expect(plan.commissionKobo).toBe(500_000); // ₦5,000 cap
   });
 
-  it('computes tiered commission on a ₦30,000 order (FR-030): 5% of 20,000 + 2.5% of 10,000', () => {
+  it('computes flat 2.5% on a ₦30,000 order (client decision 2026-12-22)', () => {
     const plan = planOnlinePayment({
       orderId: 'order-4',
       businessId: 'biz-1',
@@ -173,8 +163,22 @@ describe('planOnlinePayment', () => {
       serviceFeeKobo: 0,
     });
 
-    // ₦1,000 on the first ₦20,000 + ₦250 on the remaining ₦10,000 = ₦1,250
-    expect(plan.commissionKobo).toBe(125_000);
+    // 2.5% of ₦30,000 = ₦750
+    expect(plan.commissionKobo).toBe(75_000);
+  });
+
+  it('still posts a reserve_hold when a business opts in (reserveBps > 0)', () => {
+    const plan = planOnlinePayment({
+      orderId: 'order-4b',
+      businessId: 'biz-1',
+      paidKobo: 1_000_000,
+      commissionableKobo: 1_000_000,
+      serviceFeeKobo: 0,
+      reserveBps: 500, // opt-in 5%
+    });
+
+    expect(plan.entries.map((e) => e.entryType)).toEqual(['order_payment', 'commission', 'reserve_hold']);
+    expect(plan.reserveKobo).toBe(50_000);
   });
 
   it('records the gateway fee only in the platform ledger (FR-031, FR-031a)', () => {
@@ -215,7 +219,7 @@ describe('planOnlinePayment', () => {
       serviceFeeKobo: 5_000,
     });
 
-    // ₦1,000: commission ₦47.50 + ₦50 fee = ₦97.50 vs gateway fee ₦115 → negative
+    // ₦1,000: commission 2.5% (₦23.75) + ₦50 fee = ₦73.75 vs gateway fee ₦115 → negative
     expect(plan.netMarginKobo).toBeLessThan(0);
   });
 
@@ -245,7 +249,7 @@ describe('planOnlinePayment', () => {
 
     expect(plan.commissionKobo).toBe(0);
     // A zero commission means no commission entry, but the payment entry is still there.
-    expect(plan.entries.map((e) => e.entryType)).toEqual(['order_payment', 'reserve_hold']);
+    expect(plan.entries.map((e) => e.entryType)).toEqual(['order_payment']);
   });
 });
 
@@ -254,8 +258,8 @@ describe('computeCommission (FR-030, via money.ts)', () => {
     expect(computeCommission({ commissionableKobo: 1_000_000, paymentMethod: 'cash' })).toBe(0);
   });
 
-  it('₦10,000 online → ₦500', () => {
-    expect(computeCommission({ commissionableKobo: 1_000_000, paymentMethod: 'online' })).toBe(50_000);
+  it('₦10,000 online → ₦250 (flat 2.5%)', () => {
+    expect(computeCommission({ commissionableKobo: 1_000_000, paymentMethod: 'online' })).toBe(25_000);
   });
 });
 

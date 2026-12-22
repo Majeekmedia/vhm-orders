@@ -17,16 +17,25 @@ export type Kobo = number;
 
 export const KOBO_PER_NAIRA = 100;
 
-/** Default commission schedule. Overridable per business (FR-061). */
+/**
+ * Default commission schedule. Overridable per business (FR-061).
+ *
+ * **Changed 2026-12-22 (client decision):** a single flat rate of **2.5%** capped at
+ * **₦5,000** per order. The earlier tiered schedule (5% of the first ₦20,000 + 2.5%
+ * above, capped ₦2,000) is replaced.
+ *
+ * The shape is kept as two tiers so a future tiered schedule needs no code change: with
+ * `firstTierLimit` effectively unlimited and both rates at 2.5%, the sum is a flat 2.5%.
+ */
 export const DEFAULT_COMMISSION = {
-  /** 5% of the first tier of the commissionable value. */
-  firstRateBps: 500,
+  /** Rate applied to the first tier of the commissionable value. */
+  firstRateBps: 250,
   /** Commissionable value up to this threshold is charged at `firstRateBps`. */
-  firstTierLimit: 2_000_000, // ₦20,000
-  /** 2.5% of anything above the first tier. */
+  firstTierLimit: 2_000_000_000, // effectively no upper tier boundary — flat rate
+  /** Rate applied above the first tier — same as the first, so the rate is flat. */
   remainderRateBps: 250,
   /** Absolute cap on commission for one order. */
-  cap: 200_000, // ₦2,000
+  cap: 500_000, // ₦5,000
 } as const;
 
 /** Default customer service fee. Configurable per business, including to zero. */
@@ -152,10 +161,10 @@ export function applyBps(amountKobo: Kobo, bps: number): Kobo {
  * Cash orders always earn zero: the platform never touches the money, so taking
  * a cut would be unenforceable and dishonest to report as revenue.
  *
- * The schedule is progressive, like income tax: the first ₦20,000 of the
- * commissionable value is charged at 5%, anything above at 2.5%, and the result
- * is capped. This means a larger order never earns less commission than a
- * smaller one, which a flat tier boundary would break.
+ * **Default rate is a flat 2.5% capped at ₦5,000 per order (client decision
+ * 2026-12-22).** The implementation is still two-tier so a future progressive
+ * schedule needs no code change: the default sets both tiers to 2.5% with an
+ * effectively-unlimited first-tier limit, which sums to a flat 2.5%.
  */
 export function computeCommission(input: CommissionInput): Kobo {
   const { commissionableKobo, paymentMethod } = input;
@@ -236,11 +245,14 @@ export function sumLineTotals(lines: readonly { unitPriceKobo: Kobo; qty: number
 /**
  * Compute the reserve to hold back from an online payment (FR-034).
  *
- * The reserve exists to absorb refunds and chargebacks that arrive after the
- * business has already been paid out. It is held, not taken — it is released
- * back to the business after the hold period.
+ * **Reserve disabled 2026-12-22 (client decision):** the default is now **0** — no
+ * money is held back. The function and the ledger entries remain so a reserve can be
+ * switched on per business later by setting `businesses.reserve_pct_bps` to a
+ * non-zero rate; the plan skips the entry when the reserve is zero.
  */
-export function computeReserve(paidKobo: Kobo, reserveBps = 500): Kobo {
+export const DEFAULT_RESERVE_BPS = 0;
+
+export function computeReserve(paidKobo: Kobo, reserveBps = DEFAULT_RESERVE_BPS): Kobo {
   assertKobo(paidKobo, 'paidKobo');
   return applyBps(paidKobo, reserveBps);
 }

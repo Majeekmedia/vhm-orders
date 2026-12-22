@@ -204,7 +204,7 @@ platform_admins(id, user_id→auth.users, name, created_at)
 -- Tenancy ----------------------------------------------------------------
 businesses(id, slug UNIQUE, name, currency CHAR(3) DEFAULT 'NGN',
            status ENUM(active,suspended,pending), timezone,
-           commission_override JSONB NULL, reserve_pct_bps INT DEFAULT 500,
+           commission_override JSONB NULL, reserve_pct_bps INT DEFAULT 0,
            payout_min_kobo BIGINT DEFAULT 500000,
            branding JSONB, published_theme JSONB, theme_version INT, created_at)
 
@@ -756,8 +756,9 @@ receiver alone does not.
 
 - Customer-facing `service_fee_kobo`, default **₦50 flat**, shown as its own line
   on the order summary and receipt. Per-business configurable to zero.
-- Commission on the business remains the tiered 5% / 2.5% / ₦2,000 cap defined in
-  `requirements.md`, computed on the commissionable subtotal.
+- Commission on the business is a **flat 2.5%, capped at ₦5,000 per order**
+  (client decision 2026-12-22; replaces the tiered 5% / 2.5% / ₦2,000 cap),
+  computed on the commissionable subtotal.
 - **The service fee is not commissionable** — charging commission on our own fee
   would be double-dipping.
 - Whether VHM or the business absorbs the Paystack gateway fee is a **commercial

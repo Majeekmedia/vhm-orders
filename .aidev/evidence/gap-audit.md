@@ -65,9 +65,9 @@ lines, claiming 80 functional requirements when there are 71.
 | M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
 | M6 Boards & realtime | 7 | 6 | 0 | 1 | **partial** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
-| M8 Money | 11 | 3 | 7 | 1 | **in-progress** |
+| M8 Money | 11 | 4 | 6 | 1 | **in-progress** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **50** | **12** | **11** | **68% of FRs done** |
+| **FR total** | **73** | **51** | **11** | **11** | **70% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -232,13 +232,13 @@ no code path sets it. That is scaffolding, not the feature.
 |---|---|---|---|
 | FR-027 | Online payment through Paystack | **PARTIAL** | `lib/paystack.ts` initialise; pay-online choice at checkout; order created `pending_payment` with a `payments` row. **Not yet verified against a real Paystack sandbox** — no sandbox keys in `.env.local`, so the actual redirect + webhook delivery has not run. |
 | FR-028 | Webhooks verified and idempotent | **PARTIAL** | `app/api/webhooks/paystack/route.ts` verifies HMAC-SHA512 over the raw body (units tested); `webhook_events (provider, event_id)` UNIQUE makes a repeat a no-op (DB test); amount/currency mismatch quarantined (unit). **No real webhook has been delivered** — verification is at unit/DB level. |
-| FR-029 | Every money movement is a ledger entry | **PARTIAL** | `ledger_entries` + `wallets` created; append-only trigger (UPDATE refused, DELETE refused while the business exists — DB test); balance derived from `SUM(amount_kobo)`; order payment posts `order_payment`/`commission`/`reserve_hold`. **Refund entry not wired to a refund action yet** (the M5 refund-decision trigger still only records the decision). |
-| FR-030 | Commission tiered and capped | **DONE** | `computeCommission` (lib/money.ts) pinned by unit tests; the webhook plan applies the schedule. |
+| FR-029 | Every money movement is a ledger entry | **PARTIAL** | `ledger_entries` + `wallets` created; append-only trigger (UPDATE refused, DELETE refused while the business exists — DB test); balance derived from `SUM(amount_kobo)`; order payment posts `order_payment` + `commission` (and `reserve_hold` only if a business opts in). **Refund entry not wired to a refund action yet** (the M5 refund-decision trigger still only records the decision). |
+| FR-030 | Commission is a flat rate, capped (client decision 2026-12-22) | **DONE** | Flat 2.5% capped at ₦5,000 per order (`DEFAULT_COMMISSION` in lib/money.ts), pinned by unit tests; the webhook plan applies the schedule. Replaced the tiered 5%/2.5%/₦2,000 rule. |
 | FR-031 | VHM bears the gateway fee | **DONE** | Gateway fee is written only to `platform_ledger_entries` (`gateway_fee_expense`), never to the business ledger (unit-tested). |
 | FR-031a | Platform margin measured per order | **PARTIAL** | `computePlatformMargin` + per-order platform ledger entries recorded. **No margin report screen yet** (reporting is M9). |
 | FR-032 | Commission shown to the business | **PARTIAL** | The wallet statement lists commission entries. **No order-detail commission line yet.** |
 | FR-033 | Payouts require settled funds | **DONE** | `checkPayoutAllowed` + `/console/wallet` request form; unit tests for below-minimum and above-available refusals. |
-| FR-034 | Reserve held and released | **PARTIAL** | 5% `reserve_hold` posted on payment; `/api/cron/release-reserves` releases holds after 7 days (cron in `vercel.json`); unit tests for the due/release logic. **The cron has not been exercised against the database** (needs `CRON_SECRET` set and a 7-day-old hold). |
+| FR-034 | Reserve held and released — OFF by default (client decision 2026-12-22) | **DONE** | Reserve default is **0** (no hold; `computeReserve` default, `businesses.reserve_pct_bps` default 0 — migration `20261232000000`). A business may opt in with a non-zero rate; `/api/cron/release-reserves` releases holds after 7 days (cron daily in `vercel.json`); unit tests for opt-in, due/release logic. |
 | FR-035 | Payout execution recorded and reversible | **PARTIAL** | `/admin/payouts` approve/fail + `initiateTransfer` (`lib/paystack.ts`); `payout` and `payout_reversal` ledger entries. **No real transfer has been attempted** — Paystack keys not configured. |
 | FR-036 | Automatic daily payout earned, not default | **MISSING** | Not built: no 30-day eligibility check, no auto-payout toggle. |
 

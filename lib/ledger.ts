@@ -25,19 +25,29 @@
  * ## What an online payment posts (FR-029, FR-031)
  *
  *   order_payment   +total paid (the full amount the customer paid)
- *   commission      −tiered commission, capped (₦0 never for online; cash has no
- *                   ledger entry at all, AC-003)
- *   reserve_hold    −5% of the paid amount, held 7 days then released
+ *   commission      −flat 2.5% commission, capped at ₦5,000 per order
+ *                   (cash has NO ledger entry at all, AC-003)
+ *   reserve_hold    −reserve, ONLY when the business has a non-zero reserve rate;
+ *                   **the reserve is disabled by default (0) — decision 2026-12-22**
  *
  * The gateway fee (FR-031) is **not** posted to the business ledger — the platform
  * bears it. It goes to `platform_ledger_entries` so platform margin is measurable
  * and a negative margin is visible (FR-031a).
  *
  * So the business's net ledger movement for a ₦10,000 online order is:
- *   +10,000 − 500 (commission) − 500 (reserve) = 9,000 available + 500 held.
+ *   +10,000 − 250 (2.5% commission) = 9,750 available, no reserve held.
  */
 
-import { computeCommission, computeReserve, computePlatformMargin, DEFAULT_COMMISSION, type CommissionSchedule, type Kobo, computeGatewayFee } from './money';
+import {
+  computeCommission,
+  computeReserve,
+  computePlatformMargin,
+  DEFAULT_COMMISSION,
+  DEFAULT_RESERVE_BPS,
+  type CommissionSchedule,
+  type Kobo,
+  computeGatewayFee,
+} from './money';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -129,7 +139,10 @@ export interface OrderPaymentInput {
   readonly commissionableKobo: Kobo;
   /** The customer-facing service fee, for platform margin (FR-031a). */
   readonly serviceFeeKobo: Kobo;
-  /** Reserve basis points held back (default 500 = 5%). */
+  /**
+   * Reserve basis points held back. **Default 0 — reserve disabled 2026-12-22.**
+   * A business can switch it on by setting `businesses.reserve_pct_bps`.
+   */
   readonly reserveBps?: number;
   readonly schedule?: CommissionSchedule;
 }
@@ -174,7 +187,9 @@ export interface OnlinePaymentPlan {
  */
 export function planOnlinePayment(input: OrderPaymentInput): OnlinePaymentPlan {
   const schedule = input.schedule ?? DEFAULT_COMMISSION;
-  const reserveBps = input.reserveBps ?? 500;
+  /* Reserve is OFF by default (client decision 2026-12-22). A business can still
+   * switch it on via businesses.reserve_pct_bps — the entry is only posted when > 0. */
+  const reserveBps = input.reserveBps ?? DEFAULT_RESERVE_BPS;
 
   const commissionKobo = computeCommission({
     commissionableKobo: input.commissionableKobo,
@@ -211,7 +226,7 @@ export function planOnlinePayment(input: OrderPaymentInput): OnlinePaymentPlan {
     entries.push({
       entryType: 'reserve_hold',
       amountKobo: -reserveKobo,
-      memo: 'Refund reserve held 7 days',
+      memo: 'Refund reserve held',
       reference: `reserve_hold:${input.orderId}`,
     });
   }
