@@ -218,6 +218,12 @@ roles(id, business_id, name, is_preset BOOL, created_at,
       UNIQUE(business_id, name))
 role_permissions(role_id→roles, permission TEXT, PRIMARY KEY(role_id, permission))
 
+-- Client decision 2026-12-24: staff are assigned to a preparation station, and the
+-- owner may add/remove a permission for ONE person without touching their role.
+member_stations(business_id, user_id, station_id, PRIMARY KEY(business_id, user_id, station_id))
+member_permission_overrides(business_id, user_id, permission, granted BOOL,
+                            PRIMARY KEY(business_id, user_id, permission))
+
 -- Venues and service points ----------------------------------------------
 -- Client decision 2026-12-24: the QR belongs to the VENUE, not the table.
 venues(id, business_id, name, kind ENUM(restaurant,bar,hotel,court),
@@ -227,6 +233,10 @@ venues(id, business_id, name, kind ENUM(restaurant,bar,hotel,court),
 service_points(id, venue_id→venues, kind ENUM(table,room,court,counter),
                label, qr_token UNIQUE /* legacy: a sticker printed before 2026-12-24 */,
                status ENUM(inactive,active), capacity INT, sort_order)
+
+-- A station is where an order line is prepared (Bar, Kitchen, ...). The board filters
+-- to the actor's stations when they hold `order.read.station`.
+stations(id, business_id, name, slug, sort_order, is_active, UNIQUE(business_id, slug))
 
 -- Catalogue --------------------------------------------------------------
 menu_categories(id, business_id, name, sort_order, default_station, status)

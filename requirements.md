@@ -235,11 +235,14 @@ Platform (VHM)
 
 - **Role:** Visitor (business owner)
 - **Behaviour:** A public page describes the platform and captures a signup
-  request: business name, contact name, email, phone, business type and venue
-  count. Submission creates a *pending request* visible to super admin. It does
-  not create a live business.
+  request: business name, contact name, email, phone, business type, **which venue
+  types the business has** (checkboxes: restaurant, bar, basketball court, hotel —
+  client decision 2026-12-24) and venue count. Submission creates a *pending request*
+  visible to super admin. It does not create a live business.
 - **Acceptance:** Given a completed signup form, when submitted, a pending request
-  appears in super admin and no business, user or slug is created.
+  appears in super admin and no business, user or slug is created. Given a compound
+  business, when the owner ticks restaurant, bar and court, all three are stored on
+  the request so the platform knows which venue kinds and permissions to set up.
 - **Priority:** must-have
 
 ### FR-006 — Super admin approves or rejects a signup request
@@ -796,8 +799,16 @@ Platform (VHM)
   `venues.manage`, `reports.view_all`, `reports.view_own_venue`, `tasks.assign`,
   `tasks.complete`, `wallet.view`, `payout.request`, `bookings.manage`,
   `inventory.manage`, `business.manage`. Five presets exist and are cloneable.
+  **The role name is flexible** — the owner can create a role with any name (for
+  example "Kitchen assistant") and tick the permissions for it.
+  **Per-person overrides (client decision 2026-12-24):** on top of the role, the owner
+  can add or remove individual permissions for ONE staff member at any time, without
+  affecting anyone else on the same role. The role is the base; the override stores only
+  the difference. The owner always holds every permission and cannot be limited.
 - **Acceptance:** Given a role without `payments.refund`, when its member sends a
-  refund request, the server returns 403 and no refund is recorded.
+  refund request, the server returns 403 and no refund is recorded. Given two staff on
+  the same role, when the owner removes a permission from one of them, the other keeps
+  it and the first loses it.
 - **Priority:** must-have
 
 ### FR-042 — Staff are assigned to venues
@@ -808,6 +819,21 @@ Platform (VHM)
   business-wide visibility.
 - **Acceptance:** Given a waiter assigned only to the bar, when they open the
   board they see bar orders and cannot open restaurant orders even by URL.
+- **Priority:** must-have
+
+### FR-042a — Staff are assigned to a station, so orders reach the right person (client decision 2026-12-24)
+
+- **Role:** Business Owner / Manager
+- **Behaviour:** A preparation station is where an order line is made — Bar, Kitchen,
+  Hotel Kitchen. The owner adds, renames and removes stations and assigns each staff
+  member to the station(s) they work. A staff member with `order.read.station` sees on
+  the board only the orders that carry a ticket for one of their stations — bar orders
+  reach the bartender, food orders reach the kitchen. A person may cover several
+  stations. A station worker with no station assigned sees nothing (fail closed).
+- **Acceptance:** Given a bartender assigned to the Bar station and a cook assigned to
+  the Kitchen station, when a guest orders a drink and a meal, the bartender's board
+  shows the drink ticket and the cook's board shows the food ticket. Given a station
+  with menu items still pointing at it, removing it is refused until they are moved.
 - **Priority:** must-have
 
 ### FR-043 — Staff invites and deactivation
@@ -1284,6 +1310,9 @@ written down.
 | D11 | **Online-only ordering. The platform processes paid orders only.** Every order is created `pending_payment`, paid by Paystack, and only reaches the kitchen after the verified webhook marks it paid. Cash-at-table and `payment_timing` are retired. | 2026-12-22 | FR-020b |
 | D12 | **Each venue chooses whether a QR scan asks for a table number** (`venues.ask_table_on_scan`, default true). Owner toggles it in Venue settings; when on, the venue page asks the guest to pick a table before ordering. | 2026-12-22 | FR-020d |
 | D13 | **The QR code belongs to the VENUE, not the table.** One code per venue; the owner prints the same code many times and places it wherever guests are (tables, a court wall, a hotel reception desk). Scanning it opens that venue's menu; if the venue asks, a table-number popup appears and the answer is recorded on the order. A venue needs no tables to take orders. The old per-table QR is retired; a sticker printed before this decision still resolves to its venue. | 2026-12-24 | FR-015, FR-016, FR-020d |
+| D14 | **Staff are assigned to a station, so orders reach the right person.** A bartender is assigned to the Bar station and a cook to the Kitchen station; the board shows each person only their station's tickets. The owner adds/renames/removes stations and assigns staff on a Stations screen. | 2026-12-24 | FR-042a |
+| D15 | **Per-person permission overrides on top of the role.** The role is the base; the owner can add or remove individual permissions for ONE staff member at any time without affecting others on the same role. The owner always holds every permission and cannot be limited. | 2026-12-24 | FR-041 |
+| D16 | **Signup asks which venue types the business has.** Checkboxes for restaurant, bar, basketball court and hotel; a compound business ticks every kind it runs, so the platform knows which venue kinds and permissions to set up. | 2026-12-24 | FR-005 |
 
 ## Risks
 

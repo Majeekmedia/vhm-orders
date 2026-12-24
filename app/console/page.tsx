@@ -89,6 +89,7 @@ export default async function ConsoleOverviewPage() {
   const canAdjustStock = allows(actor, 'stock.adjust');
   const canManageStaff = allows(actor, 'staff.manage');
   const canManageRoles = allows(actor, 'role.manage');
+  const canManageStations = allows(actor, 'station.manage');
   const canViewWallet = allows(actor, 'wallet.view');
   const canManageVenues = allows(actor, 'venue.manage');
   const canSeeOrders =
@@ -181,6 +182,13 @@ export default async function ConsoleOverviewPage() {
       href: '/console/roles',
       title: 'Roles and permissions',
       body: 'Create your own roles and choose exactly what each may do.',
+    });
+  }
+  if (canManageStations) {
+    destinations.push({
+      href: '/console/stations',
+      title: 'Stations',
+      body: 'Bar, Kitchen and more - assign staff so each sees only their station\u2019s orders.',
     });
   }
   destinations.push({

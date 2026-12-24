@@ -79,6 +79,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
     description: 'Taking orders, moving them through the kitchen, serving them.',
     permissions: [
       'order.read.venue',
+      'order.read.station',
       'order.read.all',
       'order.accept',
       'order.reject',
@@ -111,6 +112,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
     permissions: [
       'staff.manage',
       'role.manage',
+      'station.manage',
       'task.assign',
       'task.complete',
       'checklist.manage',

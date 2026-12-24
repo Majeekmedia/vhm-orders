@@ -42,6 +42,8 @@ interface SignupRequestRow {
   email: string;
   phone: string;
   business_type: string | null;
+  /** Client decision 2026-12-24: every venue kind the business ticked. */
+  venue_types: string[] | null;
   venue_count: number | null;
   created_at: string;
 }
@@ -91,7 +93,7 @@ export default async function PlatformConsolePage() {
    */
   const { data: requestRows, error: requestsError } = await supabase
     .from('signup_requests')
-    .select('id, business_name, contact_name, email, phone, business_type, venue_count, created_at')
+    .select('id, business_name, contact_name, email, phone, business_type, venue_types, venue_count, created_at')
     .eq('status', 'pending')
     .order('created_at', { ascending: true })
     .returns<SignupRequestRow[]>();
@@ -175,7 +177,9 @@ export default async function PlatformConsolePage() {
                     </span>
                   </td>
                   <td style={{ padding: '0.5rem 0.25rem', fontSize: '0.75rem', color: '#475569' }}>
-                    {request.business_type ?? 'unknown type'}
+                    {request.venue_types !== null && request.venue_types.length > 0
+                      ? request.venue_types.join(', ')
+                      : (request.business_type ?? 'unknown type')}
                     {request.venue_count !== null ? ` - ${request.venue_count} venue(s)` : ''}
                   </td>
                   <td style={{ padding: '0.5rem 0.25rem' }}>

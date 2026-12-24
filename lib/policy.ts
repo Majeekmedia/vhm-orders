@@ -28,6 +28,11 @@ export interface Actor {
   readonly permissions: ReadonlySet<Permission>;
   /** Venues this actor is assigned to. Empty means "no venue scope granted". */
   readonly venueIds: ReadonlySet<string>;
+  /**
+   * Preparation stations this actor works (client decision 2026-12-24). Empty means
+   * "no station scope" — a station worker with none sees no orders.
+   */
+  readonly stationIds: ReadonlySet<string>;
   readonly isOwner: boolean;
   readonly isPlatformAdmin: boolean;
 }
@@ -141,6 +146,8 @@ export interface ActorRow {
   roleId: string;
   permissions: readonly string[];
   venueIds: readonly string[];
+  /** Preparation stations this actor works (client decision 2026-12-24). */
+  stationIds?: readonly string[];
   isOwner: boolean;
   isPlatformAdmin: boolean;
 }
@@ -191,6 +198,7 @@ export function buildActor(row: ActorRow, isPermission: (v: string) => v is Perm
     roleId: row.roleId,
     permissions,
     venueIds: new Set(row.venueIds),
+    stationIds: new Set(row.stationIds ?? []),
     isOwner: row.isOwner,
     isPlatformAdmin: row.isPlatformAdmin,
   };

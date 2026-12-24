@@ -34,7 +34,7 @@ interface MemberRow {
   display_name: string;
   status: 'invited' | 'active' | 'disabled';
   is_owner: boolean;
-  roles: { name: string } | null;
+  roles: { name: string; role_permissions: { permission: string }[] } | null;
 }
 
 interface InvitationRow {
@@ -66,10 +66,11 @@ export default async function StaffPage() {
     { data: roleRows },
     { data: venueRows },
     { data: assignmentRows },
+    { data: overrideRows },
   ] = await Promise.all([
     supabase
       .from('business_members')
-      .select('id, user_id, display_name, status, is_owner, roles ( name )')
+      .select('id, user_id, display_name, status, is_owner, roles ( name, role_permissions ( permission ) )')
       .eq('business_id', business.id)
       .order('is_owner', { ascending: false })
       .returns<MemberRow[]>(),
@@ -97,6 +98,11 @@ export default async function StaffPage() {
       .select('user_id, venue_id')
       .eq('business_id', business.id)
       .returns<{ user_id: string; venue_id: string }[]>(),
+    supabase
+      .from('member_permission_overrides')
+      .select('user_id, permission, granted')
+      .eq('business_id', business.id)
+      .returns<{ user_id: string; permission: string; granted: boolean }[]>(),
   ]);
 
   const venuesByUser = new Map<string, string[]>();
@@ -104,6 +110,17 @@ export default async function StaffPage() {
     const list = venuesByUser.get(row.user_id) ?? [];
     list.push(row.venue_id);
     venuesByUser.set(row.user_id, list);
+  }
+
+  /*
+   * Per-member permission overrides (client decision 2026-12-24), grouped by user so the
+   * per-person editor can show what differs from the role.
+   */
+  const overridesByUser = new Map<string, { permission: string; granted: boolean }[]>();
+  for (const row of overrideRows ?? []) {
+    const list = overridesByUser.get(row.user_id) ?? [];
+    list.push({ permission: row.permission, granted: row.granted });
+    overridesByUser.set(row.user_id, list);
   }
 
   /*
@@ -126,6 +143,8 @@ export default async function StaffPage() {
     displayName: row.display_name,
     email: emailById.get(row.user_id) ?? '(unknown)',
     roleName: row.roles?.name ?? '(no role)',
+    rolePermissions: (row.roles?.role_permissions ?? []).map((p) => p.permission),
+    permissionOverrides: overridesByUser.get(row.user_id) ?? [],
     status: row.status,
     isOwner: row.is_owner,
     venueIds: venuesByUser.get(row.user_id) ?? [],

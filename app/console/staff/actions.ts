@@ -26,6 +26,7 @@ import { revalidatePath } from 'next/cache';
 import { getConsoleContext } from '@/lib/console-context';
 import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
+import { overridesFromSelection } from '@/lib/member-permissions';
 import {
   buildInvitationUrl,
   detectDuplicate,
@@ -464,6 +465,110 @@ export async function setMemberVenuesAction(
   return {
     status: 'idle',
     message: validIds.length === 0 ? 'No venue assignments set.' : `Assigned to ${validIds.length} venue(s).`,
+    fieldErrors: {},
+    invitationLink: null,
+  };
+}
+
+/**
+ * Save a staff member's per-person permission overrides (client decision 2026-12-24).
+ *
+ * The role is the base. This stores only the DIFFERENCE between the role's permissions
+ * and the set the owner ticked for this one person:
+ *
+ *   - wanted but not in the role  -> granted = true  (add for this person)
+ *   - in the role but not wanted  -> granted = false (remove for this person)
+ *   - otherwise                   -> no row (the role decides)
+ *
+ * The owner may change these at any time. An owner's own permissions are never
+ * overridden - the business must always keep its root authority.
+ */
+export async function setMemberPermissionsAction(
+  _previous: StaffActionState,
+  formData: FormData,
+): Promise<StaffActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const memberId = String(formData.get('memberId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(memberId)) {
+    return { status: 'error', message: 'Unknown member.', fieldErrors: {}, invitationLink: null };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: member } = await supabase
+    .from('business_members')
+    .select('id, user_id, is_owner, roles ( role_permissions ( permission ) )')
+    .eq('id', memberId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{
+      id: string;
+      user_id: string;
+      is_owner: boolean;
+      roles: { role_permissions: { permission: string }[] } | null;
+    }>();
+
+  if (!member) {
+    return { status: 'error', message: 'That member does not exist.', fieldErrors: {}, invitationLink: null };
+  }
+
+  if (member.is_owner) {
+    return {
+      status: 'error',
+      message: 'The owner always has every permission and cannot be limited.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  const rolePermissions = (member.roles?.role_permissions ?? []).map((p) => p.permission);
+  const wanted = formData.getAll('permissions').map((value) => String(value));
+  const overrides = overridesFromSelection(rolePermissions, wanted);
+
+  const { error: deleteError } = await supabase
+    .from('member_permission_overrides')
+    .delete()
+    .eq('business_id', guardResult.businessId)
+    .eq('user_id', member.user_id);
+
+  if (deleteError) {
+    console.error('[staff] permission overrides clear failed', { code: deleteError.code });
+    return {
+      status: 'error',
+      message: 'Could not save the permissions. Please try again.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  if (overrides.length > 0) {
+    const { error: insertError } = await supabase.from('member_permission_overrides').insert(
+      overrides.map((row) => ({
+        business_id: guardResult.businessId,
+        user_id: member.user_id,
+        permission: row.permission,
+        granted: row.granted,
+      })),
+    );
+    if (insertError) {
+      console.error('[staff] permission overrides insert failed', { code: insertError.code });
+      return {
+        status: 'error',
+        message: 'Could not save the permissions. Please try again.',
+        fieldErrors: {},
+        invitationLink: null,
+      };
+    }
+  }
+
+  revalidatePath('/console/staff');
+  return {
+    status: 'idle',
+    message:
+      overrides.length === 0
+        ? 'Permissions now match the role exactly.'
+        : `Saved ${overrides.length} permission change(s) for this person.`,
     fieldErrors: {},
     invitationLink: null,
   };

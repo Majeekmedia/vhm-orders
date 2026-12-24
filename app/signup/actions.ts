@@ -72,6 +72,7 @@ export async function submitSignupRequestAction(
     email: String(formData.get('email') ?? ''),
     phone: String(formData.get('phone') ?? ''),
     businessType: String(formData.get('businessType') ?? ''),
+    venueTypes: formData.getAll('venueTypes').map((value) => String(value)),
     venueCount: String(formData.get('venueCount') ?? ''),
     message: String(formData.get('message') ?? ''),
   });
@@ -98,6 +99,7 @@ export async function submitSignupRequestAction(
     email: validation.values.email,
     phone: validation.values.phone,
     business_type: validation.values.businessType,
+    venue_types: validation.values.venueTypes,
     venue_count: validation.values.venueCount,
     message: validation.values.message,
     status: 'pending',

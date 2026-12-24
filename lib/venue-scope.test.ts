@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canSeeOrderInScope, orderScopeFor, venueFilterFor } from './venue-scope';
+import {
+  canSeeOrderByStation,
+  canSeeOrderInScope,
+  orderScopeFor,
+  stationFilterFor,
+  venueFilterFor,
+} from './venue-scope';
 import type { Actor } from './policy';
 import type { Permission } from './permissions';
 
@@ -17,6 +23,7 @@ function actor(
     roleId: 'role-1',
     permissions: new Set<Permission>(permissions),
     venueIds: new Set<string>(),
+    stationIds: new Set<string>(),
     isOwner: false,
     isPlatformAdmin: false,
     ...rest,
@@ -78,5 +85,58 @@ describe('venueFilterFor', () => {
     const filter = venueFilterFor({ kind: 'venues', venueIds: new Set([BAR, RESTAURANT]) });
     expect(filter).toEqual(expect.arrayContaining([BAR, RESTAURANT]));
     expect(filter?.length).toBe(2);
+  });
+});
+
+describe('station scope (client decision 2026-12-24)', () => {
+  const BAR_STATION = '44444444-0000-0000-0000-000000000001';
+  const KITCHEN_STATION = '55555555-0000-0000-0000-000000000002';
+
+  it('gives a station worker a stations scope, not a venue scope', () => {
+    const cook = actor({
+      permissions: ['order.read.station'],
+      venueIds: new Set([RESTAURANT]),
+      stationIds: new Set([KITCHEN_STATION]),
+    });
+    expect(orderScopeFor(cook)).toEqual({
+      kind: 'stations',
+      stationIds: new Set([KITCHEN_STATION]),
+      venueIds: new Set([RESTAURANT]),
+    });
+  });
+
+  it('lets a bartender see a bar-ticket order but not a kitchen-only order', () => {
+    const scope = orderScopeFor(
+      actor({
+        permissions: ['order.read.station'],
+        venueIds: new Set([BAR]),
+        stationIds: new Set([BAR_STATION]),
+      }),
+    );
+    expect(canSeeOrderByStation(scope, [BAR_STATION])).toBe(true);
+    expect(canSeeOrderByStation(scope, [KITCHEN_STATION])).toBe(false);
+    expect(canSeeOrderByStation(scope, [BAR_STATION, KITCHEN_STATION])).toBe(true);
+  });
+
+  it('fails closed when a station worker has no station assigned', () => {
+    const scope = orderScopeFor(
+      actor({ permissions: ['order.read.station'], venueIds: new Set([BAR]), stationIds: new Set() }),
+    );
+    expect(stationFilterFor(scope)).toEqual([]);
+    expect(canSeeOrderByStation(scope, [BAR_STATION])).toBe(false);
+  });
+
+  it('does not apply a station filter to a business-wide scope', () => {
+    const scope = orderScopeFor(actor({ permissions: ['order.read.all'] }));
+    expect(stationFilterFor(scope)).toBeNull();
+    expect(canSeeOrderByStation(scope, [BAR_STATION])).toBe(true);
+  });
+
+  it('order.read.all outranks order.read.station', () => {
+    const manager = actor({
+      permissions: ['order.read.all', 'order.read.station'],
+      stationIds: new Set([BAR_STATION]),
+    });
+    expect(orderScopeFor(manager)).toEqual({ kind: 'all' });
   });
 });

@@ -16,7 +16,7 @@
  */
 
 import { useActionState } from 'react';
-import { BUSINESS_TYPES } from '@/lib/signup';
+import { BUSINESS_TYPES, VENUE_TYPE_OPTIONS } from '@/lib/signup';
 import { submitSignupRequestAction } from './actions';
 import { initialSignupState } from './state';
 
@@ -150,7 +150,7 @@ export function SignupForm() {
           />
         </Field>
 
-        <Field id="businessType" label="Business type" error={errors['businessType']}>
+        <Field id="businessType" label="Main business type" error={errors['businessType']}>
           <select
             id="businessType"
             name="businessType"
@@ -192,6 +192,66 @@ export function SignupForm() {
           />
         </Field>
       </div>
+
+      {/*
+        Client decision 2026-12-24: tick every kind of venue the business has. A compound
+        business (restaurant + bar + court + hotel) ticks each one, and the platform then
+        knows which venue kinds and permissions to set up for them.
+      */}
+      <fieldset
+        id="venueTypes"
+        style={{
+          margin: 0,
+          padding: '0.875rem 1rem',
+          border: errors['venueTypes'] ? '1px solid #fecaca' : '1px solid #e2e8f0',
+          borderRadius: 10,
+          background: '#fffdf9',
+        }}
+      >
+        <legend style={{ fontSize: '0.8125rem', fontWeight: 700, padding: '0 0.25rem' }}>
+          What venues does your business have?
+        </legend>
+        <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: '#8a7a62' }}>
+          Tick all that apply. This tells us which venue types and permissions to set up
+          for you.
+        </p>
+        <div style={{ display: 'grid', gap: '0.5rem' }}>
+          {VENUE_TYPE_OPTIONS.map((option) => (
+            <label
+              key={option.value}
+              style={{
+                display: 'flex',
+                gap: '0.625rem',
+                alignItems: 'flex-start',
+                padding: '0.5rem 0.625rem',
+                border: '1px solid #e2e8f0',
+                borderRadius: 8,
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                name="venueTypes"
+                value={option.value}
+                style={{ marginTop: '0.125rem' }}
+              />
+              <span>
+                <span style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600 }}>
+                  {option.label}
+                </span>
+                <span style={{ display: 'block', fontSize: '0.75rem', color: '#8a7a62' }}>
+                  {option.description}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {errors['venueTypes'] !== undefined && (
+          <p id="venueTypes-error" role="alert" style={{ margin: '0.5rem 0 0', fontSize: '0.75rem', color: '#991b1b' }}>
+            {errors['venueTypes']}
+          </p>
+        )}
+      </fieldset>
 
       <Field id="message" label="Anything else?" hint="Optional." error={errors['message']}>
         <textarea

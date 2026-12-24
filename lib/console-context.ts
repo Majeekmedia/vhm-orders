@@ -20,6 +20,7 @@ import { getServiceClient } from './supabase';
 import { getSignedInUser } from './auth';
 import { buildActor, type Actor } from './policy';
 import { isPermission } from './permissions';
+import { effectivePermissions } from './member-permissions';
 
 /** Cookie holding the user's chosen business when they belong to several. */
 export const ACTIVE_BUSINESS_COOKIE = 'vhm_active_business';
@@ -114,13 +115,57 @@ export async function getConsoleContext(): Promise<ConsoleContext | null> {
     return null;
   }
 
+  /*
+   * Station scope (client decision 2026-12-24): which preparation stations this person
+   * works. A bartender is assigned to Bar, a cook to Kitchen, and the board shows them
+   * only their station's tickets.
+   */
+  const { data: stationRows, error: stationError } = await supabase
+    .from('member_stations')
+    .select('station_id')
+    .eq('business_id', business.id)
+    .eq('user_id', user.id);
+
+  if (stationError) {
+    // Fail closed: an unreadable station list must not become "all stations".
+    console.error('[console] station lookup failed', { code: stationError.code });
+    return null;
+  }
+
+  /*
+   * Per-member permission overrides (client decision 2026-12-24): the role is the base,
+   * and these rows add or remove individual permissions for this one person.
+   */
+  const { data: overrideRows, error: overrideError } = await supabase
+    .from('member_permission_overrides')
+    .select('permission, granted')
+    .eq('business_id', business.id)
+    .eq('user_id', user.id);
+
+  if (overrideError) {
+    // Fail closed: an unreadable override list must not silently drop a removal.
+    console.error('[console] permission override lookup failed', { code: overrideError.code });
+    return null;
+  }
+
+  const rolePermissions = (activeRow.roles?.role_permissions ?? []).map((p) => p.permission);
+  const permissions = effectivePermissions(
+    rolePermissions,
+    (overrideRows ?? []).map((row) => ({
+      permission: row.permission as string,
+      granted: row.granted as boolean,
+    })),
+    activeRow.is_owner,
+  );
+
   const actor = buildActor(
     {
       userId: user.id,
       businessId: business.id,
       roleId: activeRow.role_id,
-      permissions: (activeRow.roles?.role_permissions ?? []).map((p) => p.permission),
+      permissions: [...permissions],
       venueIds: (venueRows ?? []).map((r) => r.venue_id as string),
+      stationIds: (stationRows ?? []).map((r) => r.station_id as string),
       isOwner: activeRow.is_owner,
       isPlatformAdmin: false,
     },

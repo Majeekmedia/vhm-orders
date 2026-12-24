@@ -1,8 +1,8 @@
 # Gap audit — every requirement, honest status
 
 - **Date:** 2026-12-24 (venue-level QR: FR-015, FR-016, FR-020d, FR-009a rewritten for one QR per venue; online-only ordering + per-venue ask-table-on-scan)
-- **Requirement source:** `requirements.md` — **73 functional requirements** plus 10 NFRs,
-  and **74 rows in this audit** because FR-007a is ours rather than the client's. Counted
+- **Requirement source:** `requirements.md` — **74 functional requirements** plus 10 NFRs,
+  and **75 rows in this audit** because FR-007a is ours rather than the client's. Counted
   by `node scripts/count-gap-audit.mjs`; do not hand-count, which is how an earlier version
   came to claim 80 FRs when there were 71.
   `node scripts/count-gap-audit.mjs`. Two figures were wrong before 2026-12-14: the header
@@ -54,20 +54,20 @@ Re-run it after editing any row. **Do not hand-edit these numbers** — the prev
 of this table was hand-maintained and disagreed with its own detail rows in six of ten
 lines, claiming 80 functional requirements when there are 71.
 
-### Functional requirements (73)
+### Functional requirements (74)
 
 | Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
 | M1 Foundation | 1 | 1 | 0 | 0 | **done** |
 | M2 Tenancy | 11 | 11 | 0 | 0 | **done** |
 | M3 Catalogue | 8 | 7 | 1 | 0 | **partial** |
-| M4 Staff & access | 7 | 7 | 0 | 0 | **done** |
+| M4 Staff & access | 8 | 8 | 0 | 0 | **done** |
 | M5 Ordering | 18 | 16 | 2 | 0 | **partial** |
 | M6 Boards & realtime | 7 | 6 | 0 | 1 | **partial** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 4 | 6 | 1 | **in-progress** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **74** | **52** | **11** | **11** | **70% of FRs done** |
+| **FR total** | **75** | **53** | **11** | **11** | **71% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -79,7 +79,7 @@ lines, claiming 80 functional requirements when there are 71.
 
 ### Combined
 
-**83 requirement items** (74 FR rows + 10 NFR). **53 DONE (64%), 6 PARTIAL, 25 MISSING.**
+**85 requirement items** (75 FR rows + 10 NFR). **54 DONE (64%), 6 PARTIAL, 25 MISSING.**
 
 > `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
 > in this audit — no requirement is silently untracked.
@@ -121,7 +121,7 @@ entries underneath it.
 | FR-002a | One canonical URL per tenant | **DONE** | `lib/tenant-lookup.ts` + tests |
 | FR-003 | Business can be suspended | **DONE** | Suspend / activate / reactivate control on `/admin` (`app/admin/business-status.tsx`, `setBusinessStatusAction`, two-step confirm) with an audit row per transition. A suspended business shows the not-accepting-orders page on the landing, venue and QR routes (`components/not-taking-orders.tsx`) instead of a 404, and the order path refuses it (`lib/place-order.ts`). Data is preserved - only `status` changes. Lifecycle rules unit-tested in `lib/business-status.test.ts` (5 tests). The suspended page render was verified by HTTP probe (200, message present) but has no committed DB test yet - recorded as an honest remaining gap. |
 | FR-004 | Tenant isolation on the server | **DONE** | 12+ refusal cases, RLS, forged-header stripping |
-| FR-005 | **Public landing page with signup request** | **DONE** | Public `/signup` page and form (`app/signup/*`) capturing business name, contact name, email, phone, business type and venue count, validated by `lib/signup.ts` (22 unit tests). Submission writes one pending row to `signup_requests` via the service client after per-IP rate limiting; it creates no business, user or slug (verified by HTTP probe: pending row created, 0 businesses). |
+| FR-005 | **Public landing page with signup request** | **DONE** | **Venue-type checkboxes added 2026-12-24:** the signup form asks which venue types the business has (restaurant, bar, basketball court, hotel) and stores them in `signup_requests.venue_types` (migration `20261237000000`). Public `/signup` page and form (`app/signup/*`) capturing business name, contact name, email, phone, business type and venue count, validated by `lib/signup.ts` (22 unit tests). Submission writes one pending row to `signup_requests` via the service client after per-IP rate limiting; it creates no business, user or slug (verified by HTTP probe: pending row created, 0 businesses). |
 | FR-006 | **Super admin approves/rejects a signup** | **DONE** | Pending requests listed on `/admin` with `SignupRequestControls`. Approve provisions a business through `provisionBusiness` after an atomic pending-to-approved claim (so approving twice creates nothing) and records `signup_requests.business_id`. Reject requires a reason and queues an applicant notice in `email_outbox`. `lib/signup.ts` decision helpers unit-tested. Delivery of the notice still needs an email provider (same gap as FR-043). |
 | FR-006a | Short share links | **DONE** | `/s/[key]` + atomic counter |
 | FR-007 | Business controls its theme | **DONE** | Built 2026-12-20 - the four fields that were missing: about text, opening hours, contact phone and social links. All nine FR-007 controls now exist: logo, both colours, cover images, tagline, about text, opening hours, contact phone, social links (plus menu layout for FR-008). Edited in `/console/branding` (`app/console/branding/*`), validated in `lib/branding.ts` (`isSafeSocialUrl`, phone check via `lib/phone.ts`), read on the customer site through one defensive reader (`lib/published-branding.ts`) and shown in the `BusinessInfo` block (`app/t/parts/business-info.tsx`) on the landing, venue and QR menu pages. Draft/publish unchanged: an unpublished change is invisible to customers. Unit tests in `lib/branding.test.ts` and `lib/published-branding.test.ts`. |
@@ -154,8 +154,9 @@ category from the menu screen (hide exists for items only).
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
-| FR-041 | Custom roles from permission checkboxes | **DONE** | `/console/roles` — create, edit, copy, delete |
-| FR-042 | Staff assigned to venues | **DONE** | Built 2026-12-20. Two parts: (1) **assignment UI** on `/console/staff` — a per-member venue checkbox set saved with `setMemberVenuesAction` (replaces the member's `member_venues` set; venue ids validated to belong to the business); (2) **enforcement**, which was missing: the orders board and take-order page now filter to the actor's assigned venues via `lib/venue-scope.ts` (`orderScopeFor` / `venueFilterFor` / `canSeeOrderInScope`), and `advanceOrderAction` / `closeSessionAction` re-check the order's `venue_id` against that scope so a venue-limited role cannot act on another venue's order by URL. Owners, platform admins and roles holding `order.read.all` remain business-wide. Unit tests in `lib/venue-scope.test.ts` (10). Verified end-to-end with a throwaway bar-only waiter: board showed 0 restaurant orders (26 bar open orders), take-order page hid the restaurant; the owner control still saw both venues. Cleaned up afterwards. |
+| FR-041 | Custom roles from permission checkboxes | **DONE** | `/console/roles` — create, edit, copy, delete; role name is flexible. **Per-person permission overrides (client decision 2026-12-24):** `member_permission_overrides` + `lib/member-permissions.ts` (effectivePermissions / describePermissions / overridesFromSelection) + a per-person editor on `/console/staff` (`setMemberPermissionsAction`) so the owner can add/remove a permission for ONE staff member without affecting others on the same role. The owner always holds every permission and cannot be limited. Unit tests in `lib/member-permissions.test.ts`. |
+| FR-042 | Staff assigned to venues | **DONE** | **Station scope added 2026-12-24 (see FR-042a).** Built 2026-12-20. Two parts: (1) **assignment UI** on `/console/staff` — a per-member venue checkbox set saved with `setMemberVenuesAction` (replaces the member's `member_venues` set; venue ids validated to belong to the business); (2) **enforcement**, which was missing: the orders board and take-order page now filter to the actor's assigned venues via `lib/venue-scope.ts` (`orderScopeFor` / `venueFilterFor` / `canSeeOrderInScope`), and `advanceOrderAction` / `closeSessionAction` re-check the order's `venue_id` against that scope so a venue-limited role cannot act on another venue's order by URL. Owners, platform admins and roles holding `order.read.all` remain business-wide. Unit tests in `lib/venue-scope.test.ts` (10). Verified end-to-end with a throwaway bar-only waiter: board showed 0 restaurant orders (26 bar open orders), take-order page hid the restaurant; the owner control still saw both venues. Cleaned up afterwards. |
+| FR-042a | Staff assigned to a station (client decision 2026-12-24) | **DONE** | `member_stations` table + `/console/stations` (add/rename/remove stations, assign staff to each) + `order.read.station` permission + `station.manage`. The board (`lib/board-loader.ts`) filters orders to the actor's stations via `orderScopeFor`/`stationFilterFor`/`canSeeOrderByStation` in `lib/venue-scope.ts`, so bar orders reach the bartender and food orders reach the kitchen. A station worker with no station sees nothing (fail closed). Unit tests in `lib/venue-scope.test.ts`. |
 | FR-043 | Staff invites and deactivation | **DONE** | `/console/staff`, `/invite`; no email provider, so links are copied by hand |
 | FR-044 | Shifts define who is on duty | **DONE** | Built 2026-12-20. New `shifts` table + `/console/shifts` (create a shift: staff + venue + start/end; delete). The orders board shows an **On shift now** banner per venue (active shift = now within [starts,end)) and a per-order warning `Nobody is on shift for this venue` when an order sits at a venue with no one on shift (FR-044 acceptance: queued + warned). Active-shift rule in `lib/tasks.ts` `isShiftActive`/`staffOnShiftNow`. Unit tests `lib/tasks.test.ts`. Verified: guarded 404 signed out, 200 signed in, board banner renders. |
 | FR-045 | Manager creates checklists | **DONE** | Built 2026-12-20. New `checklists` + `checklist_items` tables + `/console/checklists` (`checklist.manage`): create a named checklist scoped to a venue with recurrence daily/once, add items with title + optional instructions. Daily instances are per-day by date (`checklist_completions.shift_date`, computed with the business timezone via `localDateFor`), so a new day shows a fresh unticked list and previous days are retained. Verified: a new date is a fresh instance (no unique clash). |
@@ -282,7 +283,7 @@ no code path sets it. That is scaffolding, not the feature.
 
 ## What this means
 
-**52 of 74 functional requirements are genuinely done (70%)**, plus 6 of 10 NFRs. The
+**53 of 75 functional requirements are genuinely done (71%)**, plus 6 of 10 NFRs. The
 foundation is sound: tenancy, authorisation, catalogue pricing, order placement, the state
 machine, the payment gate, staff order-taking, the realtime board, customer status page,
 Web Push notifications, and now the money milestone: Paystack checkout, verified webhooks,

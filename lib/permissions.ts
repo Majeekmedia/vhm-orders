@@ -25,6 +25,7 @@ export const PERMISSIONS = {
 
   // Orders
   'order.read.venue': 'View orders for assigned venues only',
+  'order.read.station': 'View only the orders for the station(s) you work',
   'order.read.all': 'View orders across every venue',
   'order.accept': 'Accept a new order',
   'order.reject': 'Reject a new or accepted order',
@@ -48,6 +49,7 @@ export const PERMISSIONS = {
   // Staff and tasks
   'staff.manage': 'Invite, edit and deactivate staff',
   'role.manage': 'Create and edit roles and their permissions',
+  'station.manage': 'Add, rename and remove preparation stations, and assign staff to them',
   'task.assign': 'Assign one-off tasks to staff',
   'task.complete': 'Complete assigned tasks and checklists',
   'checklist.manage': 'Create and edit shift checklists',
@@ -95,6 +97,7 @@ export const PRESET_ROLES: readonly PresetRole[] = [
       'booking.read', 'booking.manage', 'staff.manage', 'task.assign',
       'task.complete', 'checklist.manage', 'stock.read', 'stock.adjust',
       'report.sales', 'report.staff', 'customer.read', 'discount.manage',
+      'station.manage',
       // A manager may design roles, but `lib/roles.ts` limits them to granting only
       // permissions they already hold — so this does not let a manager escalate.
       'role.manage',
@@ -111,7 +114,9 @@ export const PRESET_ROLES: readonly PresetRole[] = [
   {
     name: 'Kitchen',
     description: 'Works the station queue and never sees money or customer contacts',
-    permissions: ['menu.read', 'order.read.venue', 'order.prepare', 'order.ready', 'task.complete'],
+    permissions: [
+      'menu.read', 'order.read.station', 'order.prepare', 'order.ready', 'task.complete',
+    ],
   },
   {
     name: 'Cashier',

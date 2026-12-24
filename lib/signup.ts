@@ -17,6 +17,8 @@ export interface SignupRequestInput {
   readonly email: string;
   readonly phone: string;
   readonly businessType: string;
+  /** Client decision 2026-12-24: every venue kind the business runs (checkboxes). */
+  readonly venueTypes?: readonly string[];
   readonly venueCount: string;
   readonly message?: string;
 }
@@ -27,6 +29,8 @@ export interface SignupRequestValues {
   readonly email: string;
   readonly phone: string;
   readonly businessType: string;
+  /** Venue kinds ticked at signup, in the canonical order. Empty when none ticked. */
+  readonly venueTypes: readonly string[];
   /** Null when the visitor did not state a count; the column allows null. */
   readonly venueCount: number | null;
   readonly message: string | null;
@@ -45,6 +49,32 @@ export interface SignupValidation {
  * without importing database enum values into the client.
  */
 export const BUSINESS_TYPES = ['restaurant', 'bar', 'hotel', 'court'] as const;
+
+/**
+ * The venue kinds a business can tick at signup (client decision 2026-12-24).
+ *
+ * Same list as `BUSINESS_TYPES`, with the label and a one-line description the form
+ * shows next to each checkbox so an owner knows what each kind means for them.
+ */
+export const VENUE_TYPE_OPTIONS: readonly {
+  readonly value: (typeof BUSINESS_TYPES)[number];
+  readonly label: string;
+  readonly description: string;
+}[] = [
+  { value: 'restaurant', label: 'Restaurant', description: 'Table service, kitchen orders' },
+  { value: 'bar', label: 'Bar', description: 'Drinks, bar counter orders' },
+  { value: 'court', label: 'Basketball court', description: 'Court bookings and orders' },
+  { value: 'hotel', label: 'Hotel', description: 'Rooms, reception and room service' },
+];
+
+/**
+ * Clean a submitted venue-type list: keep only known kinds, de-duplicate, and return
+ * them in the canonical order so the stored array is stable.
+ */
+export function normaliseVenueTypes(raw: readonly string[] | undefined): string[] {
+  const wanted = new Set((raw ?? []).map((value) => String(value).trim().toLowerCase()));
+  return BUSINESS_TYPES.filter((type) => wanted.has(type));
+}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -88,6 +118,15 @@ export function validateSignupRequest(input: SignupRequestInput): SignupValidati
     fieldErrors['businessType'] = 'Choose one of the listed business types.';
   }
 
+  /*
+   * Client decision 2026-12-24: the owner ticks every venue kind the business runs.
+   * At least one is required - a business with no venue kind has nothing to set up.
+   */
+  const venueTypes = normaliseVenueTypes(input.venueTypes);
+  if (venueTypes.length === 0) {
+    fieldErrors['venueTypes'] = 'Tick at least one kind of venue your business has.';
+  }
+
   const rawCount = (input.venueCount ?? '').trim();
   let venueCount: number | null = null;
   if (rawCount !== '') {
@@ -118,6 +157,7 @@ export function validateSignupRequest(input: SignupRequestInput): SignupValidati
       email,
       phone,
       businessType,
+      venueTypes,
       venueCount,
       message: rawMessage === '' ? null : rawMessage,
     },

@@ -12,7 +12,7 @@
 import type { ConsoleContext } from './console-context';
 import { getServiceClient } from './supabase';
 import { allows } from './policy';
-import { orderScopeFor, venueFilterFor } from './venue-scope';
+import { orderScopeFor, venueFilterFor, stationFilterFor } from './venue-scope';
 import { staffOnShiftNow } from './tasks';
 import type { BoardOrderView, BoardSessionView, BoardStaffing } from '@/app/console/orders/order-board';
 
@@ -53,6 +53,8 @@ interface ItemRow {
   unit_price_kobo: number;
   variant_snapshot: { name?: string } | null;
   modifiers_snapshot: { name?: string }[] | null;
+  /** Client decision 2026-12-24: the station this line is prepared by. */
+  station_id: string | null;
   station_name_snapshot: string;
   notes: string;
 }
@@ -68,13 +70,21 @@ interface SessionRow {
 export async function loadBoard(context: ConsoleContext): Promise<BoardData | null> {
   const { business, actor } = context;
   const canRead =
-    allows(actor, 'order.read.all') || allows(actor, 'order.read.venue');
+    allows(actor, 'order.read.all') ||
+    allows(actor, 'order.read.venue') ||
+    allows(actor, 'order.read.station');
   if (!canRead) return null;
 
   const supabase = getServiceClient();
 
   // FR-042: limit to the actor's venues unless the role is business-wide.
-  const venueFilter = venueFilterFor(orderScopeFor(actor));
+  const scope = orderScopeFor(actor);
+  const venueFilter = venueFilterFor(scope);
+  /*
+   * Client decision 2026-12-24: a station worker (bartender, cook) sees only the orders
+   * that carry a ticket for one of their stations. `null` means "no station filter".
+   */
+  const stationFilter = stationFilterFor(scope);
 
   const ordersQuery = supabase
     .from('orders')
@@ -157,11 +167,30 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
     ? await supabase
         .from('order_items')
         .select(
-          'id, order_id, name_snapshot, qty, unit_price_kobo, variant_snapshot, modifiers_snapshot, station_name_snapshot, notes',
+          'id, order_id, name_snapshot, qty, unit_price_kobo, variant_snapshot, modifiers_snapshot, station_id, station_name_snapshot, notes',
         )
         .in('order_id', orderIds)
         .returns<ItemRow[]>()
     : { data: [] as ItemRow[] };
+
+  /*
+   * Station scope (client decision 2026-12-24): when the actor is a station worker, keep
+   * only the orders that have at least one line for one of their stations. An empty
+   * station set means they see nothing - fail closed, not "all".
+   */
+  const visibleOrderIds =
+    stationFilter === null
+      ? null
+      : new Set(
+          (itemRows ?? [])
+            .filter((item) => item.station_id !== null && stationFilter.includes(item.station_id))
+            .map((item) => item.order_id),
+        );
+
+  const visibleOrderRows =
+    visibleOrderIds === null
+      ? (orderRows ?? [])
+      : (orderRows ?? []).filter((row) => visibleOrderIds.has(row.id));
 
   const itemsByOrder = new Map<string, ItemRow[]>();
   for (const row of itemRows ?? []) {
@@ -175,7 +204,7 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
    * Reverse here so the board still presents them oldest-first, the order a kitchen
    * actually works through a queue.
    */
-  const orders: BoardOrderView[] = [...(orderRows ?? [])].reverse().map((row) => ({
+  const orders: BoardOrderView[] = [...visibleOrderRows].reverse().map((row) => ({
     id: row.id,
     reference: row.reference,
     fulfilmentStatus: row.fulfilment_status,

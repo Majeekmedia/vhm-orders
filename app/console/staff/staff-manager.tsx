@@ -27,10 +27,13 @@ import { useActionState, useState } from 'react';
 import {
   inviteStaffAction,
   revokeInvitationAction,
+  setMemberPermissionsAction,
   setMemberStatusAction,
   setMemberVenuesAction,
 } from './actions';
 import { initialStaffState } from './state';
+import { PERMISSION_GROUPS } from '@/lib/roles';
+import type { Permission } from '@/lib/permissions';
 
 export interface MemberView {
   readonly id: string;
@@ -38,6 +41,10 @@ export interface MemberView {
   readonly displayName: string;
   readonly email: string;
   readonly roleName: string;
+  /** The role's base permissions (client decision 2026-12-24). */
+  readonly rolePermissions: readonly string[];
+  /** Per-person overrides on top of the role. */
+  readonly permissionOverrides: readonly { readonly permission: string; readonly granted: boolean }[];
   readonly status: 'invited' | 'active' | 'disabled';
   readonly isOwner: boolean;
   /** FR-042: the venues this member is assigned to. Empty = no venue scope yet. */
@@ -385,6 +392,7 @@ function MemberRow({
 
       <div style={{ display: 'grid', gap: '0.5rem', justifyItems: 'end' }}>
         <VenueAssignForm member={member} venues={venues} />
+        {!member.isOwner && <MemberPermissionsEditor member={member} />}
         <form action={action}>
           <input type="hidden" name="memberId" value={member.id} />
           <input type="hidden" name="status" value={nextStatus} />
@@ -497,6 +505,147 @@ function VenueAssignForm({
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * Per-person permissions editor (client decision 2026-12-24).
+ *
+ * The role is the base. This lets the owner add or remove individual permissions for
+ * THIS one person without touching anyone else on the same role. The checkboxes show
+ * the person's effective set; saving stores only the difference from the role.
+ */
+function MemberPermissionsEditor({ member }: { member: MemberView }) {
+  const [state, action, pending] = useActionState(setMemberPermissionsAction, initialStaffState);
+  const [open, setOpen] = useState(false);
+
+  const roleSet = new Set(member.rolePermissions);
+  const effective = new Set<string>(member.rolePermissions);
+  for (const override of member.permissionOverrides) {
+    if (override.granted) effective.add(override.permission);
+    else effective.delete(override.permission);
+  }
+  const changedCount = member.permissionOverrides.length;
+
+  return (
+    <div style={{ display: 'grid', gap: '0.375rem', justifyItems: 'end' }}>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        style={{
+          padding: '0.25rem 0.5rem',
+          background: '#fff',
+          border: '1px solid #cbd5e1',
+          borderRadius: 5,
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          cursor: 'pointer',
+          color: '#0f172a',
+        }}
+      >
+        {open ? 'Close permissions' : `Permissions${changedCount > 0 ? ` (${changedCount} changed)` : ''}`}
+      </button>
+
+      {open && (
+        <form
+          action={action}
+          style={{
+            display: 'grid',
+            gap: '0.5rem',
+            padding: '0.75rem',
+            border: '1px solid #e2e8f0',
+            borderRadius: 8,
+            background: '#f8fafc',
+            maxWidth: '30rem',
+            textAlign: 'left',
+          }}
+        >
+          <input type="hidden" name="memberId" value={member.id} />
+          <p style={{ margin: 0, fontSize: '0.75rem', color: '#475569' }}>
+            Base role: <strong>{member.roleName}</strong>. Tick or untick to change what{' '}
+            {member.displayName || member.email} may do. This only affects this person.
+          </p>
+
+          {PERMISSION_GROUPS.map((group) => (
+            <fieldset
+              key={group.key}
+              style={{ margin: 0, padding: '0.375rem 0.5rem', border: '1px solid #e2e8f0', borderRadius: 6 }}
+            >
+              <legend style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#64748b' }}>
+                {group.label}
+              </legend>
+              <div style={{ display: 'grid', gap: '0.25rem' }}>
+                {group.permissions.map((permission: Permission) => {
+                  const inRole = roleSet.has(permission);
+                  const checked = effective.has(permission);
+                  const differs = inRole !== checked;
+                  return (
+                    <label
+                      key={permission}
+                      style={{
+                        display: 'flex',
+                        gap: '0.375rem',
+                        alignItems: 'flex-start',
+                        fontSize: '0.75rem',
+                        color: differs ? '#0f172a' : '#475569',
+                        fontWeight: differs ? 600 : 400,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        name="permissions"
+                        value={permission}
+                        defaultChecked={checked}
+                        style={{ marginTop: '0.125rem' }}
+                      />
+                      <span>
+                        {permission}
+                        {differs && (
+                          <span style={{ marginLeft: '0.25rem', color: checked ? '#166534' : '#991b1b' }}>
+                            ({checked ? 'added' : 'removed'})
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ))}
+
+          <button
+            type="submit"
+            disabled={pending}
+            style={{
+              padding: '0.375rem 0.75rem',
+              background: '#0f172a',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 6,
+              fontSize: '0.8125rem',
+              fontWeight: 600,
+              cursor: pending ? 'not-allowed' : 'pointer',
+              justifySelf: 'start',
+            }}
+          >
+            {pending ? 'Saving…' : 'Save permissions'}
+          </button>
+
+          {state.message !== null && (
+            <p
+              role="status"
+              style={{
+                margin: 0,
+                fontSize: '0.75rem',
+                color: state.status === 'error' ? '#991b1b' : '#166534',
+              }}
+            >
+              {state.message}
+            </p>
+          )}
+        </form>
+      )}
+    </div>
   );
 }
 

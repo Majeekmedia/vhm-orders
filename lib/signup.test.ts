@@ -12,6 +12,7 @@ const base = {
   email: 'Ada@Zema.ng',
   phone: '0803 123 4567',
   businessType: 'restaurant',
+  venueTypes: ['restaurant'],
   venueCount: '2',
   message: '',
 };
@@ -45,12 +46,32 @@ describe('validateSignupRequest (FR-005)', () => {
       email: '',
       phone: '',
       businessType: '',
+      venueTypes: [],
       venueCount: '',
     });
     expect(result.valid).toBe(false);
-    for (const field of ['businessName', 'contactName', 'email', 'phone', 'businessType']) {
+    for (const field of ['businessName', 'contactName', 'email', 'phone', 'businessType', 'venueTypes']) {
       expect(result.fieldErrors[field], field).toBeTruthy();
     }
+  });
+
+  it('accepts several venue types at once (a compound business)', () => {
+    const result = validateSignupRequest({
+      ...base,
+      venueTypes: ['restaurant', 'bar', 'court', 'hotel'],
+    });
+    expect(result.valid).toBe(true);
+    expect(result.values.venueTypes).toEqual(['restaurant', 'bar', 'hotel', 'court']);
+  });
+
+  it('requires at least one venue type to be ticked', () => {
+    expect(validateSignupRequest({ ...base, venueTypes: [] }).fieldErrors['venueTypes']).toBeTruthy();
+  });
+
+  it('drops unknown venue types instead of failing the whole request', () => {
+    const result = validateSignupRequest({ ...base, venueTypes: ['restaurant', 'nightclub'] });
+    expect(result.valid).toBe(true);
+    expect(result.values.venueTypes).toEqual(['restaurant']);
   });
 
   it('rejects a malformed email', () => {

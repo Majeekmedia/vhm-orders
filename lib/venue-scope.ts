@@ -26,18 +26,36 @@ import type { Actor } from './policy';
 /** How much of the order book an actor may see. */
 export type OrderScope =
   | { readonly kind: 'all' }
-  | { readonly kind: 'venues'; readonly venueIds: ReadonlySet<string> };
+  | { readonly kind: 'venues'; readonly venueIds: ReadonlySet<string> }
+  | {
+      /**
+       * Client decision 2026-12-24: a station worker (bartender, cook) sees only the
+       * orders that have a ticket for one of their stations. `venueIds` still applies
+       * as an outer bound when the actor is also venue-scoped.
+       */
+      readonly kind: 'stations';
+      readonly stationIds: ReadonlySet<string>;
+      readonly venueIds: ReadonlySet<string>;
+    };
 
 /**
- * The order-book scope for an actor (FR-042).
+ * The order-book scope for an actor (FR-042, client decision 2026-12-24).
  *
  * Owners and platform admins bypass venue scope by design (they administer the whole
  * business). A role that grants `order.read.all` is business-wide for orders even if
  * the person is also assigned to only one venue — the permission is the broader grant.
+ *
+ * `order.read.station` is narrower than `order.read.venue`: the actor sees only the
+ * orders that carry a ticket for one of their stations. That is what sends bar orders
+ * to the bartender and food orders to the kitchen. A station worker with no station
+ * assigned sees nothing — fail closed, not "all".
  */
 export function orderScopeFor(actor: Actor): OrderScope {
   if (actor.isPlatformAdmin || actor.isOwner) return { kind: 'all' };
   if (actor.permissions.has('order.read.all')) return { kind: 'all' };
+  if (actor.permissions.has('order.read.station')) {
+    return { kind: 'stations', stationIds: actor.stationIds, venueIds: actor.venueIds };
+  }
   return { kind: 'venues', venueIds: actor.venueIds };
 }
 
@@ -48,11 +66,28 @@ export function orderScopeFor(actor: Actor): OrderScope {
  * when the order names a venue the actor is assigned to. An order with no venue
  * (`null`) is refused for a venue-limited actor — fail closed, because a missing venue
  * cannot be proved to be in scope.
+ *
+ * A station scope is checked separately (it needs the order's tickets), so this
+ * function treats it as venue-limited: the venue bound still applies.
  */
 export function canSeeOrderInScope(scope: OrderScope, orderVenueId: string | null): boolean {
   if (scope.kind === 'all') return true;
   if (orderVenueId === null) return false;
   return scope.venueIds.has(orderVenueId);
+}
+
+/**
+ * May the actor see an order given the stations its tickets belong to?
+ *
+ * Only meaningful for a `stations` scope: the order is visible when at least one of its
+ * tickets is for a station the actor works. Every other scope already decided by venue.
+ */
+export function canSeeOrderByStation(
+  scope: OrderScope,
+  ticketStationIds: readonly (string | null)[],
+): boolean {
+  if (scope.kind !== 'stations') return true;
+  return ticketStationIds.some((id) => id !== null && scope.stationIds.has(id));
 }
 
 /**
@@ -66,4 +101,16 @@ export function canSeeOrderInScope(scope: OrderScope, orderVenueId: string | nul
 export function venueFilterFor(scope: OrderScope): readonly string[] | null {
   if (scope.kind === 'all') return null;
   return [...scope.venueIds];
+}
+
+/**
+ * The station ids a list query should filter on, or `null` for "no station filter".
+ *
+ * Only a `stations` scope returns a set. An empty set means the actor has no station
+ * assigned and should see nothing — the caller must treat that as "no rows", not
+ * "no filter".
+ */
+export function stationFilterFor(scope: OrderScope): readonly string[] | null {
+  if (scope.kind !== 'stations') return null;
+  return [...scope.stationIds];
 }
