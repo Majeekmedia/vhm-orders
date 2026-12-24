@@ -21,6 +21,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { InstallPrompt } from '@/components/install-prompt';
 
 export const AUTH_BRAND = {
   navy: '#0e1925',
@@ -268,6 +269,7 @@ export function AuthShell({ title, subtitle, wide = false, children, footer }: A
           </span>
         </div>
       </footer>
+      <InstallPrompt />
     </main>
   );
 }

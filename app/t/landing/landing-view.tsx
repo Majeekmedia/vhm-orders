@@ -35,6 +35,7 @@ import { formatNaira } from '@/lib/money';
 import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
 import { Hero } from '../[token]/hero';
 import { BusinessInfo } from '../parts/business-info';
+import { InstallPrompt } from '@/components/install-prompt';
 import type { LandingPage, VenueCard, LandingFeaturedItem } from '@/lib/landing-page';
 import {
   IconBall,
@@ -289,6 +290,7 @@ export function LandingView({ page }: { page: LandingPage }) {
         */}
         Powered by <strong>Village Headmaster</strong>
       </footer>
+      <InstallPrompt />
     </main>
   );
 }

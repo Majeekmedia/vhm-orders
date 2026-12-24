@@ -26,6 +26,7 @@
 
 import Link from 'next/link';
 import { qrSvg } from '@/lib/qr';
+import { InstallPrompt } from '@/components/install-prompt';
 
 const NAVY = '#0e1925';
 const NAVY_SOFT = '#16283a';
@@ -722,6 +723,7 @@ export function MarketingLanding() {
           </span>
         </div>
       </footer>
+      <InstallPrompt />
     </main>
   );
 }
