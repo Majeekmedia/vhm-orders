@@ -206,14 +206,3 @@ export function IconGrid({ size }: IconProps) {
     </Svg>
   );
 }
-
-/** A single large framed photo - the gallery view toggle (FR-008). */
-export function IconGallery({ size }: IconProps) {
-  return (
-    <Svg size={size}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <circle cx="8.5" cy="9.5" r="1.5" />
-      <path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 17" />
-    </Svg>
-  );
-}

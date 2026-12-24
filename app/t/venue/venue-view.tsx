@@ -305,9 +305,12 @@ export function VenueView({ page }: { page: VenuePage }) {
  * business's choice, or this venue's override).
  *
  * List is TEXT ONLY - no photos, name and price on one line - and is the default.
- * Grid is two columns of photo tiles, and gallery is a single column of large 4:3
- * photo cards. The three are visibly different on purpose: FR-008 asks for three
- * layouts, not one layout with a name.
+ * Grid is two columns of photo tiles. The two are visibly different on purpose: the
+ * layout is a real choice, not a theme with a name.
+ *
+ * The old `gallery` layout was removed on client feedback (2026-12-24): one large
+ * photo card per dish was too big on a phone. Stored rows that still say `gallery`
+ * read as `grid` (see `normaliseLayout`).
  */
 function VenueDishList({
   items,
@@ -316,16 +319,6 @@ function VenueDishList({
   items: readonly CustomerMenuItem[];
   layout: MenuLayout;
 }) {
-  if (layout === 'gallery') {
-    return (
-      <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.875rem' }}>
-        {items.map((item) => (
-          <VenueGalleryDish key={item.id} item={item} />
-        ))}
-      </ul>
-    );
-  }
-
   if (layout === 'grid') {
     return (
       <ul
@@ -415,89 +408,6 @@ function VenueGridDish({ item }: { item: CustomerMenuItem }) {
           fontWeight: 700,
           color: 'var(--sf-accent)',
           fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}
-      </p>
-    </li>
-  );
-}
-
-/** The gallery card on the venue page: one large 4:3 photo, name, description, price. */
-function VenueGalleryDish({ item }: { item: CustomerMenuItem }) {
-  const unavailable = item.priceKobo === null;
-
-  return (
-    <li
-      style={{
-        display: 'grid',
-        gap: '0.375rem',
-        padding: '0.5rem 0.5rem 0.625rem',
-        background: 'var(--sf-surface)',
-        border: '1px solid var(--sf-border)',
-        borderRadius: '1rem',
-        opacity: unavailable ? 0.6 : 1,
-      }}
-    >
-      <div
-        aria-hidden="true"
-        style={{
-          width: '100%',
-          aspectRatio: '4 / 3',
-          borderRadius: '0.75rem',
-          overflow: 'hidden',
-          background: 'var(--sf-chip)',
-          display: 'grid',
-          placeItems: 'center',
-        }}
-      >
-        {item.imageUrl !== null ? (
-          <img
-            src={item.imageUrl}
-            alt=""
-            width={480}
-            height={360}
-            loading="lazy"
-            decoding="async"
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
-        ) : (
-          <span
-            style={{
-              fontFamily: 'var(--font-display), Georgia, serif',
-              fontSize: '2.25rem',
-              fontWeight: 700,
-              color: 'var(--sf-primary)',
-            }}
-          >
-            {(item.name[0] ?? '').toUpperCase()}
-          </span>
-        )}
-      </div>
-      <p style={{ margin: 0, fontSize: '1rem', fontWeight: 700, padding: '0 0.125rem' }}>
-        {item.name}
-      </p>
-      {item.description !== '' && (
-        <p
-          style={{
-            margin: 0,
-            fontSize: '0.8125rem',
-            lineHeight: 1.45,
-            color: 'var(--sf-text-muted)',
-            padding: '0 0.125rem',
-          }}
-        >
-          {item.description}
-        </p>
-      )}
-      <p
-        style={{
-          margin: 0,
-          fontSize: '1rem',
-          fontWeight: 700,
-          color: 'var(--sf-accent)',
-          fontVariantNumeric: 'tabular-nums',
-          padding: '0 0.125rem',
         }}
       >
         {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}

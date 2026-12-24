@@ -105,13 +105,17 @@ Client decision, same day: many restaurants and bars never upload dish photos.
 - **Now**: `list` is the default layout and has **no photo at all** - name and price on
   the same line (price right-aligned, tabular), then tags and description underneath.
   Reads like the printed menu.
-- `grid` (two-column photo tiles) and `gallery` (large 4:3 photo cards) are unchanged
-  and still photo-forward; a dish's own photo, if present, is still shown in the dish
-  detail sheet.
+- `grid` (two-column photo tiles) is unchanged and still photo-forward; a dish's own
+  photo, if present, is still shown in the dish detail sheet.
+- **UPDATE, same day: the `gallery` layout was removed.** Client:
+  "that gallery photo card looks too large" - gone from the toggle, both renderers, the
+  branding editor and the icons. Only **list** and **grid** remain. Any stored `gallery`
+  (or legacy `featured`) value now maps forward to `grid` via `normaliseLayout`.
 - Places changed: `lib/branding.ts` (default + labels), `customer-order.tsx` (DishRow),
   `venue-view.tsx` (VenueDish), `branding-editor.tsx` (preview), `customer-menu.ts`
   (layout type), `branding.test.ts` (asserts list default).
 - Verified in the browser on zema's bar QR menu: **list = 0 images across 12 rows**;
-  grid = 11 images, gallery = 11 images; `/zema`, `/zema/v/bar` and `/` all 200.
+  grid = 11 images; after the gallery removal the toggle exposes only two buttons
+  (`["List view","Grid view"]`); `/zema`, `/zema/v/bar` and `/` all 200.
 - Note: existing businesses keep whatever layout they stored (zema has "grid" saved),
   so only a business that has not chosen a layout falls back to the new list default.

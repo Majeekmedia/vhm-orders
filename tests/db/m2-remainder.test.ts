@@ -164,15 +164,17 @@ describeIfConfigured('M2 remainder — provisioning form and branding editor', (
     expect(html).toContain('Publish');
   });
 
-  it('the editor offers exactly three menu layouts', async () => {
+  it('the editor offers exactly two menu layouts: grid and list', async () => {
     const response = await fetch(`${BASE}/console/branding`, {
       headers: { host: HOST, cookie: cookieHeader! },
     });
     const html = await response.text();
-    for (const layout of ['value="grid"', 'value="list"', 'value="gallery"']) {
+    for (const layout of ['value="grid"', 'value="list"']) {
       expect(html, layout).toContain(layout);
     }
-    // And nothing else that looks like a fourth option.
+    // The gallery layout was removed (client decision 2026-12-24), so the editor
+    // must no longer offer it.
+    expect(html).not.toContain('value="gallery"');
     expect(html).not.toContain('value="masonry"');
   });
 

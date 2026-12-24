@@ -285,11 +285,13 @@ Platform (VHM)
   site they see the previously published theme; after publishing, the new one.
 - **Priority:** must-have
 
-### FR-008 — Business chooses one of three menu layouts
+### FR-008 — Business chooses one of two menu layouts
 
 - **Role:** Business Owner / Manager
-- **Behaviour:** Grid, list or gallery, set at business level with optional
-  per-venue override.
+- **Behaviour:** List or grid, set at business level with optional
+  per-venue override. List is the default and is text-only (no dish photos); grid
+  shows two-column photo tiles. The gallery layout was removed 2026-12-24 on client
+  feedback (one large photo card per dish was too big on a phone).
 - **Acceptance:** Given layout = list, when a customer opens the menu, categories
   render vertically and the choice persists across reloads.
 - **Priority:** must-have

@@ -45,7 +45,6 @@ import {
   IconChevronLeft,
   IconGrid,
   IconList,
-  IconGallery,
   IconMinus,
   IconPlus,
 } from '../parts/icons';
@@ -844,7 +843,7 @@ export function CustomerOrder({ slug, token, tableId = null, menu }: CustomerOrd
             </div>
           )}
 
-          {/* The list / grid / gallery switch. List is first and is the default (text only). */}
+          {/* The list / grid switch. List is first and is the default (text only). */}
           <div
             style={{
               display: 'flex',
@@ -881,13 +880,6 @@ export function CustomerOrder({ slug, token, tableId = null, menu }: CustomerOrd
                 onClick={() => setViewMode('grid')}
               >
                 <IconGrid size={16} />
-              </ViewModeButton>
-              <ViewModeButton
-                active={viewMode === 'gallery'}
-                label="Gallery view"
-                onClick={() => setViewMode('gallery')}
-              >
-                <IconGallery size={16} />
               </ViewModeButton>
             </div>
           </div>
@@ -934,31 +926,6 @@ export function CustomerOrder({ slug, token, tableId = null, menu }: CustomerOrd
               {visibleItems.map((item) => (
                 <li key={item.id}>
                   <DishCard
-                    item={item}
-                    orderable={menu.orderable}
-                    onOpen={() => setViewing(item)}
-                    onQuickAdd={() => addSimple(item, 1)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {viewMode === 'gallery' && (
-            <ul
-              data-layout="gallery"
-              style={{
-                margin: 0,
-                marginBottom: '7rem',
-                padding: '0 var(--sf-gutter)',
-                listStyle: 'none',
-                display: 'grid',
-                gap: '0.875rem',
-              }}
-            >
-              {visibleItems.map((item) => (
-                <li key={item.id}>
-                  <GalleryCard
                     item={item}
                     orderable={menu.orderable}
                     onOpen={() => setViewing(item)}
@@ -1465,179 +1432,6 @@ function DishCard({
           }}
         >
           <IconPlus size={15} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/**
- * One dish in the GALLERY layout (FR-008: "Grid, list or gallery").
- *
- * Distinct from both other layouts: a full-width card led by a large 4:3 photo, the
- * name over it, then description and price underneath. It is the most visual option,
- * for a business whose dishes photograph well and whose menu is short.
- *
- * Photo-first, so an item with no photo keeps the same card shape with its initial in
- * the placeholder rather than collapsing to a thin text block - a menu where half the
- * cards look different is jarring.
- */
-function GalleryCard({
-  item,
-  orderable,
-  onOpen,
-  onQuickAdd,
-}: {
-  item: MenuItem;
-  orderable: boolean;
-  onOpen: () => void;
-  onQuickAdd: () => void;
-}) {
-  const unavailable = item.priceKobo === null || !orderable;
-
-  return (
-    <div
-      style={{
-        display: 'grid',
-        gap: '0.5rem',
-        padding: '0.5rem 0.5rem 0.625rem',
-        borderRadius: '1rem',
-        background: 'var(--sf-surface)',
-        border: '1px solid var(--sf-border)',
-        boxShadow: '0 1px 3px rgba(30,22,12,0.06)',
-        opacity: item.priceKobo === null ? 0.6 : 1,
-      }}
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        className="sf-focus"
-        aria-label={`View ${item.name}`}
-        style={{
-          display: 'grid',
-          gap: '0.375rem',
-          width: '100%',
-          padding: 0,
-          border: 'none',
-          background: 'none',
-          textAlign: 'left',
-          cursor: 'pointer',
-          fontFamily: 'inherit',
-          color: 'inherit',
-        }}
-      >
-        <div
-          style={{
-            width: '100%',
-            aspectRatio: '4 / 3',
-            borderRadius: '0.75rem',
-            overflow: 'hidden',
-            background: 'var(--sf-chip)',
-            display: 'grid',
-            placeItems: 'center',
-          }}
-        >
-          {item.imageUrl !== null ? (
-            <img
-              src={item.imageUrl}
-              alt=""
-              width={480}
-              height={360}
-              loading="lazy"
-              decoding="async"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-            />
-          ) : (
-            <span
-              aria-hidden="true"
-              style={{
-                fontFamily: 'var(--font-display), Georgia, serif',
-                fontSize: '2.25rem',
-                fontWeight: 700,
-                color: 'var(--sf-primary)',
-              }}
-            >
-              {(item.name[0] ?? '').toUpperCase()}
-            </span>
-          )}
-        </div>
-
-        <span style={{ display: 'grid', gap: '0.1875rem', padding: '0 0.125rem' }}>
-          <span style={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.25 }}>
-            {item.name}
-          </span>
-          {item.tags.length > 0 && (
-            <span
-              style={{
-                fontSize: '0.5625rem',
-                fontWeight: 700,
-                letterSpacing: '0.14em',
-                textTransform: 'uppercase',
-                color: 'var(--sf-accent)',
-              }}
-            >
-              {item.tags[0]}
-            </span>
-          )}
-          {item.description !== '' && (
-            <span
-              style={{
-                fontSize: '0.8125rem',
-                lineHeight: 1.45,
-                color: 'var(--sf-text-muted)',
-                display: '-webkit-box',
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-              }}
-            >
-              {item.description}
-            </span>
-          )}
-        </span>
-      </button>
-
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.5rem',
-          padding: '0 0.125rem',
-        }}
-      >
-        <span
-          style={{
-            fontSize: '1rem',
-            fontWeight: 700,
-            fontVariantNumeric: 'tabular-nums',
-            color: 'var(--sf-text)',
-          }}
-        >
-          {item.priceKobo === null ? unavailableLabel(item) : formatNaira(item.priceKobo)}
-        </span>
-
-        <button
-          type="button"
-          onClick={onQuickAdd}
-          disabled={unavailable}
-          aria-label={`Add ${item.name} to the order`}
-          className="sf-focus"
-          style={{
-            flex: '0 0 auto',
-            display: 'grid',
-            placeItems: 'center',
-            width: '2.75rem',
-            height: '2.75rem',
-            padding: 0,
-            border: 'none',
-            borderRadius: '50%',
-            cursor: unavailable ? 'not-allowed' : 'pointer',
-            background: unavailable ? 'var(--sf-chip)' : 'var(--sf-primary)',
-            color: unavailable ? 'var(--sf-text)' : 'var(--sf-on-primary)',
-          }}
-        >
-          <IconPlus size={16} />
         </button>
       </div>
     </div>

@@ -343,8 +343,8 @@ describe('branding — menu layout (FR-008)', () => {
     expect(readBranding({}).menuLayout).toBe('list');
   });
 
-  it('accepts each of the three named layouts: grid, list and gallery', () => {
-    for (const layout of ['grid', 'list', 'gallery']) {
+  it('accepts the two layouts: grid and list', () => {
+    for (const layout of ['grid', 'list']) {
       const result = validateBranding({
         primaryColor: '#000000',
         secondaryColor: '#ffffff',
@@ -355,15 +355,17 @@ describe('branding — menu layout (FR-008)', () => {
     }
   });
 
-  it('maps the legacy featured value to gallery so stored rows keep working', () => {
-    const result = validateBranding({
-      primaryColor: '#000000',
-      secondaryColor: '#ffffff',
-      menuLayout: 'featured',
-    });
-    expect(result.valid).toBe(true);
-    expect(result.value.menuLayout).toBe('gallery');
-    expect(readBranding({ menuLayout: 'featured' }).menuLayout).toBe('gallery');
+  it('maps the removed gallery value (and its older name featured) to grid', () => {
+    for (const removed of ['gallery', 'featured']) {
+      const result = validateBranding({
+        primaryColor: '#000000',
+        secondaryColor: '#ffffff',
+        menuLayout: removed,
+      });
+      expect(result.valid, removed).toBe(true);
+      expect(result.value.menuLayout).toBe('grid');
+      expect(readBranding({ menuLayout: removed }).menuLayout).toBe('grid');
+    }
   });
 
   it('rejects a layout that does not exist', () => {
@@ -378,14 +380,15 @@ describe('branding — menu layout (FR-008)', () => {
   it('uses the business layout when a venue sets no override', () => {
     expect(resolveMenuLayout('grid', null)).toBe('grid');
     expect(resolveMenuLayout('list', {})).toBe('list');
-    expect(resolveMenuLayout('gallery', { menuLayout: 'not-a-layout' })).toBe('gallery');
+    expect(resolveMenuLayout('list', { menuLayout: 'not-a-layout' })).toBe('list');
   });
 
   it('lets a venue override the business layout', () => {
     expect(resolveMenuLayout('grid', { menuLayout: 'list' })).toBe('list');
-    expect(resolveMenuLayout('list', { menuLayout: 'gallery' })).toBe('gallery');
-    // A legacy override also resolves forward.
-    expect(resolveMenuLayout('list', { menuLayout: 'featured' })).toBe('gallery');
+    expect(resolveMenuLayout('list', { menuLayout: 'grid' })).toBe('grid');
+    // A stored override naming the removed gallery layout resolves forward to grid.
+    expect(resolveMenuLayout('list', { menuLayout: 'gallery' })).toBe('grid');
+    expect(resolveMenuLayout('list', { menuLayout: 'featured' })).toBe('grid');
   });
 });
 

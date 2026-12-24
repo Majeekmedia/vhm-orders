@@ -28,36 +28,36 @@
 import { isValidPhoneNumber } from './phone';
 
 /**
- * The three menu layouts an owner chooses between (FR-008): grid, list or gallery.
+ * The two menu layouts an owner chooses between (FR-008): list or grid.
  *
  * `list` is the DEFAULT (client decision 2026-12-24) and carries NO photos - just a
- * name, a description and a price, like the printed menu on the wall. The reason is
- * realism: many restaurants and bars never upload dish photos, and every photo layout
- * shows a monogram tile in the gap. Text-only list is the honest default for those
- * menus; grid and gallery remain the photo-forward options.
+ * name, a description and a price, like the printed menu on the wall. Many
+ * restaurants and bars never upload dish photos, and a photo layout shows a monogram
+ * letter tile in the gap. `grid` remains the photo-forward option.
  *
- * `featured` was an earlier name for the gallery layout and is still read from
- * stored rows (see `normaliseLayout`) so a theme saved before the rename keeps
- * rendering correctly.
+ * The old `gallery` layout (one large photo card per dish) was removed the same day:
+ * too large on a phone. `featured` was an earlier name for it. Both still read from
+ * stored rows and map forward to `grid` (see `normaliseLayout`) so a theme saved
+ * before the removal keeps rendering.
  */
-export const MENU_LAYOUTS = ['grid', 'list', 'gallery'] as const;
+export const MENU_LAYOUTS = ['grid', 'list'] as const;
 export type MenuLayout = (typeof MENU_LAYOUTS)[number];
 
 export const LAYOUT_LABELS: Record<MenuLayout, string> = {
   grid: 'Grid - image tiles in two columns, best for menus with photos',
   list: 'List - text only, no photos: names, descriptions and prices like a printed menu',
-  gallery: 'Gallery - a large photo card of each dish, one after another',
 };
 
 /**
- * Normalise a stored layout value to one of the three current names.
+ * Normalise a stored layout value to one of the current names.
  *
- * `featured` was the old name of the gallery layout; a row written before the rename
- * maps forward rather than silently falling back to the default. Anything else is
- * not a layout and returns null, so the caller decides whether to use its own default.
+ * `gallery` (and its older name `featured`) was removed; a row written before the
+ * removal maps forward to `grid` rather than silently falling back to the default.
+ * Anything else is not a layout and returns null, so the caller decides whether to
+ * use its own default.
  */
 export function normaliseLayout(value: unknown): MenuLayout | null {
-  if (value === 'featured') return 'gallery';
+  if (value === 'featured' || value === 'gallery') return 'grid';
   return typeof value === 'string' && (MENU_LAYOUTS as readonly string[]).includes(value)
     ? (value as MenuLayout)
     : null;
@@ -312,7 +312,7 @@ export function validateBranding(
     errors['logoUrl'] = `Logo address must be ${LOGO_URL_MAX} characters or fewer.`;
   }
   if (layout !== '' && normaliseLayout(layout) === null) {
-    errors['menuLayout'] = 'Choose one of the three menu layouts: grid, list or gallery.';
+    errors['menuLayout'] = 'Choose one of the menu layouts: list or grid.';
   }
 
   /*
