@@ -93,7 +93,7 @@ export async function customerSignUpAction(
     password,
     email_confirm: true,
     user_metadata: { name, phone },
-    app_metadata: { email_verified: false },
+    app_metadata: { email_verified: false, account_type: 'customer' },
   });
 
   if (createError) {
