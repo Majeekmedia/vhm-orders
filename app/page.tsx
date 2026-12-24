@@ -20,6 +20,7 @@ import { SURFACE_HEADER, readTenantSlug } from '@/lib/tenant-headers';
 import { lookupTenant } from '@/lib/tenant-lookup';
 import { TenantStorefront } from '@/components/tenant-storefront';
 import { NotTakingOrders } from '@/components/not-taking-orders';
+import { MarketingLanding } from './marketing-landing';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,8 +29,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
   if (headerStore.get(SURFACE_HEADER) !== 'tenant') {
     return {
-      title: 'Village Headmaster Orders',
-      description: 'QR ordering for restaurants, bars and hotels.',
+      title: 'Village Headmaster Orders — QR ordering for restaurants, bars and hotels',
+      description:
+        'Guests scan the QR at their table, browse your menu and pay online. Orders reach the right station and your staff serve from a live board. No app, no commission on the food you sell.',
     };
   }
 
@@ -92,15 +94,7 @@ export default async function RootPage() {
   }
 
   if (surface === 'marketing') {
-    return (
-      <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: '40rem' }}>
-        <h1>Village Headmaster Orders</h1>
-        <p>QR ordering for restaurants, bars and hotels.</p>
-        <p style={{ fontSize: '0.875rem', color: '#555' }}>
-          Each business has its own page at <code>order.vhm.ng/&lt;business&gt;</code>.
-        </p>
-      </main>
-    );
+    return <MarketingLanding />;
   }
 
   // The proxy 404s unknown hosts and paths, so this is only reachable if the proxy
