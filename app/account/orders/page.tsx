@@ -4,10 +4,11 @@ import { redirect } from 'next/navigation';
 import { getSignedInUser } from '@/lib/auth';
 import { formatNaira } from '@/lib/money';
 import { presentFulfilment } from '@/lib/order-status';
-import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
+import { listCustomerOrders } from '@/lib/customer-accounts';
 import { Badge, Card, EmptyState } from '@/components/ui';
 import { AccountShell } from '../account-shell';
 import { ACCOUNT_PRIMARY_LINK } from '../account-ui';
+import { SectionTitle } from '../account-parts';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,10 +28,7 @@ export default async function AccountOrdersPage() {
   const user = await getSignedInUser();
   if (!user) redirect('/account/signin');
 
-  const [orders, records] = await Promise.all([
-    listCustomerOrders(user.id),
-    listCustomerRecords(user.id),
-  ]);
+  const orders = await listCustomerOrders(user.id);
 
   return (
     <AccountShell
@@ -38,16 +36,7 @@ export default async function AccountOrdersPage() {
       subtitle="Orders you place while signed in are kept here."
       email={user.email ?? undefined}
     >
-      <h2
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-serif)',
-          fontSize: 'var(--text-lg)',
-          fontWeight: 'var(--weight-bold)',
-        }}
-      >
-        Order history{orders.length > 0 ? ` (${orders.length})` : ''}
-      </h2>
+      <SectionTitle count={orders.length > 0 ? orders.length : undefined}>Order history</SectionTitle>
 
       {orders.length === 0 ? (
         <Card style={{ padding: 'var(--space-4)' }}>

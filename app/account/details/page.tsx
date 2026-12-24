@@ -6,6 +6,7 @@ import { formatNaira } from '@/lib/money';
 import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
 import { Badge, Banner, Card, Panel } from '@/components/ui';
 import { AccountShell } from '../account-shell';
+import { DetailItem, SectionTitle } from '../account-parts';
 import { SendVerifyButton } from '../send-verify-button';
 
 export const dynamic = 'force-dynamic';
@@ -47,16 +48,7 @@ export default async function AccountDetailsPage() {
         </Banner>
       )}
 
-      <h2
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-serif)',
-          fontSize: 'var(--text-lg)',
-          fontWeight: 'var(--weight-bold)',
-        }}
-      >
-        Your details
-      </h2>
+      <SectionTitle>Your details</SectionTitle>
 
       <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-3)' }}>
         <dl
@@ -67,20 +59,16 @@ export default async function AccountDetailsPage() {
             gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))',
           }}
         >
-          <Detail label="Name" value={displayName ?? '\u2014'} />
-          <Detail
-            label="Phone"
-            value={records.find((r) => r.phone !== null)?.phone ?? user.phone ?? '\u2014'}
-          />
-          <Detail label="Email" value={user.email ?? '\u2014'} />
-          <Detail
-            label="Email status"
-            value={
-              <Badge tone={verified ? 'success' : 'warning'}>
-                {verified ? 'Verified' : 'Not verified'}
-              </Badge>
-            }
-          />
+          <DetailItem label="Name">{displayName ?? '\u2014'}</DetailItem>
+          <DetailItem label="Phone">
+            {records.find((r) => r.phone !== null)?.phone ?? user.phone ?? '\u2014'}
+          </DetailItem>
+          <DetailItem label="Email">{user.email ?? '\u2014'}</DetailItem>
+          <DetailItem label="Email status">
+            <Badge tone={verified ? 'success' : 'warning'}>
+              {verified ? 'Verified' : 'Not verified'}
+            </Badge>
+          </DetailItem>
         </dl>
         <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-subtle)' }}>
           Each business keeps its own copy of your name and phone. Changing them at one business
@@ -88,16 +76,9 @@ export default async function AccountDetailsPage() {
         </p>
       </Card>
 
-      <h2
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-serif)',
-          fontSize: 'var(--text-lg)',
-          fontWeight: 'var(--weight-bold)',
-        }}
-      >
-        Businesses you have ordered from{records.length > 0 ? ` (${records.length})` : ''}
-      </h2>
+      <SectionTitle count={records.length > 0 ? records.length : undefined}>
+        Businesses you have ordered from
+      </SectionTitle>
 
       {records.length === 0 ? (
         <Card style={{ padding: 'var(--space-4)' }}>
@@ -139,26 +120,5 @@ export default async function AccountDetailsPage() {
         </div>
       )}
     </AccountShell>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div style={{ display: 'grid', gap: '0.125rem' }}>
-      <dt
-        style={{
-          fontSize: 'var(--text-xs)',
-          fontWeight: 'var(--weight-semibold)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.08em',
-          color: 'var(--color-text-subtle)',
-        }}
-      >
-        {label}
-      </dt>
-      <dd style={{ margin: 0, fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
-        {value}
-      </dd>
-    </div>
   );
 }

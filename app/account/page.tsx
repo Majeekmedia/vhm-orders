@@ -9,6 +9,7 @@ import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts
 import { Banner, Badge, Card, Panel } from '@/components/ui';
 import { AccountShell } from './account-shell';
 import { ACCOUNT_PRIMARY_LINK } from './account-ui';
+import { DetailItem, SectionTitle, StatCard } from './account-parts';
 import { SendVerifyButton } from './send-verify-button';
 
 export const dynamic = 'force-dynamic';
@@ -182,95 +183,14 @@ export default async function AccountPage() {
               gridTemplateColumns: 'repeat(auto-fit, minmax(10rem, 1fr))',
             }}
           >
-            <Detail label="Name" value={user.name ?? records[0]?.name ?? '\u2014'} />
-            <Detail
-              label="Phone"
-              value={records.find((r) => r.phone !== null)?.phone ?? user.phone ?? '\u2014'}
-            />
-            <Detail label="Email" value={user.email ?? '\u2014'} />
+            <DetailItem label="Name">{user.name ?? records[0]?.name ?? '\u2014'}</DetailItem>
+            <DetailItem label="Phone">
+              {records.find((r) => r.phone !== null)?.phone ?? user.phone ?? '\u2014'}
+            </DetailItem>
+            <DetailItem label="Email">{user.email ?? '\u2014'}</DetailItem>
           </dl>
         </Panel>
       </section>
     </AccountShell>
-  );
-}
-
-/**
- * A section heading for the account pages. The page-level H1 lives in the shell's navy
- * band, so section titles are H2s - two H1s on one page is a heading-order error.
- */
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2
-      style={{
-        margin: 0,
-        fontFamily: 'var(--font-serif)',
-        fontSize: 'var(--text-lg)',
-        fontWeight: 'var(--weight-bold)',
-        color: 'var(--color-text)',
-      }}
-    >
-      {children}
-    </h2>
-  );
-}
-
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: '0.25rem' }}>
-      <p
-        style={{
-          margin: 0,
-          fontSize: 'var(--text-xs)',
-          fontWeight: 'var(--weight-semibold)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.08em',
-          color: 'var(--color-text-subtle)',
-        }}
-      >
-        {label}
-      </p>
-      <p
-        className="tabular-nums"
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-serif)',
-          fontSize: 'var(--text-xl)',
-          fontWeight: 'var(--weight-bold)',
-          lineHeight: 1.1,
-        }}
-      >
-        {value}
-      </p>
-    </Card>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
-      <dt
-        style={{
-          margin: 0,
-          fontSize: 'var(--text-xs)',
-          fontWeight: 'var(--weight-semibold)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.08em',
-          color: 'var(--color-text-subtle)',
-        }}
-      >
-        {label}
-      </dt>
-      <dd
-        style={{
-          margin: 0,
-          fontSize: 'var(--text-md)',
-          fontWeight: 'var(--weight-semibold)',
-          overflowWrap: 'anywhere',
-        }}
-      >
-        {value}
-      </dd>
-    </div>
   );
 }

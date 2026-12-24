@@ -5,9 +5,15 @@ import { getSignedInUser } from '@/lib/auth';
 import { formatNaira } from '@/lib/money';
 import { presentFulfilment, presentPayment } from '@/lib/order-status';
 import { loadCustomerOrder } from '@/lib/customer-accounts';
-import { Badge, Card, Panel } from '@/components/ui';
+import { Badge, Card } from '@/components/ui';
 import { AccountShell } from '../../account-shell';
 import { ACCOUNT_PRIMARY_LINK } from '../../account-ui';
+import {
+  AmountRow,
+  SectionTitle,
+  StatCard,
+  accountGhostLink,
+} from '../../account-parts';
 import { OrderProgress } from '../order-progress';
 
 export const dynamic = 'force-dynamic';
@@ -65,15 +71,18 @@ export default async function AccountOrderDetailPage({
     { label: 'Service fee', value: order.serviceFeeKobo, show: order.serviceFeeKobo > 0 },
   ];
 
+  const stopped = order.fulfilmentStatus === 'rejected' || order.fulfilmentStatus === 'cancelled';
+
+  const placeLine =
+    order.venueName !== null
+      ? `${order.businessName} \u00b7 ${order.venueName}${order.servicePointLabel !== null ? ` \u00b7 ${order.servicePointLabel}` : ''}`
+      : order.businessName;
+
   return (
     <AccountShell
       eyebrow="Your account"
       title={order.reference}
-      subtitle={
-        order.venueName !== null
-          ? `${order.businessName} \u00b7 ${order.venueName}${order.servicePointLabel !== null ? ` \u00b7 ${order.servicePointLabel}` : ''}`
-          : order.businessName
-      }
+      subtitle={placeLine}
       email={user.email ?? undefined}
     >
       <p style={{ margin: 0, fontSize: 'var(--text-sm)' }}>
@@ -86,129 +95,87 @@ export default async function AccountOrderDetailPage({
         </Link>
       </p>
 
+      {/*
+        The same summary row the dashboard opens with: four label-and-value stat
+        cards, same padding, same serif numerals. The status explanation sits under the
+        Status card as its `hint` rather than as a separate paragraph.
+      */}
       <section
         aria-label="Order summary"
         style={{
           display: 'grid',
           gap: 'var(--space-3)',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
         }}
       >
-        <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-2)' }}>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 'var(--text-xs)',
-              fontWeight: 'var(--weight-semibold)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              color: 'var(--color-text-subtle)',
-            }}
-          >
-            Status
-          </p>
-          <div>
-            <Badge tone={toneFor(status.tone)}>{status.label}</Badge>
-          </div>
-          <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-            {status.detail}
-          </p>
-        </Card>
-
-        <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-2)' }}>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 'var(--text-xs)',
-              fontWeight: 'var(--weight-semibold)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              color: 'var(--color-text-subtle)',
-            }}
-          >
-            Payment
-          </p>
-          <div>
-            <Badge tone={paymentTone(order.paymentStatus)}>{payment}</Badge>
-          </div>
-          <p
-            className="tabular-nums"
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-serif)',
-              fontSize: 'var(--text-xl)',
-              fontWeight: 'var(--weight-bold)',
-              lineHeight: 1.1,
-            }}
-          >
-            {formatNaira(order.totalKobo)}
-          </p>
-        </Card>
-
-        <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-2)' }}>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 'var(--text-xs)',
-              fontWeight: 'var(--weight-semibold)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              color: 'var(--color-text-subtle)',
-            }}
-          >
-            Placed
-          </p>
-          <p style={{ margin: 0, fontSize: 'var(--text-base)', fontWeight: 'var(--weight-semibold)' }}>
-            {new Date(order.createdAt).toLocaleString()}
-          </p>
-        </Card>
+        <StatCard
+          label="Status"
+          value={<Badge tone={toneFor(status.tone)}>{status.label}</Badge>}
+          hint={status.detail}
+        />
+        <StatCard
+          label="Payment"
+          value={
+            <>
+              <Badge tone={paymentTone(order.paymentStatus)}>{payment}</Badge>
+              <span style={{ display: 'block', marginTop: 'var(--space-2)' }}>
+                {formatNaira(order.totalKobo)}
+              </span>
+            </>
+          }
+        />
+        <StatCard label="Placed" value={new Date(order.createdAt).toLocaleDateString()} hint={new Date(order.createdAt).toLocaleTimeString()} />
+        <StatCard label="Items" value={String(order.items.reduce((sum, item) => sum + item.qty, 0))} />
       </section>
 
-      <Panel title="Items">
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 'var(--space-3)' }}>
-          {order.items.map((item, index) => (
-            <li
-              key={`${item.name}-${index}`}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 'var(--space-4)',
-                flexWrap: 'wrap',
-                borderBottom:
-                  index === order.items.length - 1 ? 'none' : '1px solid var(--color-border)',
-                paddingBottom: index === order.items.length - 1 ? 0 : 'var(--space-3)',
-              }}
-            >
-              <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
-                <span style={{ fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)' }}>
-                  {item.qty}&times; {item.name}
-                </span>
-                {item.variantName !== null && (
-                  <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-                    {item.variantName}
-                  </span>
-                )}
-                {item.modifierNames.length > 0 && (
-                  <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-                    {item.modifierNames.join(', ')}
-                  </span>
-                )}
-                {item.notes !== null && item.notes.trim() !== '' && (
-                  <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-subtle)' }}>
-                    Note: {item.notes}
-                  </span>
-                )}
-              </div>
-              <span
-                className="tabular-nums"
-                style={{ fontWeight: 'var(--weight-semibold)', whiteSpace: 'nowrap' }}
+      <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+        <SectionTitle>Items</SectionTitle>
+        <Card style={{ padding: 'var(--space-4)' }}>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 'var(--space-3)' }}>
+            {order.items.map((item, index) => (
+              <li
+                key={`${item.name}-${index}`}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 'var(--space-4)',
+                  flexWrap: 'wrap',
+                  borderBottom:
+                    index === order.items.length - 1 ? 'none' : '1px solid var(--color-border)',
+                  paddingBottom: index === order.items.length - 1 ? 0 : 'var(--space-3)',
+                }}
               >
-                {formatNaira(item.unitPriceKobo * item.qty)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Panel>
+                <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
+                  <span style={{ fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)', fontSize: 'var(--text-md)' }}>
+                    {item.qty}&times; {item.name}
+                  </span>
+                  {item.variantName !== null && (
+                    <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                      {item.variantName}
+                    </span>
+                  )}
+                  {item.modifierNames.length > 0 && (
+                    <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                      {item.modifierNames.join(', ')}
+                    </span>
+                  )}
+                  {item.notes !== null && item.notes.trim() !== '' && (
+                    <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-subtle)' }}>
+                      Note: {item.notes}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className="tabular-nums"
+                  style={{ fontWeight: 'var(--weight-semibold)', whiteSpace: 'nowrap' }}
+                >
+                  {formatNaira(item.unitPriceKobo * item.qty)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </section>
 
       <div
         style={{
@@ -218,73 +185,36 @@ export default async function AccountOrderDetailPage({
           alignItems: 'start',
         }}
       >
-        <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-3)' }}>
-          <h2
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-serif)',
-              fontSize: 'var(--text-md)',
-              fontWeight: 'var(--weight-bold)',
-            }}
-          >
-            Order total
-          </h2>
-          <dl style={{ margin: 0, display: 'grid', gap: 'var(--space-2)' }}>
-            {moneyRows
-              .filter((row) => row.show)
-              .map((row) => (
-                <div
-                  key={row.label}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 'var(--space-3)',
-                    fontSize: 'var(--text-sm)',
-                  }}
-                >
-                  <dt style={{ color: 'var(--color-text-muted)' }}>{row.label}</dt>
-                  <dd className="tabular-nums" style={{ margin: 0 }}>
-                    {formatNaira(row.value)}
-                  </dd>
-                </div>
-              ))}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 'var(--space-3)',
-                borderTop: '1px solid var(--color-border)',
-                paddingTop: 'var(--space-2)',
-                fontWeight: 'var(--weight-bold)',
-              }}
-            >
-              <dt>Total</dt>
-              <dd className="tabular-nums" style={{ margin: 0 }}>
-                {formatNaira(order.totalKobo)}
-              </dd>
-            </div>
-          </dl>
-          {order.notes.trim() !== '' && (
-            <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-              Notes: {order.notes}
-            </p>
-          )}
-        </Card>
-
-        {order.fulfilmentStatus !== 'rejected' && order.fulfilmentStatus !== 'cancelled' && (
+        <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+          <SectionTitle>Order total</SectionTitle>
           <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-3)' }}>
-            <h2
-              style={{
-                margin: 0,
-                fontFamily: 'var(--font-serif)',
-                fontSize: 'var(--text-md)',
-                fontWeight: 'var(--weight-bold)',
-              }}
-            >
-              Progress
-            </h2>
-            <OrderProgress status={order.fulfilmentStatus} />
+            <dl style={{ margin: 0, display: 'grid', gap: 'var(--space-2)' }}>
+              {moneyRows
+                .filter((row) => row.show)
+                .map((row) => (
+                  <AmountRow key={row.label} label={row.label}>
+                    {formatNaira(row.value)}
+                  </AmountRow>
+                ))}
+              <AmountRow label="Total" emphasis>
+                {formatNaira(order.totalKobo)}
+              </AmountRow>
+            </dl>
+            {order.notes.trim() !== '' && (
+              <p style={{ margin: 'var(--space-3) 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                Notes: {order.notes}
+              </p>
+            )}
           </Card>
+        </section>
+
+        {!stopped && (
+          <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+            <SectionTitle>Progress</SectionTitle>
+            <Card style={{ padding: 'var(--space-4)' }}>
+              <OrderProgress status={order.fulfilmentStatus} />
+            </Card>
+          </section>
         )}
       </div>
 
@@ -295,22 +225,7 @@ export default async function AccountOrderDetailPage({
           </Link>
         )}
         {orderMoreUrl !== null && (
-          <Link
-            href={orderMoreUrl}
-            className="focus-ring"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              padding: '0.5625rem 1rem',
-              borderRadius: 8,
-              border: '1px solid var(--color-border-strong)',
-              background: 'var(--color-surface)',
-              color: 'var(--color-text)',
-              fontSize: 'var(--text-sm)',
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
+          <Link href={orderMoreUrl} className="focus-ring" style={accountGhostLink}>
             Order more from {order.businessName}
           </Link>
         )}
