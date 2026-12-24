@@ -107,7 +107,7 @@ Client decision, same day: many restaurants and bars never upload dish photos.
   Reads like the printed menu.
 - `grid` (two-column photo tiles) is unchanged and still photo-forward; a dish's own
   photo, if present, is still shown in the dish detail sheet.
-- **UPDATE, same day: the `gallery` layout was removed.** Client:
+- **UPDATE, same day (commit 41235fa): the `gallery` layout was removed.** Client:
   "that gallery photo card looks too large" - gone from the toggle, both renderers, the
   branding editor and the icons. Only **list** and **grid** remain. Any stored `gallery`
   (or legacy `featured`) value now maps forward to `grid` via `normaliseLayout`.
