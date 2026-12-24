@@ -21,6 +21,11 @@ import {
   stepIndexFor,
 } from '@/lib/order-status';
 import type { PublicOrderStatus } from '@/lib/order-status-loader';
+import {
+  GUEST_HISTORY_KEY,
+  addGuestOrder,
+  parseGuestHistory,
+} from '@/lib/guest-history';
 
 const POLL_MS = 4000;
 
@@ -35,6 +40,28 @@ export function StatusView({ initial }: { initial: PublicOrderStatus }) {
   useEffect(() => {
     terminalRef.current = presentation.terminal;
   }, [presentation.terminal]);
+
+  /*
+   * Per-device guest history (2026-12-24): remember this order's status token in the
+   * browser on the device the guest is using, so "Your orders" can reopen it. Entries
+   * expire after 6 hours, and a guest can clear them - the rules live in
+   * lib/guest-history.ts.
+   */
+  useEffect(() => {
+    try {
+      const existing = parseGuestHistory(window.localStorage.getItem(GUEST_HISTORY_KEY));
+      const next = addGuestOrder(existing, {
+        statusToken: order.statusToken,
+        businessSlug: order.businessSlug,
+        businessName: order.businessName,
+        reference: order.reference,
+        placedAt: order.createdAt,
+      });
+      window.localStorage.setItem(GUEST_HISTORY_KEY, JSON.stringify(next));
+    } catch {
+      // Storage blocked or full: the status page still works, history is just not kept.
+    }
+  }, [order.statusToken, order.businessSlug, order.businessName, order.reference, order.createdAt]);
 
   useEffect(() => {
     if (presentation.terminal) return;
@@ -235,6 +262,8 @@ export function StatusView({ initial }: { initial: PublicOrderStatus }) {
           You can leave it open.
         </p>
 
+        <AccountPrompt statusToken={order.statusToken} />
+
         <PushOptIn statusToken={order.statusToken} />
       </div>
     </main>
@@ -357,4 +386,77 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const output = new Uint8Array(new ArrayBuffer(rawData.length));
   for (let i = 0; i < rawData.length; i += 1) output[i] = rawData.charCodeAt(i);
   return output;
+}
+
+/**
+ * Soft prompt to create a customer account (2026-12-24).
+ *
+ * A guest may always order without an account. This offers one only as a convenience:
+ * keep the order in your history and save your details. The link carries this order's
+ * status token, so signing up attaches the order to the new account (AC-3).
+ *
+ * Nothing here is required, and it is not shown until the payment is settled, so it
+ * never stands between a guest and their food.
+ */
+function AccountPrompt({ statusToken }: { statusToken: string }) {
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+
+  return (
+    <div
+      style={{
+        background: '#fffdf9',
+        border: '1px solid #e9e0d2',
+        borderRadius: 14,
+        padding: '0.875rem 1rem',
+        fontSize: '0.8125rem',
+        color: '#5c503d',
+        display: 'grid',
+        gap: '0.5rem',
+      }}
+    >
+      <p style={{ margin: 0 }}>
+        Keep this order and your details so checkout is quicker next time.
+      </p>
+      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <a
+          href={`/account/signup?order=${encodeURIComponent(statusToken)}`}
+          style={{
+            display: 'inline-block',
+            padding: '0.5rem 0.875rem',
+            background: '#1f6f4a',
+            color: '#ffffff',
+            borderRadius: 8,
+            fontSize: '0.8125rem',
+            fontWeight: 700,
+            textDecoration: 'none',
+          }}
+        >
+          Create an account
+        </a>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          style={{
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            fontFamily: 'inherit',
+            fontSize: '0.8125rem',
+            color: '#8a7a62',
+            textDecoration: 'underline',
+            cursor: 'pointer',
+          }}
+        >
+          Not now
+        </button>
+      </div>
+      <p style={{ margin: 0, fontSize: '0.75rem', color: '#8a7a62' }}>
+        You do not need an account to order. Without one, this order stays on this device only.{' '}
+        <a href="/account/guest-orders" style={{ color: '#1f6f4a', fontWeight: 600 }}>
+          See orders on this device
+        </a>
+      </p>
+    </div>
+  );
 }

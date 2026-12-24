@@ -46,8 +46,8 @@ export function ResetForm({ token }: { token: string }) {
     }
 
     setDone(true);
-    // Give the confirmation a beat, then send them to sign in.
-    window.setTimeout(() => router.push('/login'), 1800);
+    // Give the confirmation a beat, then send them to their door (customer or staff).
+    window.setTimeout(() => router.push(result.destination ?? '/login'), 1800);
   }
 
   if (done) {

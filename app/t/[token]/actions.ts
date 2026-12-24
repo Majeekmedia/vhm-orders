@@ -14,6 +14,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { placeOrder, type PlaceOrderOutcome } from '@/lib/place-order';
+import { getSignedInUser } from '@/lib/auth';
+import { getServiceClient } from '@/lib/supabase';
+import { upsertCustomerForBusiness } from '@/lib/customer-accounts';
 import { initialCheckoutState } from './state';
 
 export interface CheckoutState {
@@ -128,6 +131,32 @@ export async function placeOrderAction(
     return { ...initialCheckoutState, status: 'error', errors: ['Your basket is empty.'] };
   }
 
+  /*
+   * A signed-in customer account: link the order to their per-business `customers`
+   * row (2026-12-24). Resolved from the verified session, never a form field. A guest
+   * carries no customerId and the guest flow is unchanged.
+   */
+  let customerId: string | null = null;
+  const signedIn = await getSignedInUser();
+  if (signedIn !== null) {
+    const { data: business } = await getServiceClient()
+      .from('businesses')
+      .select('id')
+      .eq('slug', slug)
+      .maybeSingle<{ id: string }>();
+    if (business) {
+      const name = customerName || signedIn.email || '';
+      const record = await upsertCustomerForBusiness({
+        userId: signedIn.id,
+        businessId: business.id,
+        name,
+        phone: customerPhone,
+        email: signedIn.email ?? '',
+      });
+      if (record) customerId = record.id;
+    }
+  }
+
   const outcome: PlaceOrderOutcome = await placeOrder({
     businessSlug: slug,
     qrToken: token,
@@ -135,6 +164,7 @@ export async function placeOrderAction(
     ...(servicePointId !== '' ? { servicePointId } : {}),
     ...(customerName !== '' ? { customerName } : {}),
     ...(customerPhone !== '' ? { customerPhone } : {}),
+    ...(customerId !== null ? { customerId } : {}),
     ...(notes !== '' ? { notes } : {}),
     ...(idempotencyKey !== '' ? { idempotencyKey } : {}),
     ...(joinGuestToken !== '' ? { joinGuestToken } : {}),

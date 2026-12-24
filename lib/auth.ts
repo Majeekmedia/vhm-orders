@@ -24,6 +24,11 @@ import { isPermission } from './permissions';
 export interface SignedInUser {
   readonly id: string;
   readonly email: string | null;
+  /**
+   * When this account's email was confirmed, or null if it has not been (2026-12-24).
+   * From the verified auth user object, not from a claim we parse ourselves.
+   */
+  readonly emailConfirmedAt: string | null;
 }
 
 /** The verified identity behind the current request, or null. */
@@ -35,7 +40,11 @@ export async function getSignedInUser(): Promise<SignedInUser | null> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
 
-  return { id: data.user.id, email: data.user.email ?? null };
+  return {
+    id: data.user.id,
+    email: data.user.email ?? null,
+    emailConfirmedAt: data.user.email_confirmed_at ?? null,
+  };
 }
 
 export interface PlatformAdminCheck {

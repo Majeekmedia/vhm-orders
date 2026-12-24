@@ -67,6 +67,14 @@ export interface PlaceOrderRequest {
   }[];
   readonly customerName?: string;
   readonly customerPhone?: string;
+  /**
+   * The signed-in customer's per-business `customers.id` (2026-12-24).
+   *
+   * Resolved on the SERVER from the session by the caller; a client never sends this.
+   * Absent for a guest order, which is linked later only by the sign-up back-link or by
+   * the account history itself.
+   */
+  readonly customerId?: string | null;
   readonly notes?: string;
   readonly idempotencyKey?: string | null;
   /**
@@ -279,6 +287,9 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
     channel: 'customer_qr',
     ...(request.customerName !== undefined ? { customerName: request.customerName } : {}),
     ...(request.customerPhone !== undefined ? { customerPhone: request.customerPhone } : {}),
+    ...(request.customerId !== undefined && request.customerId !== null
+      ? { customerId: request.customerId }
+      : {}),
     ...(request.notes !== undefined ? { notes: request.notes } : {}),
     ...(request.idempotencyKey !== undefined ? { idempotencyKey: request.idempotencyKey } : {}),
     ...(request.joinGuestToken !== undefined ? { joinGuestToken: request.joinGuestToken } : {}),
@@ -448,6 +459,8 @@ interface WriteOrderArgs {
   readonly channel: 'customer_qr' | 'customer_link' | 'staff';
   readonly customerName?: string;
   readonly customerPhone?: string;
+  /** Signed-in customer's per-business `customers.id`, resolved server-side. */
+  readonly customerId?: string | null;
   readonly notes?: string;
   readonly idempotencyKey?: string | null;
   readonly joinGuestToken?: string | null;
@@ -466,6 +479,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
     channel,
     customerName,
     customerPhone,
+    customerId,
     notes,
     idempotencyKey,
     joinGuestToken,
@@ -825,6 +839,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
       payment_method: initialPaymentMethod,
       customer_name: (customerName ?? '').slice(0, 120),
       customer_phone: customerPhone ?? null,
+      customer_id: customerId ?? null,
       notes: (notes ?? '').slice(0, 1000),
       subtotal_kobo: priced.subtotalKobo,
       discount_kobo: priced.discountKobo,

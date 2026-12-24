@@ -268,6 +268,32 @@ export function passwordResetEmail(args: PasswordResetEmailArgs): RenderedEmail 
   return finish('Reset your Village Headmaster Orders password', html);
 }
 
+// --- Template 2b: customer email verification ------------------------------------
+
+export interface VerifyEmailArgs {
+  readonly verifyLink: string;
+  readonly expiresInHours: number;
+}
+
+export function verifyEmailEmail(args: VerifyEmailArgs): RenderedEmail {
+  const contentHtml = `<p style="margin:0 0 14px 0;font-size:15px;font-weight:600;">Hello,</p>
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:24px;">Please confirm this is your email address for your ${PLATFORM_NAME} Orders account.</p>
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:24px;">Click the button below to verify. The link is valid for ${args.expiresInHours} hours and can be used once.</p>
+    <p style="margin:16px 0 0 0;font-size:14px;line-height:22px;font-weight:700;color:${BRAND.ink};">Verify your email:</p>`;
+
+  const html = renderLayout({
+    preheader: 'Verify your email for Village Headmaster Orders.',
+    badge: 'Verify email',
+    title: 'Verify your email',
+    contentHtml,
+    ctaText: 'Verify my email',
+    ctaUrl: args.verifyLink,
+    noteHtml: 'If you did not create an account, you can ignore this email. Your account works already; verifying only helps receipts and recovery reach you.',
+  });
+
+  return finish('Verify your Village Headmaster Orders email', html);
+}
+
 // --- Template 3: signup request received ---------------------------------------
 
 export interface SignupReceivedEmailArgs {

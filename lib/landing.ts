@@ -25,13 +25,22 @@
 
 import { getServiceClient } from './supabase';
 
-export type LandingPage = '/console' | '/admin';
+export type LandingPage = '/console' | '/admin' | '/account';
 
 /**
  * Decide the landing page for a **verified** user id.
  *
  * Takes an id rather than reading the session, so the caller controls how identity was
  * established and this stays a pure database question with no auth of its own.
+ *
+ * The third case (customer) is the customer account's door (2026-12-24): a signed-in
+ * user with no business membership and no admin row, but a `customers` row linked to
+ * them, belongs on `/account`. Before that they fell through to `/console` and saw
+ * "no business linked" - a dead end for anyone who only ever ordered as a customer.
+ *
+ * Precedence is deliberate: a business member goes to their console even if they also
+ * have a `customers` row (an owner who also orders at their own venue), and a platform
+ * admin goes to `/admin` before either.
  */
 export async function resolveLandingPageFor(userId: string): Promise<LandingPage> {
   // Service client: RLS would hide the rows needed to make this decision — an
@@ -50,7 +59,19 @@ export async function resolveLandingPageFor(userId: string): Promise<LandingPage
   ]);
 
   if (membership !== null) return '/console';
+
   if (platformAdmin !== null) return '/admin';
+
+  // No business, no admin: a customer account lands on its own dashboard. A user with
+  // none of the three falls back to `/console`, which explains there is no business.
+  const { data: customer } = await admin
+    .from('customers')
+    .select('id')
+    .eq('user_id', userId)
+    .limit(1)
+    .maybeSingle();
+
+  if (customer !== null) return '/account';
 
   return '/console';
 }

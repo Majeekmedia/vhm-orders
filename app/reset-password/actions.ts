@@ -26,6 +26,8 @@ import {
 export interface ResetPasswordState {
   readonly status: 'idle' | 'done' | 'error';
   readonly message: string | null;
+  /** Where to send the person next; a customer goes to the customer door (AC-6). */
+  readonly destination?: '/login' | '/account/signin';
 }
 
 export async function completePasswordResetAction(
@@ -114,8 +116,21 @@ export async function completePasswordResetAction(
     };
   }
 
+  /*
+   * AC-6: send the person back to their own door. A customer account has a `customers`
+   * row and no membership; they sign in at /account/signin. Anyone else (staff, owner,
+   * admin) keeps the staff sign-in. Unknown -> the staff door, which explains itself.
+   */
+  const { data: customerRow } = await supabase
+    .from('customers')
+    .select('id')
+    .eq('user_id', account.id)
+    .limit(1)
+    .maybeSingle<{ id: string }>();
+
   return {
     status: 'done',
     message: 'Your password has been changed. You can sign in with your new password now.',
+    destination: customerRow !== null ? '/account/signin' : '/login',
   };
 }

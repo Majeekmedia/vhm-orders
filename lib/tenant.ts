@@ -243,6 +243,13 @@ export const AUTH_PATHS: readonly string[] = [
   'signup',
   'forgot-password',
   'reset-password',
+  /*
+   * The customer account surface (2026-12-24). Reserved so no tenant slug can claim
+   * it, and listed here so the proxy passes `/account` through instead of treating it
+   * as an unknown first segment. Separate from `/login` on purpose: one is the staff
+   * door, this is the customer door.
+   */
+  'account',
 ];
 
 /**

@@ -117,8 +117,8 @@ guests. When the same browser signs in as a customer, the two must not be confus
 
 ## 9. Acceptance criteria (definition of done)
 
-- AC-1: A person can create a customer account with email + password, sign in, and see
-  an empty "Your orders".
+- AC-1: A person can create a customer account with email + password, name and phone,
+  sign in, and see an empty "Your orders".
 - AC-2: After signing in and placing a paid order through the menu, the order appears
   in `/account/orders` across a page reload and after signing out and back in.
 - AC-3: A guest order placed before signing up, then signing up with the same email,
@@ -129,23 +129,53 @@ guests. When the same browser signs in as a customer, the two must not be confus
   member goes to `/account`, not `/console`).
 - AC-6: `/forgot-password` works for a customer and lands them back on `/account`.
 - AC-7: The guest per-device history still works and is cleared after 6 hours.
+- AC-8: A new customer sees the "Email not verified" notice on `/account`; after
+  clicking the emailed link the notice is gone and the auth user has
+  `email_confirmed_at` set. The link is single use and expires.
+- AC-9: Ordering works for an unverified customer (the notice does not block).
 
 ## 10. Order of work (small, shippable steps)
 
-1. Migration (add `customers.user_id`, unique index) + backup.
-2. `lib/customer-auth.ts` (pure: validation, same-shape error messages) + tests.
+1. Migration: `customers.user_id` + unique index, and `email_verifications` (sibling of
+   `password_resets`). Backup first (the standard `npm run db:push -- --label ...`).
+2. `lib/customer-auth.ts` (pure: validation, same-shape error messages) + tests;
+   `lib/email-verification.ts` (token/digest/expiry, same shape as password reset).
 3. `/account/signup`, `/account/signin`, `/account` shell (reuse `AuthShell` visuals).
 4. `lib/landing.ts` third case + `resolveCustomerLandingFor`.
 5. Link orders to customers in `place-order.ts` + back-link on sign-up.
 6. `/account/orders` and `/account/details`.
-7. Guest prompt after payment + per-device history store.
-8. Browser test with two customer accounts + a staff account (AC-4, AC-5).
+7. The unverified notice on `/account` + send/resend verification email +
+   `/account/verify?token=...`.
+8. Guest prompt after payment + per-device history store.
+9. Browser test with two customer accounts + a staff account (AC-4, AC-5, AC-8, AC-9).
 
-## 11. Open questions (do not guess - asked before building)
+## 11. Decisions taken (answered by the owner 2026-12-24)
 
-- Q1: Should a customer account be able to see orders at a business they have never
-  ordered from? (Default: no - no public directory, only businesses they ordered from.)
-- Q2: Is the name + phone optional on `/account/signup`, or required? (Guest checkout
-  already makes them optional; asking for "details" implies collecting them.)
-- Q3: Do we email a verification link on sign-up, or allow the account immediately
-  (unverified) and verify later? SMTP is live, so either is possible.
+- **Q1 -> no public directory.** A customer sees only the businesses they have
+  actually ordered from. There is no directory to browse, and an account cannot
+  open another business's orders by guessing a slug.
+- **Q2 -> name + phone are required at `/account/signup`.** Guest checkout still
+  allows ordering without an account, but creating an account asks for the saved
+  details the account exists to keep.
+- **Q3 -> the account is usable immediately, unverified.** No blocking verification
+  step on sign-up. The dashboard shows an **"Email not verified" notice** until the
+  customer verifies, with a button to resend the link. Verification is a soft state,
+  not a gate: ordering and history work before it.
+
+### How the unverified notice works
+
+- The account is created with Supabase Auth `email_confirmed_at = null` (normal
+  sign-up). Nothing blocks on it.
+- `/account` checks the auth user's verification state and renders the notice when
+  unverified: "Verify your email so we can send receipts and account recovery to the
+  right address." with a "Resend verification email" button.
+- Sending the email uses a token table shaped like `password_resets` (digest only,
+  single use, one open per email). It is **not** a Supabase recovery link - same
+  reason: no `/auth/callback` route exists in this app. Clicking the link hits
+  `/account/verify?token=...` which marks it used and sets `email_confirmed_at`
+  through `auth.admin.updateUserById`.
+- Verifying is optional; the notice stays until it is done or the customer ignores
+  it. A verified customer no longer sees the notice.
+- Adding this is additive: one `email_verifications` table (a sibling of
+  `password_resets`), no change to `customers` beyond the `user_id` column in the
+  migration already planned.

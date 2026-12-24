@@ -15,6 +15,7 @@ import {
   signupApprovedEmail,
   signupReceivedEmail,
   signupRejectedEmail,
+  verifyEmailEmail,
 } from './email-templates';
 
 export interface NotifyResult {
@@ -72,6 +73,19 @@ export async function notifyPasswordReset(args: PasswordResetNotifyArgs): Promis
     return { sent: false, error: 'That email address could not be sent to.' };
   }
   return deliver(args.to, passwordResetEmail(args));
+}
+
+export interface VerifyEmailNotifyArgs {
+  readonly to: string;
+  readonly verifyLink: string;
+  readonly expiresInHours: number;
+}
+
+export async function notifyVerifyEmail(args: VerifyEmailNotifyArgs): Promise<NotifyResult> {
+  if (!isSendableAddress(args.to)) {
+    return { sent: false, error: 'That email address could not be sent to.' };
+  }
+  return deliver(args.to, verifyEmailEmail(args));
 }
 
 export async function notifySignupReceived(args: {
