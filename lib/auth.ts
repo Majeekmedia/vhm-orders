@@ -25,10 +25,15 @@ export interface SignedInUser {
   readonly id: string;
   readonly email: string | null;
   /**
-   * When this account's email was confirmed, or null if it has not been (2026-12-24).
-   * From the verified auth user object, not from a claim we parse ourselves.
+   * Has this customer verified their email through our own link (2026-12-24)?
+   *
+   * Deliberately NOT Supabase's `email_confirmed_at`: the owner chose that an account
+   * is usable immediately and starts unverified, but Supabase refuses password sign-in
+   * while an account is unconfirmed. So the auth user is created confirmed (sign-in
+   * works) and this server-only `app_metadata` flag is the real verification state.
+   * `app_metadata` cannot be written by the client, only by the service role.
    */
-  readonly emailConfirmedAt: string | null;
+  readonly emailVerified: boolean;
 }
 
 /** The verified identity behind the current request, or null. */
@@ -40,10 +45,11 @@ export async function getSignedInUser(): Promise<SignedInUser | null> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
 
+  const appMeta = data.user.app_metadata as Record<string, unknown> | undefined;
   return {
     id: data.user.id,
     email: data.user.email ?? null,
-    emailConfirmedAt: data.user.email_confirmed_at ?? null,
+    emailVerified: appMeta?.['email_verified'] === true,
   };
 }
 

@@ -1072,6 +1072,35 @@ Platform (VHM)
   returns, the acceptance is applied once and any rejected action is reported.
 - **Priority:** should-have
 
+### FR-066 — Customer account keeps order history and saved details
+
+- **Role:** Customer (registered)
+- **Behaviour:** A person can create an account with name, phone, email and password
+  (name and phone required). A signed-in customer's paid orders appear in
+  `/account` history permanently, across reloads and sign-outs. The account sees only
+  businesses the customer has ordered from - there is no public directory. A guest
+  order placed just before sign-up is attached to the new account when the browser
+  holds its status token. The guest `localStorage` history (6 hours, clearable) is
+  separate and unaffected.
+- **Acceptance:** Given a signed-in customer who places a paid order, the order
+  appears in their history; given two accounts, one cannot see the other's orders;
+  given a guest order and a sign-up with its status token, the order is linked
+  (AC-1 to AC-7 in `docs/customer-account-spec.md`).
+- **Priority:** must-have (2026-12-24 owner request)
+
+### FR-067 — Customer email verification is a soft notice, not a gate
+
+- **Role:** Customer (registered)
+- **Behaviour:** A new account is usable immediately and starts unverified. The
+  account dashboard shows an "Email not verified" notice with a button to send a
+  verification link (24 hours, single use, one open per email). Using the link marks
+  the email verified and the notice disappears. Nothing is blocked while unverified:
+  ordering and history work.
+- **Acceptance:** Given a new customer, the dashboard shows the notice; after the
+  emailed link is opened, the auth user has `email_confirmed_at` set and the notice is
+  gone; given an unverified customer, they can still place an order.
+- **Priority:** should-have (2026-12-24 owner decision)
+
 ---
 
 ## Non-functional requirements
@@ -1315,7 +1344,8 @@ written down.
 | D14 | **Staff are assigned to a station, so orders reach the right person.** A bartender is assigned to the Bar station and a cook to the Kitchen station; the board shows each person only their station's tickets. The owner adds/renames/removes stations and assigns staff on a Stations screen. | 2026-12-24 | FR-042a |
 | D15 | **Per-person permission overrides on top of the role.** The role is the base; the owner can add or remove individual permissions for ONE staff member at any time without affecting others on the same role. The owner always holds every permission and cannot be limited. | 2026-12-24 | FR-041 |
 | D16 | **Signup asks which venue types the business has.** Checkboxes for restaurant, bar, basketball court and hotel; a compound business ticks every kind it runs, so the platform knows which venue kinds and permissions to set up. | 2026-12-24 | FR-005 |
-| D17 | **Guests do not get an account; guest order history is per device.** The browser keeps the order status tokens it has seen and a "Your orders" screen lists them. The guest can clear that history at will, and it expires 6 hours after each order was placed (the lifetime is stated on the screen). Signed-in customers keep their history permanently. See `docs/guest-order-history.md`. **Note:** customer signup/login does not exist yet - the "signed-in customer" half of this decision is unspecced work, not existing behaviour. | 2026-12-24 | new FR (to be specced) |
+| D17 | **Guests do not get an account; guest order history is per device.** The browser keeps the order status tokens it has seen and a "Your orders" screen lists them. The guest can clear that history at will, and it expires 6 hours after each order was placed (the lifetime is stated on the screen). Signed-in customers keep their history permanently. See `docs/guest-order-history.md`. | 2026-12-24 | FR-066 |
+| D18 | **Customer accounts keep history and saved details only (for now).** One Supabase auth user per customer email, global; one `customers` row per business they have ordered from, linked by a new `customers.user_id`. No public directory - a customer sees only businesses they ordered at. **Name + phone are required at customer signup.** The account is usable immediately and starts **unverified**; the dashboard shows an "Email not verified" notice until the emailed link is used (verification does not block ordering). See `docs/customer-account-spec.md`. | 2026-12-24 | FR-066, FR-067 |
 
 ## Risks
 

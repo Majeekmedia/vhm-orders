@@ -114,8 +114,8 @@ export function validateCustomerSignin(input: { readonly email: string; readonly
  */
 export type VerificationStatus = 'verified' | 'unverified';
 
-export function verificationStatus(confirmedAt: string | null | undefined): VerificationStatus {
-  return confirmedAt !== null && confirmedAt !== undefined && confirmedAt !== '' ? 'verified' : 'unverified';
+export function verificationStatus(emailVerified: boolean): VerificationStatus {
+  return emailVerified ? 'verified' : 'unverified';
 }
 
 /** The notice text shown on the dashboard while unverified. */

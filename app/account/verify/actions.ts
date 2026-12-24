@@ -73,8 +73,13 @@ export async function completeVerifyEmailAction(rawToken: string): Promise<Verif
     return { status: 'error', message: 'This verification link is not valid.' };
   }
 
+  /*
+   * Mark the email verified in `app_metadata`, the server-only flag the dashboard
+   * reads. The auth user is already confirmed-for-signin (created that way so the
+   * account is usable immediately); this is the real verification state.
+   */
   const { error: updateError } = await supabase.auth.admin.updateUserById(account.id, {
-    email_confirm: true,
+    app_metadata: { ...(account.app_metadata ?? {}), email_verified: true },
   });
   if (updateError) {
     console.error('[email-verify] confirm failed', { code: updateError.code });

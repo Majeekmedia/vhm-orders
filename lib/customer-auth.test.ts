@@ -55,14 +55,12 @@ describe('customer sign-in validation', () => {
 });
 
 describe('verification status', () => {
-  it('is unverified until confirmed_at is set', () => {
-    expect(verificationStatus(null)).toBe('unverified');
-    expect(verificationStatus(undefined)).toBe('unverified');
-    expect(verificationStatus('')).toBe('unverified');
+  it('is unverified until the server-side flag is set', () => {
+    expect(verificationStatus(false)).toBe('unverified');
   });
 
-  it('is verified once confirmed_at is present', () => {
-    expect(verificationStatus('2026-12-24T19:00:00.000Z')).toBe('verified');
+  it('is verified once the flag is true', () => {
+    expect(verificationStatus(true)).toBe('verified');
   });
 
   it('the notice tells the customer what to do', () => {

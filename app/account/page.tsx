@@ -20,7 +20,7 @@ export default async function AccountPage() {
   const user = await getSignedInUser();
   if (!user) redirect('/account/signin');
 
-  const verified = verificationStatus(user.emailConfirmedAt) === 'verified';
+  const verified = verificationStatus(user.emailVerified) === 'verified';
   const records = await listCustomerRecords(user.id);
   const orders = await listCustomerOrders(user.id);
 

@@ -33,7 +33,7 @@ export async function sendVerifyEmailAction(
   const user = await getSignedInUser();
   if (!user) return { status: 'error', message: 'Sign in to verify your email.' };
 
-  if (user.emailConfirmedAt !== null && user.emailConfirmedAt !== '') {
+  if (user.emailVerified) {
     return { status: 'already', message: 'Your email is already verified.' };
   }
 

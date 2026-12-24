@@ -79,17 +79,21 @@ export async function customerSignUpAction(
   const supabase = getServiceClient();
 
   /*
-   * Create the auth user, unverified, without sending mail.
+   * Create the auth user and allow password sign-in immediately.
    *
-   * `email_confirm` is deliberately left unset: the account is allowed immediately
-   * (owner decision) and the notice shows until they verify via our own link.
+   * Supabase refuses `signInWithPassword` while `email_confirmed_at` is null
+   * (`email_not_confirmed`), which would contradict "usable immediately, unverified".
+   * So the auth user is created confirmed for SIGN-IN purposes only, and the real
+   * verification state lives in server-only `app_metadata.email_verified`, which the
+   * client cannot write. The dashboard notice reads that flag until the emailed link
+   * sets it true.
    */
   const { data: created, error: createError } = await supabase.auth.admin.createUser({
     email,
     password,
-    // The account is usable now; verification is the optional next step.
-    email_confirm: false,
+    email_confirm: true,
     user_metadata: { name, phone },
+    app_metadata: { email_verified: false },
   });
 
   if (createError) {
