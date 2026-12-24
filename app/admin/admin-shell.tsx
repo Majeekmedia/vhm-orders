@@ -134,11 +134,32 @@ export function AdminShell({
               </span>
             </Link>
 
-            {actions !== undefined && (
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                {actions}
-              </div>
-            )}
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              {actions}
+              {/* Always available: the admin console had no way out at all, so an admin who
+                  needed to switch to an owner account was stuck. POST, not a GET link. */}
+              <form action="/logout" method="post" style={{ margin: 0 }}>
+                <button
+                  type="submit"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0.4375rem 0.8125rem',
+                    borderRadius: 999,
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    background: 'none',
+                    color: '#ffffff',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Sign out
+                </button>
+              </form>
+            </div>
           </div>
 
           <div style={{ display: 'grid', gap: '0.375rem' }}>

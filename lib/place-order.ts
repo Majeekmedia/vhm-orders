@@ -271,6 +271,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
   return writeOrder({
     supabase,
     business,
+    businessSlug: request.businessSlug,
     servicePointId,
     venueId: venue.id,
     catalogue,
@@ -433,6 +434,8 @@ async function countOpenOrdersForSession(sessionId: string): Promise<number> {
 interface WriteOrderArgs {
   readonly supabase: ReturnType<typeof getServiceClient>;
   readonly business: { id: string; service_fee_kobo: number };
+  /** Business slug, used to build the guest's return URL after Paystack. */
+  readonly businessSlug?: string;
   /**
    * The table the guest named, or null for a venue-level order (a court, a hotel desk, or
    * a venue whose owner turned the table prompt off). A venue-level order has no session
@@ -965,7 +968,9 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
       email: customerEmailOrPlaceholder(order.reference),
       amountKobo: order.total_kobo,
       reference,
-      callbackUrl: defaultCallbackUrl(),
+      // After paying, send the guest back to their own order status page rather than the
+      // marketing landing - they need to see the order was received and track it.
+      callbackUrl: orderStatusUrl(args.businessSlug ?? '', statusToken),
       metadata: { orderId: order.id, reference: order.reference },
     });
 
@@ -998,10 +1003,18 @@ function customerEmailOrPlaceholder(reference: string): string {
   return `guest+${reference.toLowerCase()}@${domain}`;
 }
 
-/** Where Paystack returns the guest; the webhook is the authority either way. */
-function defaultCallbackUrl(): string {
+/**
+ * Where Paystack returns the guest: their own order status page.
+ *
+ * The status page is public by the 128-bit status token (no account), so the guest
+ * lands on "order received / being prepared" straight after paying instead of the
+ * marketing homepage. The webhook remains the authority for confirming payment; this
+ * URL is only the browser's return trip.
+ */
+function orderStatusUrl(slug: string, statusToken: string): string {
   const base = (process.env['PLATFORM_BASE_URL'] ?? `https://${process.env['PLATFORM_BASE_DOMAIN'] ?? 'order.vhm.ng'}`).replace(/\/+$/, '');
-  return `${base}/`;
+  if (slug === '') return `${base}/`;
+  return `${base}/${slug}/order/${statusToken}`;
 }
 
 /**
