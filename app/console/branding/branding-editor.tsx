@@ -708,10 +708,10 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
 
         <div style={{ padding: '1rem' }}>
           {/*
-            Mirror the three FR-008 layouts: the grid is two columns of small tiles, the
-            list is full-width rows, and the gallery is one large photo card after
-            another. The preview is what tells the owner the difference before they
-            publish, so it has to show all three distinctly.
+            Mirror the three FR-008 layouts: the grid is a 3-column set of photo tiles,
+            the list is TEXT ONLY (no photo - the default, for menus without pictures),
+            and the gallery is one large photo card after another. The preview is what
+            tells the owner the difference before they publish.
           */}
           <div
             style={{
@@ -728,7 +728,7 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
                   background: '#ffffff',
                   border: '1px solid #e2e8f0',
                   borderRadius: 8,
-                  padding: draft.menuLayout === 'list' ? '0.625rem 0.75rem' : '0.75rem',
+                  padding: draft.menuLayout === 'list' ? '0.5rem 0.75rem' : '0.75rem',
                   height: draft.menuLayout === 'gallery' ? 96 : undefined,
                   display: draft.menuLayout === 'gallery' ? 'grid' : undefined,
                   gridTemplateColumns: draft.menuLayout === 'gallery' ? '5.5rem 1fr' : undefined,
@@ -736,25 +736,38 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
                   alignItems: draft.menuLayout === 'gallery' ? 'center' : undefined,
                 }}
               >
-                <div
-                  style={{
-                    background: draft.primaryColor,
-                    opacity: 0.15,
-                    borderRadius: 4,
-                    height: draft.menuLayout === 'list' ? 8 : draft.menuLayout === 'gallery' ? '100%' : 34,
-                    width: draft.menuLayout === 'list' ? '60%' : '100%',
-                    marginBottom: draft.menuLayout === 'list' || draft.menuLayout === 'gallery' ? 0 : 8,
-                  }}
-                />
-                {draft.menuLayout !== 'gallery' && (
-                  <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '80%' }} />
-                )}
-                {draft.menuLayout === 'gallery' && (
+                {draft.menuLayout === 'list' ? (
+                  /* Text-only preview: a name line with the price opposite, then a description line. */
                   <div style={{ display: 'grid', gap: 6 }}>
-                    <div style={{ height: 8, background: draft.primaryColor, opacity: 0.5, borderRadius: 3, width: '70%' }} />
-                    <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '90%' }} />
-                    <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '40%' }} />
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                      <div style={{ height: 8, background: draft.primaryColor, opacity: 0.55, borderRadius: 3, width: '55%' }} />
+                      <div style={{ height: 8, background: draft.primaryColor, opacity: 0.55, borderRadius: 3, width: '16%' }} />
+                    </div>
+                    <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '85%' }} />
                   </div>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        background: draft.primaryColor,
+                        opacity: 0.15,
+                        borderRadius: 4,
+                        height: draft.menuLayout === 'gallery' ? '100%' : 34,
+                        width: '100%',
+                        marginBottom: draft.menuLayout === 'gallery' ? 0 : 8,
+                      }}
+                    />
+                    {draft.menuLayout !== 'gallery' && (
+                      <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '80%' }} />
+                    )}
+                    {draft.menuLayout === 'gallery' && (
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <div style={{ height: 8, background: draft.primaryColor, opacity: 0.5, borderRadius: 3, width: '70%' }} />
+                        <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '90%' }} />
+                        <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '40%' }} />
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             ))}

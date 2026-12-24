@@ -25,6 +25,7 @@ import { formatNaira } from '@/lib/money';
 import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
 import { flattenCategoryItems } from '@/lib/menu-tree';
 import type { CustomerMenuItem } from '@/lib/customer-menu';
+import type { MenuLayout } from '@/lib/branding';
 import { Hero } from '../[token]/hero';
 import { BusinessInfo } from '../parts/business-info';
 import type { VenuePage } from '@/lib/landing-page';
@@ -303,16 +304,17 @@ export function VenueView({ page }: { page: VenuePage }) {
  * Renders one list of dishes in the FR-008 layout the venue resolved to (the
  * business's choice, or this venue's override).
  *
- * List is the row layout this page always had. Grid is two columns of photo tiles,
- * and gallery is a single column of large 4:3 photo cards. The three are visibly
- * different on purpose: FR-008 asks for three layouts, not one layout with a name.
+ * List is TEXT ONLY - no photos, name and price on one line - and is the default.
+ * Grid is two columns of photo tiles, and gallery is a single column of large 4:3
+ * photo cards. The three are visibly different on purpose: FR-008 asks for three
+ * layouts, not one layout with a name.
  */
 function VenueDishList({
   items,
   layout,
 }: {
   items: readonly CustomerMenuItem[];
-  layout: 'grid' | 'list' | 'gallery';
+  layout: MenuLayout;
 }) {
   if (layout === 'gallery') {
     return (
@@ -505,7 +507,11 @@ function VenueGalleryDish({ item }: { item: CustomerMenuItem }) {
 }
 
 /**
- * One dish on the venue page.
+ * One dish on the venue page, in LIST layout - TEXT ONLY, no photo.
+ *
+ * Matches the customer menu's list view (the default): the printed-menu style, for
+ * menus where the owner never uploads dish photos. Name and price share the top line,
+ * description underneath.
  *
  * Extracted so a parent category and each of its sub-categories render dishes with
  * exactly the same markup - the alternative was the item list duplicated per nesting
@@ -517,95 +523,62 @@ function VenueDish({ item }: { item: CustomerMenuItem }) {
   return (
     <li
       style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: '0.875rem',
-        padding: '0.75rem',
+        padding: '0.625rem 0.875rem',
         background: 'var(--sf-surface)',
         border: '1px solid var(--sf-border)',
         borderRadius: '1rem',
         opacity: unavailable ? 0.6 : 1,
       }}
     >
-      <div
-        aria-hidden="true"
+      <p
         style={{
-          flex: '0 0 auto',
-          width: '4.5rem',
-          height: '4.5rem',
-          borderRadius: '0.75rem',
-          overflow: 'hidden',
-          background: 'var(--sf-tint)',
+          margin: 0,
+          display: 'flex',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
         }}
       >
-        {item.imageUrl !== null ? (
-          <img
-            src={item.imageUrl}
-            alt=""
-            width={144}
-            height={144}
-            loading="lazy"
-            decoding="async"
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
-        ) : (
-          <span
-            style={{
-              display: 'grid',
-              placeItems: 'center',
-              width: '100%',
-              height: '100%',
-              fontFamily: 'var(--font-display), Georgia, serif',
-              fontSize: '1.5rem',
-              fontWeight: 700,
-              color: 'var(--sf-primary)',
-            }}
-          >
-            {(item.name[0] ?? '').toUpperCase()}
-          </span>
-        )}
-      </div>
-
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>{item.name}</p>
-        {item.tags.length > 0 && (
-          <p
-            style={{
-              margin: '0.25rem 0 0',
-              fontSize: '0.625rem',
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              color: 'var(--sf-accent)',
-            }}
-          >
-            {item.tags.join(' / ')}
-          </p>
-        )}
-        {item.description !== '' && (
-          <p
-            style={{
-              margin: '0.1875rem 0 0',
-              fontSize: '0.8125rem',
-              color: 'var(--sf-text-muted)',
-              lineHeight: 1.4,
-            }}
-          >
-            {item.description}
-          </p>
-        )}
-        <p
+        <span style={{ minWidth: 0, fontSize: '0.9375rem', fontWeight: 600 }}>{item.name}</span>
+        <span
           style={{
-            margin: '0.4375rem 0 0',
+            flex: '0 0 auto',
             fontSize: '0.9375rem',
             fontWeight: 700,
             color: 'var(--sf-accent)',
             fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
           }}
         >
           {unavailable ? 'Sold out' : formatNaira(item.priceKobo!)}
+        </span>
+      </p>
+      {item.tags.length > 0 && (
+        <p
+          style={{
+            margin: '0.25rem 0 0',
+            fontSize: '0.625rem',
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            color: 'var(--sf-accent)',
+          }}
+        >
+          {item.tags.join(' / ')}
         </p>
-      </div>
+      )}
+      {item.description !== '' && (
+        <p
+          style={{
+            margin: '0.25rem 0 0',
+            fontSize: '0.8125rem',
+            color: 'var(--sf-text-muted)',
+            lineHeight: 1.4,
+          }}
+        >
+          {item.description}
+        </p>
+      )}
     </li>
   );
 }

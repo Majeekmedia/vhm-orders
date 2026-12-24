@@ -22,7 +22,7 @@ import { getServiceClient } from './supabase';
 import { findJoinableBill } from './sessions';
 import { buildCategoryTree, pruneEmptyCategories } from './menu-tree';
 import { readPublishedTheme } from './published-branding';
-import { readBranding, resolveMenuLayout } from './branding';
+import { readBranding, resolveMenuLayout, type MenuLayout } from './branding';
 import {
   isAbsentFromCustomerMenu,
   resolveAvailability,
@@ -92,7 +92,7 @@ export interface CustomerMenu {
   readonly primaryColor: string;
   readonly secondaryColor: string;
   /** FR-008: the layout the business chose, or this venue's override when set. */
-  readonly menuLayout: 'grid' | 'list' | 'gallery';
+  readonly menuLayout: MenuLayout;
   /** FR-007 content fields. Empty/null when the owner has not set them. */
   readonly aboutText: string;
   readonly openingHours: string;

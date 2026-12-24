@@ -336,6 +336,13 @@ describe('branding — defensive reads', () => {
 });
 
 describe('branding — menu layout (FR-008)', () => {
+  it('defaults to text-only list, the layout for menus without photos', () => {
+    // Client decision 2026-12-24: list is the default and carries no photos, because
+    // many restaurants and bars never upload dish photos.
+    expect(DEFAULT_BRANDING.menuLayout).toBe('list');
+    expect(readBranding({}).menuLayout).toBe('list');
+  });
+
   it('accepts each of the three named layouts: grid, list and gallery', () => {
     for (const layout of ['grid', 'list', 'gallery']) {
       const result = validateBranding({

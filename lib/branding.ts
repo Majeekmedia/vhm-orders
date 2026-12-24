@@ -30,16 +30,22 @@ import { isValidPhoneNumber } from './phone';
 /**
  * The three menu layouts an owner chooses between (FR-008): grid, list or gallery.
  *
- * The requirement names them exactly: "Grid, list or gallery". `featured` was an
- * earlier name for the gallery layout and is still read from stored rows (see
- * `normaliseLayout`) so a theme saved before the rename keeps rendering correctly.
+ * `list` is the DEFAULT (client decision 2026-12-24) and carries NO photos - just a
+ * name, a description and a price, like the printed menu on the wall. The reason is
+ * realism: many restaurants and bars never upload dish photos, and every photo layout
+ * shows a monogram tile in the gap. Text-only list is the honest default for those
+ * menus; grid and gallery remain the photo-forward options.
+ *
+ * `featured` was an earlier name for the gallery layout and is still read from
+ * stored rows (see `normaliseLayout`) so a theme saved before the rename keeps
+ * rendering correctly.
  */
 export const MENU_LAYOUTS = ['grid', 'list', 'gallery'] as const;
 export type MenuLayout = (typeof MENU_LAYOUTS)[number];
 
 export const LAYOUT_LABELS: Record<MenuLayout, string> = {
   grid: 'Grid - image tiles in two columns, best for menus with photos',
-  list: 'List - compact rows with names and prices, best for long menus and bars',
+  list: 'List - text only, no photos: names, descriptions and prices like a printed menu',
   gallery: 'Gallery - a large photo card of each dish, one after another',
 };
 
@@ -112,7 +118,7 @@ export const DEFAULT_BRANDING: BrandingDraft = {
   secondaryColor: '#334155',
   tagline: '',
   logoUrl: null,
-  menuLayout: 'grid',
+  menuLayout: 'list',
   coverImageUrl: null,
   coverImageUrls: [],
   aboutText: '',

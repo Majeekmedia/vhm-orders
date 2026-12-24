@@ -31,6 +31,7 @@
  */
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
+import type { MenuLayout } from '@/lib/branding';
 import { formatNaira } from '@/lib/money';
 import { buildStorefrontTheme, themeToCssVars } from '@/lib/storefront-theme';
 import { flattenCategoryItems, flattenCategories, selectCategoryItems } from '@/lib/menu-tree';
@@ -128,7 +129,7 @@ export interface CustomerOrderProps {
     readonly contactPhone: string | null;
     readonly socialLinks: readonly string[];
     /** FR-008: the business's menu layout, or this venue's override. */
-    readonly menuLayout: 'grid' | 'list' | 'gallery';
+    readonly menuLayout: MenuLayout;
     readonly orderable: boolean;
     readonly closedReason: string | null;
     readonly categories: readonly MenuCategory[];
@@ -218,7 +219,7 @@ export function CustomerOrder({ slug, token, tableId = null, menu }: CustomerOrd
    * - a temporary view preference, not a setting - but the business's choice is what
    * they see first, which is what FR-008's acceptance criterion names.
    */
-  const [viewMode, setViewMode] = useState<'list' | 'grid' | 'gallery'>(menu.menuLayout);
+  const [viewMode, setViewMode] = useState<MenuLayout>(menu.menuLayout);
   const [showBasket, setShowBasket] = useState(false);
   /**
    * The token for the bill this browser opened, remembered per QR sticky.
@@ -843,7 +844,7 @@ export function CustomerOrder({ slug, token, tableId = null, menu }: CustomerOrd
             </div>
           )}
 
-          {/* The list / grid switch. Two small icon buttons, list first and default. */}
+          {/* The list / grid / gallery switch. List is first and is the default (text only). */}
           <div
             style={{
               display: 'flex',
@@ -1160,12 +1161,18 @@ function ViewModeButton({
 }
 
 /**
- * One dish in LIST view (the default).
+ * One dish in LIST view (the default) - TEXT ONLY, no photo.
  *
- * A single tappable row: a small square thumbnail on the left, then the name, the
- * description and the price, with a round add button on the right. The thumbnail is
- * deliberately small (3.75rem) - it is a reminder of what the dish looks like, not the
- * dish itself; the detail sheet is where the photograph gets its space.
+ * Deliberately no thumbnail: this is the printed-menu style, for the many restaurants
+ * and bars that never upload dish photos. A photo layout would show a monogram tile in
+ * the gap, which looks like a missing image; showing nothing looks intentional.
+ *
+ * The name and price share the top line (name left, price right) so a guest can scan
+ * prices down the column, and the description sits underneath - the same reading order
+ * as a paper menu.
+ *
+ * If a photo exists, it is still one tap away in the detail sheet: the row still opens
+ * it.
  */
 function DishRow({
   item,
@@ -1186,7 +1193,7 @@ function DishRow({
         display: 'flex',
         alignItems: 'stretch',
         gap: '0.75rem',
-        padding: '0.625rem',
+        padding: '0.625rem 0.625rem 0.625rem 0.875rem',
         borderRadius: '1rem',
         background: 'var(--sf-surface)',
         border: '1px solid var(--sf-border)',
@@ -1202,7 +1209,6 @@ function DishRow({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.75rem',
           flex: 1,
           minWidth: 0,
           padding: 0,
@@ -1214,53 +1220,39 @@ function DishRow({
           color: 'inherit',
         }}
       >
-        <span
-          aria-hidden="true"
-          style={{
-            flex: '0 0 auto',
-            width: '3.75rem',
-            height: '3.75rem',
-            borderRadius: '0.75rem',
-            overflow: 'hidden',
-            background: 'var(--sf-chip)',
-            display: 'grid',
-            placeItems: 'center',
-          }}
-        >
-          {item.imageUrl !== null ? (
-            <img
-              src={item.imageUrl}
-              alt=""
-              width={120}
-              height={120}
-              loading="lazy"
-              decoding="async"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-            />
-          ) : (
-            <span
-              style={{
-                fontFamily: 'var(--font-display), Georgia, serif',
-                fontSize: '1.375rem',
-                fontWeight: 700,
-                color: 'var(--sf-primary)',
-              }}
-            >
-              {(item.name[0] ?? '').toUpperCase()}
-            </span>
-          )}
-        </span>
-
         <span style={{ minWidth: 0, flex: 1, display: 'grid', gap: '0.1875rem' }}>
+          {/* Name on the left, price on the right - one line, the way a printed menu reads. */}
           <span
             style={{
-              fontSize: '0.9375rem',
-              fontWeight: 700,
-              lineHeight: 1.25,
-              color: 'var(--sf-text)',
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
             }}
           >
-            {item.name}
+            <span
+              style={{
+                minWidth: 0,
+                fontSize: '0.9375rem',
+                fontWeight: 700,
+                lineHeight: 1.25,
+                color: 'var(--sf-text)',
+              }}
+            >
+              {item.name}
+            </span>
+            <span
+              style={{
+                flex: '0 0 auto',
+                fontSize: '0.875rem',
+                fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
+                color: 'var(--sf-text)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.priceKobo === null ? unavailableLabel(item) : formatNaira(item.priceKobo)}
+            </span>
           </span>
           {item.tags.length > 0 && (
             <span
@@ -1290,17 +1282,6 @@ function DishRow({
               {item.description}
             </span>
           )}
-          <span
-            style={{
-              marginTop: '0.125rem',
-              fontSize: '0.875rem',
-              fontWeight: 700,
-              fontVariantNumeric: 'tabular-nums',
-              color: 'var(--sf-text)',
-            }}
-          >
-            {item.priceKobo === null ? unavailableLabel(item) : formatNaira(item.priceKobo)}
-          </span>
         </span>
       </button>
 
