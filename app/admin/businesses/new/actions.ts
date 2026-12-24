@@ -12,7 +12,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
-import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
+import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { provisionBusiness } from '@/lib/provision-business';
 import { initialProvisionState } from './state';
 
@@ -54,7 +54,7 @@ export async function provisionFormAction(
   if (!actor) return { ...initialProvisionState, status: 'error', message: 'Not permitted.' };
 
   const assurance = await getAssuranceState();
-  if (!satisfiesAal2(assurance)) {
+  if (mfaApplies(assurance) && !isAssuranceSatisfied(assurance)) {
     return {
       ...initialProvisionState,
       status: 'error',

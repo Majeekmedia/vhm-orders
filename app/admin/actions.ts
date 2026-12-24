@@ -20,7 +20,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
-import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
+import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 import { provisionBusiness } from '@/lib/provision-business';
 import { suggestSlug } from '@/lib/slug';
@@ -71,7 +71,7 @@ async function platformGuard(): Promise<
   if (!actor) return { ok: false, state: { status: 'error', message: 'Not permitted.' } };
 
   const assurance = await getAssuranceState();
-  if (!satisfiesAal2(assurance)) {
+  if (mfaApplies(assurance) && !isAssuranceSatisfied(assurance)) {
     return {
       ok: false,
       state: {

@@ -119,3 +119,26 @@ Client decision, same day: many restaurants and bars never upload dish photos.
   (`["List view","Grid view"]`); `/zema`, `/zema/v/bar` and `/` all 200.
 - Note: existing businesses keep whatever layout they stored (zema has "grid" saved),
   so only a business that has not chosen a layout falls back to the new list default.
+## Admin two-factor is now OPT-IN (client decision 2026-12-24)
+
+The forced MFA gate was blocking the first onboarding (a fresh admin has no
+authenticator). Changed so 2FA is voluntary:
+
+- **An admin with NO factor enrolled is let straight in** (aal1); the console header
+  shows a "Turn on two-factor" link.
+- **An admin who HAS enrolled a factor must complete the challenge** - so once an
+  admin switches 2FA on, it is required for them from then on (no silent downgrade).
+- The rule lives in `lib/mfa.ts`: `mfaApplies(state)` (true only when nextLevel is
+  aal2) and `isAssuranceSatisfied(state)`. Every gate now asks those instead of
+  "always require aal2": admin console page, new-business page/action, the shared
+  admin action guard, and the payouts page/action.
+- `/admin/mfa/enrol` is now an optional page (has a "Not now" link back); the
+  challenge page only fires when a factor exists.
+- `lib/mfa.test.ts` (3 tests) pins the rule.
+- Verified: typecheck, 744 unit tests, build. Both current admins
+  (admin@vhm.ng, order@vhm.ng) have no verified factor, so they go straight in.
+
+New admin account created for the onboarding test: **order@vhm.ng** granted
+platform admin (user 54f00f2c-6d7d-4b03-92f4-74a297090623) via
+`scripts/create-platform-admin.mjs`; password set by the user after a
+`/forgot-password` reset (the app's own SMTP delivered it - confirmed by the user).

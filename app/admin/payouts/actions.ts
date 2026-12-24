@@ -13,7 +13,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
-import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
+import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 import { initiateTransfer } from '@/lib/paystack';
 import { loadWallet } from '@/lib/wallet';
@@ -31,7 +31,7 @@ async function platformGuard(): Promise<
   const actor = await getPlatformActor();
   if (!actor) return { ok: false, state: { status: 'error', message: 'Not permitted.' } };
   const assurance = await getAssuranceState();
-  if (!satisfiesAal2(assurance)) {
+  if (mfaApplies(assurance) && !isAssuranceSatisfied(assurance)) {
     return { ok: false, state: { status: 'error', message: 'Two-factor authentication is required.' } };
   }
   return { ok: true, actorId: actor.userId };

@@ -9,7 +9,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
-import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
+import { getAssuranceState, mfaApplies, satisfiesAal2 } from '@/lib/mfa';
 import { ChallengeForm } from './challenge-form';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,8 @@ export default async function MfaChallengePage() {
   if (!actor) notFound();
 
   const assurance = await getAssuranceState();
-  if (assurance.needsEnrolment) redirect('/admin/mfa/enrol');
+  // No factor enrolled: MFA is opt-in, so nothing to challenge - the console is open.
+  if (!mfaApplies(assurance)) redirect('/admin');
   if (satisfiesAal2(assurance)) redirect('/admin');
 
   return (

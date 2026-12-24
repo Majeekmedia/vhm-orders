@@ -10,7 +10,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
-import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
+import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 import { formatNaira } from '@/lib/money';
 import { PayoutRow, type PayoutRowView } from './payout-row';
@@ -39,8 +39,7 @@ export default async function PayoutsPage() {
   if (!actor) notFound();
 
   const assurance = await getAssuranceState();
-  if (assurance.needsEnrolment) redirect('/admin/mfa/enrol');
-  if (!satisfiesAal2(assurance)) redirect('/admin/mfa/challenge');
+  if (mfaApplies(assurance) && !isAssuranceSatisfied(assurance)) redirect('/admin/mfa/challenge');
 
   const supabase = getServiceClient();
   const { data } = await supabase

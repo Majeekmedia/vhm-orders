@@ -15,7 +15,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
-import { getAssuranceState, satisfiesAal2 } from '@/lib/mfa';
+import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 import { BusinessStatusControl } from './business-status';
 import { SignupRequestControls } from './signup-request-controls';
@@ -57,21 +57,18 @@ export default async function PlatformConsolePage() {
   if (!actor) notFound();
 
   /*
-   * MFA gate. Order matters:
+   * MFA gate — OPT-IN (client decision 2026-12-24).
    *
-   *   - No factor enrolled  → send them to enrol. Without this they can never
-   *                           reach aal2, and would be locked out forever.
-   *   - Factor but aal1     → send them to the challenge.
-   *   - aal2               → allow.
-   *
-   * A redirect here (not a 403) is correct per Supabase's own guidance: an aal1
-   * session is usually a closed tab or a lost phone, not an attacker. The console
-   * content is not rendered until aal2, so nothing sensitive leaks in the meantime.
+   * An admin who has NOT enrolled a factor is let straight in at aal1; the console
+   * offers a voluntary "Turn on two-factor" link. Once a factor IS enrolled, a session
+   * that has not completed the challenge is sent to it. So 2FA never blocks the first
+   * onboarding, and still applies the moment an admin activates it.
    */
   const assurance = await getAssuranceState();
 
-  if (assurance.needsEnrolment) redirect('/admin/mfa/enrol');
-  if (!satisfiesAal2(assurance)) redirect('/admin/mfa/challenge');
+  if (mfaApplies(assurance) && !isAssuranceSatisfied(assurance)) {
+    redirect('/admin/mfa/challenge');
+  }
 
   const supabase = getServiceClient();
   const { data, error } = await supabase
@@ -129,20 +126,36 @@ export default async function PlatformConsolePage() {
               Signed in as {user.email ?? 'unknown'}
             </p>
           </div>
-          <Link
-            href="/admin/payouts"
-            style={{
-              padding: '0.5rem 0.875rem',
-              border: '1px solid #cbd5e1',
-              color: '#0f172a',
-              borderRadius: 6,
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
-            Payouts
-          </Link>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <Link
+              href="/admin/mfa/enrol"
+              style={{
+                padding: '0.5rem 0.875rem',
+                border: '1px solid #cbd5e1',
+                color: '#0f172a',
+                borderRadius: 6,
+                fontSize: '0.875rem',
+                fontWeight: 600,
+                textDecoration: 'none',
+              }}
+            >
+              {mfaApplies(assurance) ? 'Two-factor: on' : 'Turn on two-factor'}
+            </Link>
+            <Link
+              href="/admin/payouts"
+              style={{
+                padding: '0.5rem 0.875rem',
+                border: '1px solid #cbd5e1',
+                color: '#0f172a',
+                borderRadius: 6,
+                fontSize: '0.875rem',
+                fontWeight: 600,
+                textDecoration: 'none',
+              }}
+            >
+              Payouts
+            </Link>
+          </div>
         </div>
       </header>
 
