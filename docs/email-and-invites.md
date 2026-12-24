@@ -1,16 +1,16 @@
 # Email & invitations: the SMTP gap, explained
 
-**Written 2026-12-24.** Read this before onboarding a business.
+**Written 2026-12-24. UPDATED 2026-12-24 (later the same day): email sending and
+password reset are now built - see `docs/session-summary-2026-12-24.md` for the
+current state. The history below is kept because the reasoning still applies.**
 
 ## The short version
 
 - Your **Supabase SMTP on `order@vhm.ng` is set up correctly** and it **does** send
   Supabase's own auth emails.
-- But **the vhm-orders app has no email-sending code at all.** There is no mail client
-  (nodemailer / Resend / SendGrid / SMTP) anywhere in the codebase. So the app cannot
-  send emails, no matter how SMTP is configured.
-- **This is not fixed from a dashboard.** There is no "SMTP settings" screen in the VHM
-  admin console because there is no code that would read it.
+- For the original gap: **the vhm-orders app had no email-sending code at all.** There
+  was no mail client (nodemailer / Resend / SendGrid / SMTP) anywhere in the codebase,
+  so the app could not send emails, no matter how SMTP was configured.
 - **The owner and staff invites do NOT depend on email.** They work today through a
   **copyable invite link** the admin/owner hands over (WhatsApp, SMS, etc.).
 
@@ -24,10 +24,10 @@ flow works without email.
 | Thing | Status |
 |---|---|
 | Supabase SMTP (`order@vhm.ng`) | Configured by you. Sends Supabase auth emails. |
-| App email-sending code | **None.** `email_outbox` rows are *queued* but never delivered. |
-| Staff invite | Works: a copyable link is shown once (no email needed). |
-| Owner invite | Finished 2026-12-24: same copyable-link pattern, marks the invitee as owner. |
-| Password reset | **Not built yet** (no `/forgot-password` flow). |
+| App email-sending code | **Built 2026-12-24:** `lib/server-smtp.ts` + `lib/email-templates.ts` + `lib/email-notify.ts` (nodemailer). Needs the six `SMTP_*` variables in Vercel to actually send. |
+| Staff invite | Works: emailed AND a copyable link is shown once. |
+| Owner invite | Emailed AND shown; marks the invitee as owner. |
+| Password reset | **Built 2026-12-24:** `/forgot-password` + `/reset-password`, digest-only single-use token, 30-minute expiry. |
 
 ### Why the "invitation has been sent" message was wrong
 

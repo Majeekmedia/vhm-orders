@@ -27,6 +27,7 @@ import { headers } from 'next/headers';
 import { getServiceClient } from '@/lib/supabase';
 import { validateSignupRequest } from '@/lib/signup';
 import { isSignupRateLimited, recordSignupSubmission } from '@/lib/rate-limit';
+import { notifySignupReceived } from '@/lib/email-notify';
 
 export interface SignupActionState {
   readonly status: 'idle' | 'submitted' | 'error';
@@ -117,6 +118,22 @@ export async function submitSignupRequestAction(
       message: 'We could not submit your request. Please try again in a moment.',
       fieldErrors: {},
     };
+  }
+
+  /*
+   * Confirm receipt by email. Best effort: the request is already saved and must not
+   * be lost because the mail server is down, so a failure is only logged. The screen
+   * copy below does not promise an email either way.
+   */
+  const confirmed = await notifySignupReceived({
+    to: validation.values.email,
+    contactName: validation.values.contactName,
+    businessName: validation.values.businessName,
+  });
+  if (!confirmed.sent) {
+    console.error('[signup] confirmation email not sent', {
+      reason: confirmed.error ?? 'unknown',
+    });
   }
 
   return {

@@ -113,6 +113,48 @@ const SPEC: readonly EnvSpec[] = [
       'Web Push VAPID subject (a mailto: or https: contact the push service can use); defaults to the platform domain',
     validate: isNonEmpty,
   },
+  {
+    key: 'SMTP_HOST',
+    required: false,
+    public: false,
+    description: 'SMTP host for outbound email (e.g. smtp.zoho.com); optional, email is skipped when unset',
+    validate: isNonEmpty,
+  },
+  {
+    key: 'SMTP_PORT',
+    required: false,
+    public: false,
+    description: 'SMTP port (465 for implicit TLS, 587 for STARTTLS)',
+    validate: isNonEmpty,
+  },
+  {
+    key: 'SMTP_USER',
+    required: false,
+    public: false,
+    description: 'SMTP username (e.g. order@vhm.ng) - server only, never in a client bundle',
+    validate: isNonEmpty,
+  },
+  {
+    key: 'SMTP_PASS',
+    required: false,
+    public: false,
+    description: 'SMTP password or app-specific password - server only, never in a client bundle',
+    validate: isNonEmpty,
+  },
+  {
+    key: 'SMTP_FROM_NAME',
+    required: false,
+    public: false,
+    description: 'Display name for outbound email (defaults to Village Headmaster)',
+    validate: isNonEmpty,
+  },
+  {
+    key: 'SMTP_FROM_EMAIL',
+    required: false,
+    public: false,
+    description: 'From address for outbound email (defaults to SMTP_USER)',
+    validate: isNonEmpty,
+  },
 ] as const;
 
 export interface EnvIssue {

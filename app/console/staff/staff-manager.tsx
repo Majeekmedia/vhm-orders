@@ -279,8 +279,18 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
             {state.message}
           </p>
           <p style={{ margin: '0 0 0.5rem', fontSize: '0.8125rem', color: '#166534' }}>
-            Send this link to them. <strong>It is shown once and cannot be recovered</strong> —
-            if it is lost, revoke the invitation and create a new one.
+            {state.emailSent === true ? (
+              <>
+                The link is also in their inbox. You can send it yourself as a backup.{' '}
+                <strong>It is shown once and cannot be recovered</strong> — if it is lost, revoke
+                the invitation and create a new one.
+              </>
+            ) : (
+              <>
+                Send this link to them. <strong>It is shown once and cannot be recovered</strong> —
+                if it is lost, revoke the invitation and create a new one.
+              </>
+            )}
           </p>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'stretch', flexWrap: 'wrap' }}>
             <input

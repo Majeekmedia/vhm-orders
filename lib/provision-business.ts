@@ -31,7 +31,16 @@ import { getServiceClient } from './supabase';
 import { PRESET_ROLES } from './permissions';
 import { planProvisioning, validateProvisionInput } from './provisioning';
 import { readBranding, type BrandingDraft } from './branding';
-import { buildInvitationUrl, expiresAt, generateInvitationToken } from './invitations';
+import {
+  buildInvitationUrl,
+  expiresAt,
+  generateInvitationToken,
+  INVITATION_TTL_DAYS,
+} from './invitations';
+import { notifyInvitation } from './email-notify';
+
+/** The name the owner sees as "who invited me" in the owner invitation email. */
+const PLATFORM_NAME = 'Village Headmaster';
 
 export interface ProvisionRequest {
   readonly name: string;
@@ -339,6 +348,28 @@ export async function provisionBusiness(request: ProvisionRequest): Promise<Prov
       console.error('[provision] owner invitation failed', { code: inviteError.code });
     } else {
       ownerInviteLink = buildInvitationUrl(token.raw);
+
+      /*
+       * Email the invitation as well as returning the link. The link is still shown on
+       * screen (mail can be delayed, filtered or not configured yet), but the owner
+       * should not depend on someone forwarding it by hand.
+       *
+       * Best effort: a send failure must not fail provisioning, which is already done.
+       */
+      const sent = await notifyInvitation({
+        to: request.ownerEmail.trim().toLowerCase(),
+        businessName: request.name.trim(),
+        roleName: 'Owner',
+        inviterName: PLATFORM_NAME,
+        inviteLink: ownerInviteLink,
+        expiresInDays: INVITATION_TTL_DAYS,
+        asOwner: true,
+      });
+      if (!sent.sent) {
+        console.error('[provision] owner invitation email not sent', {
+          reason: sent.error ?? 'unknown',
+        });
+      }
     }
   }
 

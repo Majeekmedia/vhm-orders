@@ -1,0 +1,97 @@
+# Session summary - 2026-12-24 (email delivery + password reset + onboarding readiness)
+
+Short version of everything in this session, so the chat does not have to be scrolled.
+
+## What was built now
+
+1. **Real email sending.** `nodemailer` was installed (11.1.0, 0 vulnerabilities) and a
+   transport added at `lib/server-smtp.ts`:
+   - reads `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_NAME`,
+     `SMTP_FROM_EMAIL` from the environment (no hardcoded password - the
+     community.vhm.ng reference has one; deliberately not copied);
+   - pooled transport, 465 implicit TLS, timeouts, transport reset on failure;
+   - never throws - returns `{ sent, error? }`.
+2. **Designed templates** (`lib/email-templates.ts`): the same VHM neo-brutalist look
+   as community.vhm.ng (650px card, 3px black border, hard shadow, emerald header,
+   VHM yellow CTA, cream canvas, inline styles, preheader, plain-text fallback).
+   Templates: owner invite, staff invite, password reset, signup received, signup
+   approved, signup rejected. All user/database text is HTML-escaped.
+3. **One send path** (`lib/email-notify.ts`): `notifyInvitation`, `notifyPasswordReset`,
+   `notifySignupReceived`, `notifySignupApproved`, `notifySignupRejected`. Addresses are
+   validated so a form cannot inject a header.
+4. **Wired into the real actions**:
+   - `lib/provision-business.ts` - owner invite is emailed as well as shown.
+   - `app/console/staff/actions.ts` - staff invite is emailed; the UI now says honestly
+     whether the email went (`emailSent`), the copy link still works either way.
+   - `app/admin/actions.ts` - approve/reject now actually SEND (the old code only
+     wrote an `email_outbox` row that nothing ever delivered). The outbox row is still
+     written and its `status` is now set to `sent` or `failed` with `last_error`.
+   - `app/signup/actions.ts` - signup request submission now sends a receipt email.
+5. **Password reset flow (new)**:
+   - migration `20261239000000_password_resets.sql` (APPLIED, auto-backup taken):
+     `password_resets` table, digest-only, single-use, 30-minute expiry, one open
+     reset per email, RLS that denies everyone except the service role.
+   - `lib/password-reset.ts` (pure): token, digest, expiry, usability checks.
+   - `/forgot-password` (request link; same message whether or not the account exists)
+     and `/reset-password` (choose a new password; token claimed before the password is
+     changed so a failure cannot leave a reusable link).
+   - Both routes added to `AUTH_PATHS` and `RESERVED_PATHS` in `lib/tenant.ts`.
+   - "Forgot your password?" link added on the login page.
+6. **Env contract** (`lib/env.ts`) now documents all six SMTP variables.
+
+## The blocker that WAS stopping onboarding (fixed)
+
+When a business is provisioned, provisioning creates the owner's auth user up front
+with **no password**. When that owner opened their invitation link,
+`registerAndAcceptAction` called `auth.admin.createUser`, which failed with "already
+exists" and told them to "sign in with your existing password" - which they never had.
+**Every new owner hit a dead end.** Fixed in `app/invite/actions.ts`: if the account
+already exists and has NEVER been signed into (`last_sign_in_at` and
+`email_confirmed_at` both null), the password the invitee just chose is set on that
+account and the invitation is accepted. An established account with a real password is
+still refused, as before.
+
+## Verified this session
+
+- `npm run typecheck` - clean.
+- `npm run test` - **740 passed** (43 files), up from 726; 14 new tests in
+  `lib/email-templates.test.ts` cover templates, escaping, SMTP config parsing, and
+  reset-token rules.
+- `npm run build` - succeeds; `check-client-secrets` reports no server-only secret in
+  the client bundle.
+- `npm run db:push` applied `20261239000000_password_resets.sql` (backup retained).
+- `tests/db/m4-invitations.test.ts` was 12/12 after the earlier `search_path` fix.
+
+## What is still needed before email can actually leave the building
+
+Set these in **Vercel (Production)** - the app reads them at runtime:
+
+```
+SMTP_HOST     smtp.zoho.com
+SMTP_PORT     465
+SMTP_USER     order@vhm.ng
+SMTP_PASS     <Zoho app-specific password>
+SMTP_FROM_NAME   Village Headmaster
+SMTP_FROM_EMAIL  order@vhm.ng
+```
+
+Without them, everything still works - invitations fall back to the copyable link,
+signup decisions are still recorded - but the UI says the email was not sent instead
+of pretending.
+
+## Optional next steps (not blocking onboarding)
+
+- Super-admin SMTP settings screen (edit the values without a redeploy).
+- Send a "new order" email notification (orders currently notify by push only).
+- Once email is live, the copyable invite link stays as a backup - that is deliberate.
+
+## Answer: is anything else stopping onboarding the first business?
+
+After this session, **no code blocker found** for the owner path. Remaining
+prerequisites are environmental, not code:
+
+1. The six SMTP variables above (for email; not needed for the copyable-link invite).
+2. Paystack test/live keys and the webhook endpoint registered at
+   `https://order.vhm.ng/api/webhooks/paystack` (already in Vercel per the last note,
+   test mode).
+3. A browser test of the whole flow (next step).

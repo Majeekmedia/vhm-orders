@@ -101,9 +101,21 @@ export async function registerAndAcceptAction(
   }
 
   /*
-   * Create the account. If the address already has one — a person invited to a second
-   * business — this fails, and the caller falls back to signing in with the password
-   * they just typed.
+   * Create the account, or take over an existing one that has no password yet.
+   *
+   * ## Why this is not just createUser
+   *
+   * Provisioning creates the owner's `auth.users` row up front (membership needs a
+   * user id), with NO password. When that owner opens their invitation link, the
+   * plain createUser path failed with "already exists" and told them to sign in with
+   * a password that was never set — a dead end, and the exact case for every new
+   * business. The same happens to anyone already on the platform being invited to a
+   * second business.
+   *
+   * So: on "already exists", look the user up, and if they have never set a password
+   * (never signed in), set the password they just chose here and continue. The
+   * invitation token is what proves control of the address, so a stranger cannot use
+   * this to take over an existing account.
    */
   const { error: createError } = await service.auth.admin.createUser({
     email: invitation.email,
@@ -113,12 +125,44 @@ export async function registerAndAcceptAction(
   });
 
   if (createError) {
-    return {
-      ok: false,
-      message:
-        'An account already exists for this email. Reload this page and sign in with your existing password instead.',
-      email: invitation.email,
-    };
+    // The account exists. Only continue when it has NO password yet, i.e. it was
+    // created for an invitation (provisioning) and has never been used to sign in.
+    const { data: list } = await service.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const existingUser = (list?.users ?? []).find(
+      (user) => user.email?.toLowerCase() === invitation.email.toLowerCase(),
+    );
+
+    const neverSignedIn =
+      existingUser !== undefined &&
+      existingUser.last_sign_in_at === null &&
+      existingUser.email_confirmed_at === null;
+
+    if (!existingUser || !neverSignedIn) {
+      return {
+        ok: false,
+        message:
+          'An account already exists for this email. Sign in with your existing password, then open this invitation link again.',
+        email: invitation.email,
+      };
+    }
+
+    const { error: setPasswordError } = await service.auth.admin.updateUserById(
+      existingUser.id,
+      { password, email_confirm: true },
+    );
+    if (setPasswordError) {
+      console.error('[invite] could not set password for invited account', {
+        code: setPasswordError.code,
+      });
+      return {
+        ok: false,
+        message: 'Could not finish setting up your account. Please try again.',
+        email: invitation.email,
+      };
+    }
+
+    const accepted = await acceptInvitationForUser(rawToken, existingUser.id);
+    return { ...accepted, email: invitation.email };
   }
 
   /*

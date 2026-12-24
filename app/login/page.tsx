@@ -76,6 +76,12 @@ export default async function LoginPage({
 
         <SignInForm />
 
+        <p style={{ margin: '1rem 0 0', fontSize: '0.8125rem' }}>
+          <a href="/forgot-password" style={{ color: '#475569' }}>
+            Forgot your password?
+          </a>
+        </p>
+
         <p style={{ margin: '1.5rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
           Powered by Village Headmaster
         </p>

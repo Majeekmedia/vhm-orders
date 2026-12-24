@@ -184,6 +184,7 @@ export const RESERVED_PATHS: readonly string[] = [
   'health', 'status', 'assets', 'static', 'images', 'favicon.ico', 'robots.txt',
   'sitemap.xml', '_next', 't', 's', 'book', 'bookings', 'order', 'receipt',
   'help', 'support', 'docs', 'legal', 'privacy', 'terms', 'billing', 'payments',
+  'forgot-password', 'reset-password',
 ];
 
 const RESERVED_PATH_SET = new Set(RESERVED_PATHS);
@@ -234,7 +235,15 @@ export const CONSOLE_LEGACY_PATHS: readonly string[] = ['dashboard', 'manage'];
  * `signup` is here for the same reason: it is a public page (FR-005) that lives at
  * `/signup`, and it is reserved in `RESERVED_SLUGS` so no business can take the name.
  */
-export const AUTH_PATHS: readonly string[] = ['login', 'logout', 'auth', 'invite', 'signup'];
+export const AUTH_PATHS: readonly string[] = [
+  'login',
+  'logout',
+  'auth',
+  'invite',
+  'signup',
+  'forgot-password',
+  'reset-password',
+];
 
 /**
  * Resolve a URL path to a tenant.

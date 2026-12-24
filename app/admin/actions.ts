@@ -25,12 +25,19 @@ import { getServiceClient } from '@/lib/supabase';
 import { provisionBusiness } from '@/lib/provision-business';
 import { suggestSlug } from '@/lib/slug';
 import { checkSignupDecidable, validateRejectionReason } from '@/lib/signup';
+import { notifySignupApproved, notifySignupRejected } from '@/lib/email-notify';
 import {
   isAllowedStatusTransition,
   statusTransitionAction,
   type BusinessStatus,
   type BusinessStatusTarget,
 } from '@/lib/business-status';
+
+/** The public customer URL for a provisioned business (used in the approval email). */
+function publicBusinessUrl(slug: string): string {
+  const base = (process.env['PLATFORM_BASE_URL'] ?? 'https://order.vhm.ng').replace(/\/+$/, '');
+  return `${base}/${slug}`;
+}
 
 export interface AdminActionState {
   readonly status: 'idle' | 'ok' | 'error';
@@ -214,26 +221,61 @@ interface SignupRequestRow {
   business_id: string | null;
 }
 
-/** Queue an applicant notification in the outbox (delivery needs a provider). */
-async function queueApplicantEmail(args: {
+/**
+ * Send an applicant notification and record the outcome.
+ *
+ * This used to only WRITE a row to `email_outbox` and nothing ever delivered it, so
+ * applicants were never told anything. Now the row is still written (it is the audit
+ * record of what we told them) and the email is actually sent; the row status is then
+ * set to `sent` or `failed` so the outbox tells the truth.
+ *
+ * Best effort throughout: the decision (approve/reject) is already committed and must
+ * not be undone because mail is down.
+ */
+async function sendApplicantEmail(args: {
   to: string;
   subject: string;
   body: string;
   template: string;
   signupRequestId: string;
-}): Promise<void> {
+  send: () => Promise<{ sent: boolean; error?: string }>;
+}): Promise<{ sent: boolean }> {
   const supabase = getServiceClient();
-  const { error } = await supabase.from('email_outbox').insert({
-    to_email: args.to,
-    subject: args.subject,
-    body: args.body,
-    template: args.template,
-    signup_request_id: args.signupRequestId,
-  });
-  if (error) {
-    // Best effort: the decision is already recorded and must not be undone.
-    console.error('[admin] outbox write failed', { code: error.code });
+
+  const { data: row, error: insertError } = await supabase
+    .from('email_outbox')
+    .insert({
+      to_email: args.to,
+      subject: args.subject,
+      body: args.body,
+      template: args.template,
+      signup_request_id: args.signupRequestId,
+    })
+    .select('id')
+    .maybeSingle<{ id: string }>();
+
+  if (insertError || !row) {
+    console.error('[admin] outbox write failed', { code: insertError?.code });
   }
+
+  const result = await args.send();
+
+  if (row) {
+    const { error: updateError } = await supabase
+      .from('email_outbox')
+      .update({
+        status: result.sent ? 'sent' : 'failed',
+        attempts: 1,
+        sent_at: result.sent ? new Date().toISOString() : null,
+        last_error: result.sent ? null : (result.error ?? 'unknown error'),
+      })
+      .eq('id', row.id);
+    if (updateError) {
+      console.error('[admin] outbox status update failed', { code: updateError.code });
+    }
+  }
+
+  return { sent: result.sent };
 }
 
 /**
@@ -323,16 +365,26 @@ export async function approveSignupAction(
     console.error('[admin] signup link write failed', { code: linkError.code });
   }
 
-  await queueApplicantEmail({
+  const publicUrl = publicBusinessUrl(result.slug);
+
+  const approvalMail = await sendApplicantEmail({
     to: request.email,
-    subject: 'Your Village Headmaster Orders site is ready',
+    subject: `${request.business_name} is approved - your site is ready`,
     template: 'signup.approved',
     signupRequestId: request.id,
     body:
       `Hello ${request.contact_name},\n\n` +
-      `Your business ${request.business_name} has been approved. ` +
-      `We have set up your customer site and will be in touch about signing in.\n\n` +
+      `Your business ${request.business_name} has been approved and its customer site is live at ${publicUrl}.\n\n` +
       `Village Headmaster Orders`,
+    send: () =>
+      notifySignupApproved({
+        to: request.email,
+        contactName: request.contact_name,
+        businessName: request.business_name,
+        slug: result.slug,
+        inviteLink: result.ownerInviteLink,
+        url: publicUrl,
+      }),
   });
 
   const { error: auditError } = await supabase.from('audit_log').insert({
@@ -352,7 +404,9 @@ export async function approveSignupAction(
   const inviteNote =
     result.ownerInviteLink === null
       ? ''
-      : ' Send the owner the invitation link below so they can set their password.';
+      : approvalMail.sent
+        ? ' The owner invitation has been emailed and the link is below as a backup.'
+        : ' The owner invitation could not be emailed - send them the link below.';
   return {
     status: 'ok',
     message: `${request.business_name} approved and provisioned as /${result.slug}.${inviteNote}`,
@@ -415,9 +469,9 @@ export async function rejectSignupAction(
     return { status: 'error', message: 'This request has already been decided.' };
   }
 
-  await queueApplicantEmail({
+  await sendApplicantEmail({
     to: request.email,
-    subject: 'Your Village Headmaster Orders request',
+    subject: `About your request for ${request.business_name}`,
     template: 'signup.rejected',
     signupRequestId: request.id,
     body:
@@ -426,6 +480,13 @@ export async function rejectSignupAction(
       `We are unable to set up ${request.business_name} at this time.\n\n` +
       `Reason: ${reasonCheck.reason}\n\n` +
       `Village Headmaster Orders`,
+    send: () =>
+      notifySignupRejected({
+        to: request.email,
+        contactName: request.contact_name,
+        businessName: request.business_name,
+        reason: reasonCheck.reason,
+      }),
   });
 
   const { error: auditError } = await supabase.from('audit_log').insert({

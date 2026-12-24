@@ -34,7 +34,9 @@ import {
   generateInvitationToken,
   validateInvitation,
   DUPLICATE_MESSAGE,
+  INVITATION_TTL_DAYS,
 } from '@/lib/invitations';
+import { notifyInvitation } from '@/lib/email-notify';
 
 export interface StaffActionState {
   readonly status: 'idle' | 'invited' | 'revoked' | 'error';
@@ -43,15 +45,23 @@ export interface StaffActionState {
   /**
    * The invitation link, shown once on screen.
    *
-   * Until an email provider is configured, this is how the invitation actually
-   * reaches a person — the manager copies the link and sends it themselves. It is
-   * deliberately returned to the caller and never stored, logged or listed later.
+   * The link is emailed too, but it is still shown here: mail can be delayed or
+   * filtered, and the manager may want to hand it over directly. It is deliberately
+   * returned to the caller and never stored, logged or listed later.
    */
   readonly invitationLink: string | null;
+  /**
+   * Whether the invitation email actually left the building.
+   *
+   * Null means no send was attempted (validation failed, revoked, error). True means
+   * the SMTP server accepted it. False means the invite exists but the manager must
+   * pass the link on themselves - the screen says so rather than claiming it was sent.
+   */
+  readonly emailSent?: boolean | null;
 }
 
 async function guard(): Promise<
-  | { ok: true; businessId: string; userId: string; slug: string }
+  | { ok: true; businessId: string; userId: string; slug: string; businessName: string }
   | { ok: false; state: StaffActionState }
 > {
   const context = await getConsoleContext();
@@ -84,6 +94,7 @@ async function guard(): Promise<
     businessId: context.business.id,
     userId: context.actor.userId,
     slug: context.business.slug,
+    businessName: context.business.name,
   };
 }
 
@@ -204,11 +215,33 @@ export async function inviteStaffAction(
 
   revalidatePath('/console/staff');
 
+  const inviteLink = buildInvitationUrl(token.raw);
+
+  /*
+   * Email the invitation. Best effort, and reported honestly: if SMTP is not
+   * configured or the provider rejects us, the invitation still exists and the
+   * manager can copy the link. The message the manager sees must not claim an email
+   * was sent when it was not.
+   */
+  const inviterName = guardResult.businessName;
+  const sent = await notifyInvitation({
+    to: validation.email,
+    businessName: guardResult.businessName,
+    roleName: role.name,
+    inviterName,
+    inviteLink,
+    expiresInDays: INVITATION_TTL_DAYS,
+    asOwner: false,
+  });
+
   return {
     status: 'invited',
-    message: `Invitation created for ${validation.email} as ${role.name}.`,
+    message: sent.sent
+      ? `Invitation sent to ${validation.email} as ${role.name}.`
+      : `Invitation created for ${validation.email} as ${role.name}, but the email could not be sent - copy the link below.`,
     fieldErrors: {},
-    invitationLink: buildInvitationUrl(token.raw),
+    invitationLink: inviteLink,
+    emailSent: sent.sent,
   };
 }
 
