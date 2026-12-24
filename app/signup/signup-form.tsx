@@ -17,6 +17,7 @@
 
 import { useActionState } from 'react';
 import { BUSINESS_TYPES, VENUE_TYPE_OPTIONS } from '@/lib/signup';
+import { authLabelStyle, AUTH_BRAND } from '../auth-shell';
 import { submitSignupRequestAction } from './actions';
 import { initialSignupState } from './state';
 
@@ -36,16 +37,16 @@ export function SignupForm() {
         role="status"
         style={{
           display: 'grid',
-          gap: '0.625rem',
-          padding: '1rem 1.125rem',
+          gap: '0.5rem',
+          padding: '0.9375rem 1rem',
           background: '#f0fdf4',
           border: '1px solid #bbf7d0',
-          borderRadius: 10,
-          color: '#166534',
+          borderRadius: 12,
+          color: AUTH_BRAND.emeraldDeep,
         }}
       >
-        <p style={{ margin: 0, fontWeight: 600 }}>Your request has been received.</p>
-        <p style={{ margin: 0, fontSize: '0.875rem', color: '#3f3626' }}>{state.message}</p>
+        <p style={{ margin: 0, fontWeight: 700 }}>Your request has been received.</p>
+        <p style={{ margin: 0, fontSize: '0.875rem', color: AUTH_BRAND.inkMuted }}>{state.message}</p>
       </div>
     );
   }
@@ -203,8 +204,8 @@ export function SignupForm() {
         style={{
           margin: 0,
           padding: '0.875rem 1rem',
-          border: errors['venueTypes'] ? '1px solid #fecaca' : '1px solid #e2e8f0',
-          borderRadius: 10,
+          border: errors['venueTypes'] ? '1px solid #fca5a5' : `1px solid ${AUTH_BRAND.border}`,
+          borderRadius: 12,
           background: '#fffdf9',
         }}
       >
@@ -267,15 +268,16 @@ export function SignupForm() {
 
       <button
         type="submit"
+        className="au-btn"
         disabled={pending}
         style={{
-          padding: '0.8125rem 1.25rem',
-          background: pending ? '#94a3b8' : '#1e160c',
+          padding: '0.8125rem 1.375rem',
+          background: pending ? '#94a3b8' : AUTH_BRAND.emerald,
           color: '#ffffff',
           border: 'none',
           borderRadius: 10,
-          fontSize: '1rem',
-          fontWeight: 600,
+          fontSize: '0.9375rem',
+          fontWeight: 700,
           cursor: pending ? 'not-allowed' : 'pointer',
           justifySelf: 'start',
         }}
@@ -293,14 +295,15 @@ export function SignupForm() {
 
 function inputStyle(hasError: boolean): React.CSSProperties {
   return {
-    padding: '0.625rem 0.75rem',
-    border: `1px solid ${hasError ? '#dc2626' : '#d6c9b4'}`,
+    padding: '0.6875rem 0.8125rem',
+    border: `1px solid ${hasError ? '#dc2626' : '#d8cdbc'}`,
     borderRadius: 8,
     fontSize: '1rem',
-    background: '#ffffff',
-    color: '#1e160c',
+    background: '#fffdf9',
+    color: AUTH_BRAND.ink,
     width: '100%',
     boxSizing: 'border-box',
+    fontFamily: AUTH_BRAND.sans,
   };
 }
 
@@ -319,12 +322,12 @@ function Field({
 }) {
   return (
     <div style={{ display: 'grid', gap: '0.3125rem' }}>
-      <label htmlFor={id} style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+      <label htmlFor={id} style={authLabelStyle}>
         {label}
       </label>
       {children}
       {hint !== undefined && (
-        <span id={`${id}-hint`} style={{ fontSize: '0.75rem', color: '#8a7a62' }}>
+        <span id={`${id}-hint`} style={{ fontSize: '0.75rem', color: AUTH_BRAND.inkSoft }}>
           {hint}
         </span>
       )}

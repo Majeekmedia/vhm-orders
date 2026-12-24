@@ -1,6 +1,12 @@
 'use client';
 
 import { useActionState } from 'react';
+import {
+  authButtonStyle,
+  authInputStyle,
+  authLabelStyle,
+  AUTH_BRAND,
+} from '../auth-shell';
 import { signInAction, type SignInState } from './actions';
 
 const initialState: SignInState = { error: null };
@@ -11,7 +17,7 @@ export function SignInForm() {
   return (
     <form action={formAction} style={{ display: 'grid', gap: '1rem' }}>
       <div style={{ display: 'grid', gap: '0.375rem' }}>
-        <label htmlFor="email" style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+        <label htmlFor="email" style={authLabelStyle}>
           Email
         </label>
         <input
@@ -20,17 +26,12 @@ export function SignInForm() {
           type="email"
           autoComplete="username"
           required
-          style={{
-            padding: '0.625rem 0.75rem',
-            border: '1px solid #cbd5e1',
-            borderRadius: 6,
-            fontSize: '1rem',
-          }}
+          style={authInputStyle}
         />
       </div>
 
       <div style={{ display: 'grid', gap: '0.375rem' }}>
-        <label htmlFor="password" style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+        <label htmlFor="password" style={authLabelStyle}>
           Password
         </label>
         <input
@@ -39,12 +40,7 @@ export function SignInForm() {
           type="password"
           autoComplete="current-password"
           required
-          style={{
-            padding: '0.625rem 0.75rem',
-            border: '1px solid #cbd5e1',
-            borderRadius: 6,
-            fontSize: '1rem',
-          }}
+          style={authInputStyle}
         />
       </div>
 
@@ -58,7 +54,7 @@ export function SignInForm() {
             padding: '0.625rem 0.75rem',
             background: '#fef2f2',
             border: '1px solid #fecaca',
-            borderRadius: 6,
+            borderRadius: 8,
             color: '#991b1b',
             fontSize: '0.875rem',
           }}
@@ -69,19 +65,15 @@ export function SignInForm() {
 
       <button
         type="submit"
+        className="au-btn"
         disabled={pending}
         style={{
-          padding: '0.75rem 1rem',
-          background: pending ? '#94a3b8' : '#0f172a',
-          color: '#ffffff',
-          border: 'none',
-          borderRadius: 6,
-          fontSize: '1rem',
-          fontWeight: 600,
+          ...authButtonStyle,
+          background: pending ? '#94a3b8' : AUTH_BRAND.emerald,
           cursor: pending ? 'not-allowed' : 'pointer',
         }}
       >
-        {pending ? 'Signing in…' : 'Sign in'}
+        {pending ? 'Signing in...' : 'Sign in'}
       </button>
     </form>
   );

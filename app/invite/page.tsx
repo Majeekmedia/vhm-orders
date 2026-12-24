@@ -20,6 +20,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getServiceClient } from '@/lib/supabase';
 import { checkUsability, hashInvitationToken, isWellFormedToken, USABILITY_MESSAGE } from '@/lib/invitations';
+import { AuthShell, AUTH_BRAND } from '../auth-shell';
 import { AcceptForm } from './accept-form';
 
 export const dynamic = 'force-dynamic';
@@ -49,7 +50,11 @@ export default async function InvitePage({
   // A malformed token is not worth a database round trip, and must not leak whether
   // any invitation exists.
   if (!isWellFormedToken(token)) {
-    return <Shell title="Invitation not found" body={<GenericFailure />} />;
+    return (
+      <AuthShell title="Invitation not found">
+        <GenericFailure />
+      </AuthShell>
+    );
   }
 
   const supabase = getServiceClient();
@@ -60,7 +65,11 @@ export default async function InvitePage({
     .maybeSingle<InvitationLookup>();
 
   if (!invitation) {
-    return <Shell title="Invitation not found" body={<GenericFailure />} />;
+    return (
+      <AuthShell title="Invitation not found">
+        <GenericFailure />
+      </AuthShell>
+    );
   }
 
   const usability = checkUsability(
@@ -70,78 +79,38 @@ export default async function InvitePage({
 
   if (usability !== 'usable') {
     return (
-      <Shell
-        title="This invitation cannot be used"
-        body={
-          <p style={{ margin: 0, fontSize: '0.875rem', color: '#475569' }}>
-            {USABILITY_MESSAGE[usability]}
-          </p>
-        }
-      />
+      <AuthShell title="This invitation cannot be used">
+        <p style={{ margin: 0, fontSize: '0.875rem', color: AUTH_BRAND.inkMuted }}>
+          {USABILITY_MESSAGE[usability]}
+        </p>
+      </AuthShell>
     );
   }
 
   const businessName = invitation.businesses?.name ?? 'a business';
 
   return (
-    <Shell
+    <AuthShell
       title={`Join ${businessName}`}
-      body={
-        <>
-          <p style={{ margin: '0 0 1rem', fontSize: '0.875rem', color: '#475569' }}>
-            <strong>{businessName}</strong> has invited{' '}
-            <strong>{invitation.email}</strong> to join as{' '}
-            <strong>{invitation.roles?.name ?? 'staff'}</strong>.
-          </p>
-          <p style={{ margin: '0 0 1.25rem', fontSize: '0.8125rem', color: '#64748b' }}>
-            You will use this email address to sign in. Choose a password of at least 12
-            characters.
-          </p>
-          <AcceptForm token={token} email={invitation.email} />
-        </>
+      subtitle={`${businessName} has invited ${invitation.email} to join as ${invitation.roles?.name ?? 'staff'}.`}
+      footer={
+        <Link href="/login" style={{ color: AUTH_BRAND.emeraldDeep, fontWeight: 700, textDecoration: 'none' }}>
+          Already have an account? Sign in
+        </Link>
       }
-    />
+    >
+      <p style={{ margin: '0 0 1.25rem', fontSize: '0.8125rem', color: AUTH_BRAND.inkMuted }}>
+        You will use this email address to sign in. Choose a password of at least 12 characters.
+      </p>
+      <AcceptForm token={token} email={invitation.email} />
+    </AuthShell>
   );
 }
 
 function GenericFailure() {
   return (
-    <p style={{ margin: 0, fontSize: '0.875rem', color: '#475569' }}>
+    <p style={{ margin: 0, fontSize: '0.875rem', color: AUTH_BRAND.inkMuted }}>
       This link is not valid. Ask the business to send a new invitation.
     </p>
-  );
-}
-
-function Shell({ title, body }: { title: string; body: React.ReactNode }) {
-  return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        background: '#f8fafc',
-        padding: '1.5rem',
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '26rem',
-          background: '#fff',
-          border: '1px solid #e2e8f0',
-          borderRadius: 10,
-          padding: '2rem',
-        }}
-      >
-        <h1 style={{ margin: '0 0 0.75rem', fontSize: '1.25rem', color: '#0f172a' }}>{title}</h1>
-        {body}
-        <p style={{ margin: '1.5rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
-          <Link href="/login" style={{ color: '#64748b' }}>
-            Already have an account? Sign in
-          </Link>
-        </p>
-      </div>
-    </main>
   );
 }

@@ -23,6 +23,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerAndAcceptAction } from './actions';
+import { authButtonStyle, authInputStyle, authLabelStyle, AUTH_BRAND } from '../auth-shell';
 
 const MIN_PASSWORD_LENGTH = 12;
 
@@ -84,7 +85,7 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
   return (
     <form onSubmit={submit} style={{ display: 'grid', gap: '1rem' }}>
       <div style={{ display: 'grid', gap: '0.375rem' }}>
-        <label htmlFor="invite-password" style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
+        <label htmlFor="invite-password" style={authLabelStyle}>
           Choose a password
         </label>
         <input
@@ -98,7 +99,7 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
           aria-describedby="invite-password-hint"
           style={inputStyle}
         />
-        <p id="invite-password-hint" style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+        <p id="invite-password-hint" style={{ margin: 0, fontSize: '0.75rem', color: AUTH_BRAND.inkSoft }}>
           At least {MIN_PASSWORD_LENGTH} characters.
         </p>
       </div>
@@ -137,15 +138,11 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
 
       <button
         type="submit"
+        className="au-btn"
         disabled={busy}
         style={{
-          padding: '0.75rem 1rem',
-          background: busy ? '#94a3b8' : '#0f172a',
-          color: '#fff',
-          border: 'none',
-          borderRadius: 6,
-          fontSize: '0.9375rem',
-          fontWeight: 600,
+          ...authButtonStyle,
+          background: busy ? '#94a3b8' : AUTH_BRAND.emerald,
           cursor: busy ? 'not-allowed' : 'pointer',
         }}
       >
@@ -156,10 +153,12 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
 }
 
 const inputStyle: React.CSSProperties = {
-  padding: '0.625rem 0.75rem',
-  border: '1px solid #cbd5e1',
-  borderRadius: 6,
-  fontSize: '0.9375rem',
+  padding: '0.6875rem 0.8125rem',
+  border: '1px solid #d8cdbc',
+  borderRadius: 8,
+  fontSize: '1rem',
   width: '100%',
   fontFamily: 'inherit',
+  background: '#fffdf9',
+  color: AUTH_BRAND.ink,
 };

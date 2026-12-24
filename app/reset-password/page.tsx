@@ -9,6 +9,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { isWellFormedResetToken } from '@/lib/password-reset';
+import { AuthShell, AUTH_BRAND } from '../auth-shell';
 import { ResetForm } from './reset-form';
 
 export const dynamic = 'force-dynamic';
@@ -28,53 +29,31 @@ export default async function ResetPasswordPage({
   const valid = isWellFormedResetToken(token);
 
   return (
-    <main
-      style={{
-        minHeight: '100svh',
-        display: 'grid',
-        placeItems: 'center',
-        background: '#f8fafc',
-        padding: '1.5rem',
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '26rem',
-          background: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: 10,
-          padding: '2rem',
-        }}
-      >
-        <h1 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem', color: '#0f172a' }}>
-          Choose a new password
-        </h1>
-
-        {valid ? (
-          <>
-            <p style={{ margin: '0 0 1.5rem', fontSize: '0.875rem', color: '#64748b' }}>
-              Pick a password of at least 12 characters. This link works once.
-            </p>
-            <ResetForm token={token} />
-          </>
-        ) : (
-          <p style={{ margin: '0 0 1.5rem', fontSize: '0.875rem', color: '#475569' }}>
-            This reset link is not valid. Request a new one from the sign-in page.
-          </p>
-        )}
-
-        <p style={{ margin: '1.5rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
-          <Link href="/login" style={{ color: '#64748b' }}>
+    <AuthShell
+      title="Choose a new password"
+      subtitle={
+        valid
+          ? 'Pick a password of at least 12 characters. This link works once.'
+          : undefined
+      }
+      footer={
+        <span style={{ display: 'inline-flex', gap: '1rem' }}>
+          <Link href="/login" style={{ color: AUTH_BRAND.emeraldDeep, fontWeight: 700, textDecoration: 'none' }}>
             Back to sign in
           </Link>
-          {'  '}
-          <Link href="/forgot-password" style={{ color: '#64748b' }}>
+          <Link href="/forgot-password" style={{ color: AUTH_BRAND.inkMuted, textDecoration: 'none' }}>
             Request a new link
           </Link>
+        </span>
+      }
+    >
+      {valid ? (
+        <ResetForm token={token} />
+      ) : (
+        <p style={{ margin: 0, fontSize: '0.875rem', color: AUTH_BRAND.inkMuted }}>
+          This reset link is not valid. Request a new one from the sign-in page.
         </p>
-      </div>
-    </main>
+      )}
+    </AuthShell>
   );
 }

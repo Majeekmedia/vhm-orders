@@ -12,7 +12,7 @@
  */
 
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { AuthShell, AUTH_BRAND } from '../auth-shell';
 import { SignupForm } from './signup-form';
 
 export const metadata: Metadata = {
@@ -23,77 +23,45 @@ export const metadata: Metadata = {
 
 export default function SignupPage() {
   return (
-    <main
-      style={{
-        minHeight: '100svh',
-        background: '#f8f3eb',
-        color: '#1e160c',
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-      }}
+    <AuthShell
+      wide
+      title="Take orders from every table, without the app."
+      subtitle="Customers scan the QR at their table, room or court, browse your menu and order in seconds. Your staff see every order on a live board. No download, no commission on the food you sell."
+      footer={
+        <>
+          Already have an account?{' '}
+          <a href="/login" style={{ color: AUTH_BRAND.emeraldDeep, fontWeight: 700, textDecoration: 'none' }}>
+            Sign in
+          </a>
+        </>
+      }
     >
-      <div
+      <ul
         style={{
-          maxWidth: '44rem',
-          margin: '0 auto',
-          padding: '2rem 1.25rem 3rem',
+          margin: '0 0 1.25rem',
+          padding: 0,
+          listStyle: 'none',
           display: 'grid',
-          gap: '2rem',
+          gap: '0.5rem',
+          fontSize: '0.875rem',
+          color: AUTH_BRAND.inkMuted,
         }}
       >
-        <header style={{ display: 'grid', gap: '0.75rem' }}>
-          <Link
-            href="/"
-            style={{ fontSize: '0.8125rem', color: '#8a7a62', textDecoration: 'none' }}
-          >
-            Village Headmaster Orders
-          </Link>
-          <h1 style={{ margin: 0, fontSize: '1.875rem', lineHeight: 1.15, letterSpacing: '-0.01em' }}>
-            Take orders from every table, without the app.
-          </h1>
-          <p style={{ margin: 0, fontSize: '1rem', lineHeight: 1.6, color: '#5c503d', maxWidth: '34rem' }}>
-            Customers scan the QR at their table, browse your menu and order in seconds.
-            Your staff see every order on a live board. No download, no commission on the
-            food you sell.
-          </p>
+        <Bullet>A customer site at your own address, branded with your colours.</Bullet>
+        <Bullet>One QR code per venue, printable and replaceable.</Bullet>
+        <Bullet>Orders routed straight to the right station, with stock and modifiers.</Bullet>
+      </ul>
 
-          <ul
-            style={{
-              margin: '0.5rem 0 0',
-              padding: 0,
-              listStyle: 'none',
-              display: 'grid',
-              gap: '0.5rem',
-              fontSize: '0.9375rem',
-              color: '#3f3626',
-            }}
-          >
-            <Bullet>A customer site at your own address, branded with your colours.</Bullet>
-            <Bullet>QR codes per table, room or court; staff activate each one.</Bullet>
-            <Bullet>Orders routed straight to the right station, with stock and modifiers.</Bullet>
-          </ul>
-        </header>
+      <h2 id="signup-heading" style={{ margin: '0 0 0.25rem', fontSize: '1.0625rem', fontWeight: 700 }}>
+        Tell us about your business
+      </h2>
+      <p style={{ margin: '0 0 1.25rem', fontSize: '0.8125rem', color: AUTH_BRAND.inkMuted }}>
+        We review every request by hand and set your business up for you. It usually takes less
+        than a day.
+      </p>
 
-        <section
-          aria-labelledby="signup-heading"
-          style={{
-            background: '#ffffff',
-            border: '1px solid #e9e0d2',
-            borderRadius: 14,
-            padding: '1.5rem',
-          }}
-        >
-          <h2 id="signup-heading" style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
-            Tell us about your business
-          </h2>
-          <p style={{ margin: '0 0 1.25rem', fontSize: '0.875rem', color: '#5c503d' }}>
-            We review every request by hand and set your business up for you. It usually
-            takes less than a day.
-          </p>
-
-          <SignupForm />
-        </section>
-      </div>
-    </main>
+      <SignupForm />
+    </AuthShell>
   );
 }
 
@@ -105,7 +73,7 @@ function Bullet({ children }: { children: React.ReactNode }) {
         height="16"
         viewBox="0 0 20 20"
         fill="none"
-        stroke="#2f7d4f"
+        stroke={AUTH_BRAND.emerald}
         strokeWidth="2"
         aria-hidden="true"
         style={{ flexShrink: 0, marginTop: '0.2rem' }}

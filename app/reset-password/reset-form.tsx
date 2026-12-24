@@ -11,6 +11,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MIN_PASSWORD_LENGTH } from '@/lib/password-reset';
+import {
+  authButtonStyle,
+  authInputStyle,
+  authLabelStyle,
+  AUTH_BRAND,
+} from '../auth-shell';
 import { completePasswordResetAction } from './actions';
 
 export function ResetForm({ token }: { token: string }) {
@@ -50,7 +56,7 @@ export function ResetForm({ token }: { token: string }) {
 
   if (done) {
     return (
-      <p role="status" style={{ margin: 0, fontSize: '0.875rem', color: '#166534' }}>
+      <p role="status" style={{ margin: 0, fontSize: '0.875rem', color: AUTH_BRAND.emeraldDeep }}>
         Your password has been changed. Taking you to sign in...
       </p>
     );
@@ -59,7 +65,7 @@ export function ResetForm({ token }: { token: string }) {
   return (
     <form onSubmit={submit} style={{ display: 'grid', gap: '1rem' }}>
       <div style={{ display: 'grid', gap: '0.375rem' }}>
-        <label htmlFor="reset-password" style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+        <label htmlFor="reset-password" style={authLabelStyle}>
           New password
         </label>
         <input
@@ -70,15 +76,15 @@ export function ResetForm({ token }: { token: string }) {
           minLength={MIN_PASSWORD_LENGTH}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          style={inputStyle}
+          style={authInputStyle}
         />
-        <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+        <p style={{ margin: 0, fontSize: '0.75rem', color: AUTH_BRAND.inkSoft }}>
           At least {MIN_PASSWORD_LENGTH} characters.
         </p>
       </div>
 
       <div style={{ display: 'grid', gap: '0.375rem' }}>
-        <label htmlFor="reset-confirm" style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+        <label htmlFor="reset-confirm" style={authLabelStyle}>
           Confirm new password
         </label>
         <input
@@ -88,23 +94,18 @@ export function ResetForm({ token }: { token: string }) {
           required
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
-          style={inputStyle}
+          style={authInputStyle}
         />
       </div>
 
       <button
         type="submit"
+        className="au-btn"
         disabled={busy}
         style={{
-          padding: '0.625rem 1rem',
-          background: busy ? '#94a3b8' : '#0f172a',
-          color: '#ffffff',
-          border: 'none',
-          borderRadius: 6,
-          fontSize: '0.9375rem',
-          fontWeight: 600,
+          ...authButtonStyle,
+          background: busy ? '#94a3b8' : AUTH_BRAND.emerald,
           cursor: busy ? 'not-allowed' : 'pointer',
-          fontFamily: 'inherit',
         }}
       >
         {busy ? 'Saving...' : 'Change password'}
@@ -120,10 +121,12 @@ export function ResetForm({ token }: { token: string }) {
 }
 
 const inputStyle: React.CSSProperties = {
-  padding: '0.625rem 0.75rem',
-  border: '1px solid #cbd5e1',
-  borderRadius: 6,
-  fontSize: '0.9375rem',
+  padding: '0.6875rem 0.8125rem',
+  border: '1px solid #d8cdbc',
+  borderRadius: 8,
+  fontSize: '1rem',
   width: '100%',
   fontFamily: 'inherit',
+  background: '#fffdf9',
+  color: AUTH_BRAND.ink,
 };

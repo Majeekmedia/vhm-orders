@@ -19,6 +19,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getSignedInUser } from '@/lib/auth';
 import { resolveLandingPageFor } from '@/lib/landing';
+import { AuthShell, AUTH_BRAND } from '../auth-shell';
 import { SignInForm } from './sign-in-form';
 
 export const dynamic = 'force-dynamic';
@@ -49,43 +50,25 @@ export default async function LoginPage({
   }
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        background: '#f8fafc',
-        padding: '1.5rem',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '24rem',
-          background: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: 10,
-          padding: '2rem',
-        }}
-      >
-        <h1 style={{ margin: '0 0 0.25rem', fontSize: '1.25rem' }}>Village Headmaster Orders</h1>
-        <p style={{ margin: '0 0 1.5rem', fontSize: '0.875rem', color: '#475569' }}>
-          Sign in to manage your business.
-        </p>
-
-        <SignInForm />
-
-        <p style={{ margin: '1rem 0 0', fontSize: '0.8125rem' }}>
-          <a href="/forgot-password" style={{ color: '#475569' }}>
-            Forgot your password?
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in to manage your business, your menu and your orders."
+      footer={
+        <>
+          New to Village Headmaster Orders?{' '}
+          <a href="/signup" style={{ color: AUTH_BRAND.emeraldDeep, fontWeight: 700, textDecoration: 'none' }}>
+            Request your customer site
           </a>
-        </p>
+        </>
+      }
+    >
+      <SignInForm />
 
-        <p style={{ margin: '1.5rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-          Powered by Village Headmaster
-        </p>
-      </div>
-    </main>
+      <p style={{ margin: '1.125rem 0 0', fontSize: '0.8125rem', textAlign: 'center' }}>
+        <a href="/forgot-password" style={{ color: AUTH_BRAND.inkMuted, textDecoration: 'underline' }}>
+          Forgot your password?
+        </a>
+      </p>
+    </AuthShell>
   );
 }
