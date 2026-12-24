@@ -120,6 +120,8 @@ export interface VenuePage {
   readonly closedReason: string | null;
   readonly tables: readonly SelectableTable[];
   readonly categories: readonly CustomerMenuCategory[];
+  /** Client decision 2026-12-22: ask "which table?" on the venue page when the venue has tables. */
+  readonly askTableOnScan: boolean;
 }
 
 interface BusinessRow {
@@ -144,6 +146,8 @@ interface VenueRow {
   is_active: boolean;
   /** Only selected on the venue-page lookup; absent on the landing listing. */
   theme_override?: Record<string, unknown> | null;
+  /** Client decision 2026-12-22: ask "which table?" on the venue page. */
+  ask_table_on_scan?: boolean | null;
 }
 
 interface PointRow {
@@ -384,7 +388,7 @@ export async function loadVenuePage(
 
   const { data: venue } = await supabase
     .from('venues')
-    .select('id, slug, name, kind, description, cover_image_url, is_active, theme_override')
+    .select('id, slug, name, kind, description, cover_image_url, is_active, theme_override, ask_table_on_scan')
     .eq('business_id', business.id)
     .eq('slug', venueSlug)
     .maybeSingle<VenueRow>();
@@ -442,5 +446,6 @@ export async function loadVenuePage(
         : null,
     tables: toTables(usable, open),
     categories,
+    askTableOnScan: venue.ask_table_on_scan !== false,
   };
 }

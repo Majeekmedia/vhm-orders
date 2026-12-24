@@ -59,7 +59,6 @@ export interface BoardPayload {
   readonly sessions: readonly BoardSessionView[];
   readonly staffing: readonly BoardStaffing[];
   readonly stations: readonly { readonly id: string; readonly name: string }[];
-  readonly paymentTiming: 'before_kitchen' | 'at_completion';
 }
 
 export function LiveOrderBoard({
@@ -68,7 +67,6 @@ export function LiveOrderBoard({
 }: {
   initial: BoardPayload;
   can: {
-    readonly recordCash: boolean;
     readonly closeSession: boolean;
     readonly takeOrder: boolean;
   };
@@ -533,7 +531,6 @@ export function LiveOrderBoard({
       <OrderBoard
         orders={data.orders}
         sessions={data.sessions}
-        paymentTiming={data.paymentTiming}
         staffing={data.staffing}
         can={can}
         newIds={newIds}

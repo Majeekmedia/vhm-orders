@@ -215,11 +215,24 @@ describeIfConfigured('M6 — status page, live board, offline replay', () => {
     expect(signedIn.status).toBe(200);
     const body = await signedIn.json();
     expect(Array.isArray(body.orders)).toBe(true);
-    expect(body.paymentTiming).toBeTruthy();
+    // paymentTiming was retired with the online-only decision (2026-12-22).
+    expect(body.paymentTiming).toBeUndefined();
+    expect(Array.isArray(body.sessions)).toBe(true);
   });
 
   it('offline replay needs a session, applies a legal move once, and refuses an illegal one', async () => {
     const orderId = createdOrderIds[0]!;
+
+    /*
+     * Mark the order paid first: this test is about the replay endpoint refusing an
+     * ILLEGAL TRANSITION, and the payment gate (online-only, 2026-12-22) would
+     * otherwise refuse `accept` first with a different message. The gate itself is
+     * covered in tests/db/ordering-loop.test.ts.
+     */
+    await admin
+      .from('orders')
+      .update({ payment_status: 'paid', payment_method: 'online' })
+      .eq('id', orderId);
 
     // Signed out: 401, not a queueable conflict.
     const signedOut = await fetch(`${BASE}/api/board/replay`, {

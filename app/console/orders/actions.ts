@@ -43,7 +43,6 @@ const ACTION_TARGET: Record<string, { status: FulfilmentStatus; permission: Perm
   serve: { status: 'served', permission: 'order.serve' },
   complete: { status: 'completed', permission: 'order.serve' },
   cancel: { status: 'cancelled', permission: 'order.cancel' },
-  record_cash: { status: 'served', permission: 'payment.record_cash' },
 };
 
 export async function advanceOrderAction(
@@ -100,38 +99,17 @@ export async function advanceOrderAction(
   }
 
   /*
-   * Recording cash is a payment action, not a fulfilment one. It is handled separately
-   * because a cash order is typically served before it is paid, so moving the
-   * fulfilment track here would be wrong.
+   * Client decision 2026-12-22: every order is paid online before the kitchen sees it.
+   * No cash path — an order can only be accepted once its online payment is confirmed.
+   *
+   * A database trigger enforces this too, so a future writer cannot bypass it. Checking
+   * here as well turns a raised exception into a sentence a staff member can act on.
    */
-  if (action === 'record_cash') {
-    if (order.payment_status === 'paid') {
-      return { status: 'ok', message: `${order.reference} was already marked paid.` };
-    }
-
-    const { error } = await supabase
-      .from('orders')
-      .update({ payment_status: 'paid', payment_method: 'cash' })
-      .eq('id', order.id)
-      .eq('business_id', context.business.id);
-
-    if (error) {
-      console.error('[board] cash record failed', { code: error.code });
-      return { status: 'error', message: 'Could not record the payment. Please try again.' };
-    }
-
-    await supabase.from('order_status_events').insert({
-      order_id: order.id,
-      business_id: context.business.id,
-      track: 'payment',
-      from_status: order.payment_status,
-      to_status: 'paid',
-      actor_id: context.actor.userId,
-      reason: 'cash recorded by staff',
-    });
-
-    revalidatePath('/console/orders');
-    return { status: 'ok', message: `${order.reference}: cash recorded.` };
+  if (target.status === 'accepted' && order.payment_status !== 'paid') {
+    return {
+      status: 'error',
+      message: `${order.reference} has not been paid yet. It can be accepted once the online payment is confirmed.`,
+    };
   }
 
   // Refuse an illegal transition rather than writing a state the UI cannot render.
@@ -185,30 +163,6 @@ export async function advanceOrderAction(
         };
       }
       refundDecision = rawRefund;
-    }
-  }
-
-  /*
-   * FR-020a/FR-020b: the kitchen only accepts paid orders when the business takes payment
-   * before the kitchen.
-   *
-   * A database trigger enforces this too, so a future writer cannot bypass it. Checking
-   * here as well is not redundancy for its own sake: it turns a raised exception into a
-   * sentence a staff member can act on — "record the payment first" — instead of a
-   * constraint violation they would report as a bug.
-   */
-  if (target.status === 'accepted' && order.payment_status !== 'paid') {
-    const { data: businessRow } = await supabase
-      .from('businesses')
-      .select('payment_timing')
-      .eq('id', context.business.id)
-      .maybeSingle<{ payment_timing: 'before_kitchen' | 'at_completion' }>();
-
-    if ((businessRow?.payment_timing ?? 'before_kitchen') === 'before_kitchen') {
-      return {
-        status: 'error',
-        message: `${order.reference} has not been paid. Record the payment first — this business takes payment before the kitchen starts.`,
-      };
     }
   }
 

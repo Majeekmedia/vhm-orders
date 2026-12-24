@@ -85,7 +85,7 @@ describe('offline replay (FR-065)', () => {
 
   it('labels every action for the visible report', () => {
     expect(actionLabel('accept')).toBe('Accept');
-    expect(actionLabel('record_cash')).toBe('Record cash');
+    expect(actionLabel('ready')).toBe('Mark ready');
   });
 
   it('generates unique ids', () => {

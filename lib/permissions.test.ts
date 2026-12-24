@@ -58,7 +58,7 @@ describe('preset roles', () => {
     // This is the concrete promise in the permission table: kitchen staff never
     // see payment data. If someone adds 'wallet.view' here, this test fails.
     const money: string[] = [
-      'payment.record_cash', 'payment.refund', 'wallet.view', 'payout.request',
+      'payment.refund', 'wallet.view', 'payout.request',
     ];
     for (const name of ['Kitchen', 'Waiter']) {
       const role = PRESET_ROLES.find((r) => r.name === name)!;

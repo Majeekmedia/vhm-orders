@@ -468,30 +468,33 @@ Platform (VHM)
   order is not among the fulfilment columns and the server refuses `new → accepted` with a
   clear message. Given the same order once paid, it appears and can be accepted.
 - **Priority:** must-have
-- **Depends on:** FR-027/FR-028 for online payment. Until M8 lands, **cash recorded by
-  staff** is the only way an order becomes paid, so this gate must not block the cash path.
+- **Depends on:** FR-027/FR-028 for online payment. From 2026-12-22 **online payment is
+  the only payment path** (see the online-only decision below); the cash path is retired.
 
-### FR-020b — Each business chooses when payment is taken (decided 2026-12-13)
+### FR-020b — Payment is online-only. Every order is paid before the kitchen sees it (superseded 2026-12-22)
 
-- **Role:** Business owner
-- **Decided by:** client, 2026-12-13: *"I like the per-business configurable part so
-  businesses can choose for their business."*
-- **Behaviour:** A business sets a **payment timing** policy:
-
-  | Setting | Meaning |
-  |---|---|
-  | `before_kitchen` | **Default.** The order must be paid before staff can accept it (FR-020a). |
-  | `at_completion` | Staff may prepare and serve first; payment is taken before the table is closed. |
-
-  `before_kitchen` is the default because it is the safer commercial position: it cannot
-  result in food cooked against money never received. `at_completion` exists because a
-  hotel or a private dining room legitimately bills at the end.
-- **Cash is always recorded by staff, never by the guest.** Decided by the client
-  2026-12-13. A guest cannot mark their own cash order paid; only a staff member with
-  `payment.record_cash` can, and the action is attributed to them in the audit trail.
-- **Acceptance:** Given `before_kitchen`, an unpaid order cannot be accepted. Given
-  `at_completion`, it can, and closing the table is refused while any order is unpaid.
-  Given any setting, a guest-facing request cannot set `payment_status = paid`.
+- **Role:** Platform
+- **Decided by:** client, 2026-12-22: *"cash orders shouldnt even be processed via the
+  platform. we want the platform to only process orders paid for by customers first before
+  they even get their order"*.
+- **Behaviour:** The platform processes **paid orders only**:
+  1. The guest scans the QR, picks items and checks out.
+  2. The guest pays by **Paystack**.
+  3. Only when the payment is confirmed (verified webhook) does the order appear to the
+     staff assigned to that venue.
+  4. Staff accept, prepare, serve and mark the order delivered/completed.
+  - Every new order is created `payment_status = 'pending_payment'`, `payment_method =
+    'online'`. There is **no cash path** and no "record cash paid" action.
+  - `businesses.payment_timing` is **retired**; the kitchen gate refuses `new → accepted`
+    while `payment_status <> 'paid'` for every business, unconditionally.
+  - `payment.record_cash` is removed from the permission set and from the Manager and
+    Cashier presets; the board shows unpaid orders in a read-only *Waiting for online
+    payment* list.
+- **Supersedes:** the 2026-12-13 decisions D2 (`payment_timing` per business) and D3
+  (staff-recorded cash at the table). Kept here as history; the code no longer honours them.
+- **Acceptance:** Given a new order at any business, when staff try to accept it before the
+  webhook marks it paid, the database refuses the transition. Given a paid order, it can be
+  accepted. Given no business, when staff look for a cash-payment control, there is none.
 - **Priority:** must-have
 
 ### FR-020c — Several parties at one table, each paying separately (decided 2026-12-13)
@@ -515,6 +518,25 @@ Platform (VHM)
 - **Relationship to FR-017:** FR-017 asks for the join/separate choice. This adds the
   payment rule that makes separate orders independently payable, and the token that makes
   joining safe.
+
+### FR-020d — A venue chooses whether scanning asks for a table number (decided 2026-12-22)
+
+- **Role:** Business owner
+- **Decided by:** client, 2026-12-22: *"a popup asking table number if table numbers exist
+  for the venue, this should be an option to enable or disable for venues in the owners
+  admin dashboard in venue settings."*
+- **Behaviour:** Each venue carries `ask_table_on_scan` (boolean, default **true**). When
+  it is on and the venue has tables, a guest arriving on the venue's ordering page is asked
+  to pick a table before they can order. When it is off, the guest is not asked — the page
+  goes straight to the menu. The owner toggles it in the console under Venue settings.
+  - If the venue has **no** tables, no picker is shown whatever the setting says: there is
+    nothing to pick.
+  - The setting is per **venue**, not per business, because one business may run a
+    counter-service bar (no table numbers) beside a table-service restaurant.
+- **Acceptance:** Given a venue with tables and `ask_table_on_scan` on, when a guest opens
+  the venue page, the table picker is shown. Given the same venue with the toggle off, the
+  picker is not shown and the menu is presented directly.
+- **Priority:** should-have
 
 ### FR-021 — Only legal transitions are accepted
 
@@ -1037,9 +1059,11 @@ new ──▶ accepted ──▶ preparing ──▶ ready ──▶ served ─�
 ### Payment statuses
 
 ```
-unpaid ──▶ pending_payment ──▶ paid
-  │              │              └──▶ refunded | partially_refunded
-  └──▶ paid (cash, recorded by staff)
+pending_payment ──▶ paid
+       │              └──▶ refunded | partially_refunded
+       └──▶ cancelled (abandoned before payment; no money moved)
+
+(online-only, client decision 2026-12-22: the old `unpaid --▶ paid (cash)` path is retired)
 ```
 
 ### Business rules
@@ -1239,6 +1263,8 @@ written down.
 | D8 | **Platform service fee is a visible separate line**, stored on the order, never folded into prices. | 2026-12-13 | FR-025 |
 | D9 | **A business is provisioned by VHM; no self-serve signup at launch.** | 2026-12-13 | FR-005 (still to build the request form) |
 | D10 | **The platform must look finished, and this is now a tracked milestone.** No FR or NFR asked for interface quality; that omission is why the console is still prototype-styled. Appearance is owned by `milestones.md` **M5.5** (design system + console polish) and **M5.6** (customer experience). Decisions recorded in `design.md` → Visual design. | 2026-12-14 | M5.5, M5.6 |
+| D11 | **Online-only ordering. The platform processes paid orders only.** Every order is created `pending_payment`, paid by Paystack, and only reaches the kitchen after the verified webhook marks it paid. Cash-at-table and `payment_timing` are retired. | 2026-12-22 | FR-020b |
+| D12 | **Each venue chooses whether a QR scan asks for a table number** (`venues.ask_table_on_scan`, default true). Owner toggles it in Venue settings; when on, the venue page asks the guest to pick a table before ordering. | 2026-12-22 | FR-020d |
 
 ## Risks
 

@@ -118,7 +118,15 @@ export function VenueView({ page }: { page: VenuePage }) {
 
       {page.orderable ? (
         <div style={{ paddingTop: '1rem' }}>
-          <TablePicker slug={page.businessSlug} tables={page.tables} />
+          {/*
+            Client decision 2026-12-22: when the venue has tables and the owner has turned
+            "ask for table number" on, the guest is asked which table they are at (the
+            popup). When it is off — or the venue has no tables — the menu is shown and
+            the guest can browse. The prompt is the table picker kept as a popup.
+          */}
+          {page.askTableOnScan && page.tables.length > 0 && (
+            <TablePicker slug={page.businessSlug} tables={page.tables} />
+          )}
         </div>
       ) : (
         <div

@@ -12,10 +12,12 @@
  * ## The journey
  *
  *   1. The staff board is opened first (FR-038: "a board open on a tablet").
- *   2. A guest scans the table QR, adds a dish, and places the order.
- *   3. The board shows the new order, highlighted NEW, within one poll (<= 5 s).
- *   4. The guest opens the status page from the confirmation (FR-063).
- *   5. Staff record cash (payment timing is before_kitchen for the demo tenant) and accept.
+ *   2. A guest scans the table QR, adds a dish, and checks out. The order is created
+ *      pending_payment and the guest is sent to Paystack (the redirect is stubbed out).
+ *   3. The payment is confirmed (simulated — the Paystack webhook would do this).
+ *   4. The board shows the paid order, highlighted NEW, within one poll (<= 5 s); staff
+ *      accept it.
+ *   5. The guest opens the status page from the confirmation (FR-063).
  *   6. The status page flips to "Accepted" on its own (<= 4 s poll), then "Being prepared".
  *   7. The staff device goes offline; "Mark ready" is queued (FR-065) with a visible banner.
  *   8. The device comes back; the queue drains, the order is ready once, status shows "Ready".
@@ -135,23 +137,42 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
     // The board reports itself live (the poll loop is running, not just a static render).
     await expect(board.getByRole('status').filter({ hasText: 'Live' }).first()).toBeVisible();
 
-    // ── 2. A guest scans the table QR and places an order ────────────────────
+    // ── 2. A guest scans the table QR, picks a dish, and checks out (pay online) ──
     await page.goto(`/${SLUG}/t/${qrToken}`);
     await expect(page.locator('h1')).toHaveText('Our Menu');
     await page.getByRole('button', { name: `Add ${simpleItemName} to the order` }).first().click();
     await page.getByRole('button', { name: /Review/ }).click();
 
+    // Client decision 2026-12-22: every order is paid online. Stop the browser following
+    // the Paystack redirect so the confirmation screen stays visible to read the reference.
+    await page.route('**/*paystack*', (route) => route.abort());
+
     const basket = page.getByRole('dialog', { name: 'Your order' });
     await basket.locator('#customerName').fill('E2E Guest');
-    await basket.getByRole('button', { name: /Place order/ }).click();
+    await basket.getByRole('button', { name: /^Pay / }).click();
 
-    // Confirmation: an order was created with a reference.
+    // Confirmation: an order was created as pending_payment with a reference.
     await expect(page.locator('h1', { hasText: 'Order sent' })).toBeVisible();
     const confirmationText = await page.locator('body').innerText();
     const reference = /ORD-\d{6}-\d{5}/.exec(confirmationText)?.[0] ?? '';
     expect(reference, 'the confirmation must show the order reference').toMatch(/^ORD-\d{6}-\d{5}$/);
 
-    // ── 3. The board picks the order up and marks it NEW (no interaction) ────
+    // ── 3. Payment confirmed (simulates the verified Paystack webhook) ───────
+    const { data: placedOrder } = await admin
+      .from('orders')
+      .select('id, payment_status')
+      .eq('reference', reference)
+      .single<{ id: string; payment_status: string }>();
+    expect(placedOrder?.payment_status, 'a new online order starts as pending_payment').toBe(
+      'pending_payment',
+    );
+    await admin.from('payments').update({ status: 'success' }).eq('order_id', placedOrder!.id);
+    await admin
+      .from('orders')
+      .update({ payment_status: 'paid', payment_method: 'online' })
+      .eq('id', placedOrder!.id);
+
+    // ── 4. The board picks the order up and marks it NEW (no interaction) ─────
     const card = board.locator('article').filter({ hasText: reference });
     await expect(card, 'the new order should appear on the open board within one poll').toBeVisible({
       timeout: 15_000,
@@ -165,9 +186,7 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
     await expect(page).toHaveURL(new RegExp(`/${SLUG}/order/[0-9a-f]{32}`));
     await expect(page.locator('h1')).toHaveText('Order received');
 
-    // ── 5. Staff record cash, then accept the order (before_kitchen) ─────────
-    await card.getByRole('button', { name: 'Record cash paid' }).click();
-    await expect(card).toContainText('Paid (cash)', { timeout: 15_000 });
+    // ── 5. Staff accept the paid order (it is now paid, no cash step) ───────
     const acceptButton = card.getByRole('button', { name: 'Accept' });
     await expect(acceptButton).toBeEnabled({ timeout: 15_000 });
     await acceptButton.click();

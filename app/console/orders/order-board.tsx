@@ -88,17 +88,13 @@ export interface BoardStaffing {
 export function OrderBoard({
   orders,
   sessions,
-  paymentTiming,
   can,
   staffing,
   newIds = new Set<string>(),
 }: {
   orders: readonly BoardOrderView[];
   sessions: readonly BoardSessionView[];
-  /** FR-020b: when this business takes payment. */
-  paymentTiming: 'before_kitchen' | 'at_completion';
   can: {
-    readonly recordCash: boolean;
     readonly closeSession: boolean;
     /** FR-023: may this role take an order for a guest? */
     readonly takeOrder: boolean;
@@ -109,22 +105,13 @@ export function OrderBoard({
   newIds?: ReadonlySet<string>;
 }) {
   /*
-   * Under `before_kitchen` an unpaid order is not kitchen work (FR-020a). It is shown in
-   * its own list rather than hidden, because an order a guest believes they placed must
-   * never be invisible to staff — they need to see it to ask for the money.
-   *
-   * Under `at_completion` the order is ordinary kitchen work and is paid before the table
-   * closes.
+   * Client decision 2026-12-22: every order is paid online before the kitchen sees it.
+   * An unpaid order is NOT kitchen work (FR-020a). It is shown in its own list rather
+   * than hidden, because an order a guest believes they placed must never be invisible
+   * to staff — they need to see it to ask for the money.
    */
-  const awaitingPayment =
-    paymentTiming === 'before_kitchen'
-      ? orders.filter((order) => order.paymentStatus !== 'paid')
-      : [];
-
-  const kitchenOrders =
-    paymentTiming === 'before_kitchen'
-      ? orders.filter((order) => order.paymentStatus === 'paid')
-      : orders;
+  const awaitingPayment = orders.filter((order) => order.paymentStatus !== 'paid');
+  const kitchenOrders = orders.filter((order) => order.paymentStatus === 'paid');
 
   const byStage = new Map<string, BoardOrderView[]>();
   for (const order of kitchenOrders) {
@@ -173,7 +160,7 @@ export function OrderBoard({
             <span style={{ color: '#b45309', fontWeight: 400 }}>({awaitingPayment.length})</span>
           </h2>
           <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: '#94a3b8' }}>
-            Not kitchen work yet. Record the payment and the order moves to <strong>New</strong>.
+            Not kitchen work yet — waiting for the online payment to be confirmed.
           </p>
 
           <div style={{ display: 'grid', gap: '0.625rem' }}>
@@ -181,7 +168,6 @@ export function OrderBoard({
               <OrderCard
                 key={order.id}
                 order={order}
-                canRecordCash={can.recordCash}
                 blockedByPayment
                 highlight={newIds.has(order.id)}
               />
@@ -202,9 +188,7 @@ export function OrderBoard({
         >
           <p style={{ margin: '0 0 0.375rem', fontSize: '1rem', fontWeight: 600 }}>No orders to prepare</p>
           <p style={{ margin: 0, fontSize: '0.875rem', color: '#64748b' }}>
-            {paymentTiming === 'before_kitchen'
-              ? 'Paid orders appear here. Unpaid orders wait in Awaiting payment above.'
-              : 'When a guest orders from a table QR code, it appears here straight away.'}
+            Paid orders appear here. Orders waiting for payment show in Awaiting payment above.
           </p>
         </div>
       ) : (
@@ -237,7 +221,6 @@ export function OrderBoard({
                     <OrderCard
                       key={order.id}
                       order={order}
-                      canRecordCash={can.recordCash}
                       highlight={newIds.has(order.id)}
                     />
                   ))}
@@ -268,14 +251,12 @@ export function OrderBoard({
 
 function OrderCard({
   order,
-  canRecordCash,
   blockedByPayment = false,
   nobodyOnShift = false,
   highlight = false,
 }: {
   order: BoardOrderView;
-  canRecordCash: boolean;
-  /** True when this business takes payment before the kitchen (FR-020a). */
+  /** True when this order is still waiting for its online payment. */
   blockedByPayment?: boolean;
   /** FR-044: true when the order's venue has nobody on shift. */
   nobodyOnShift?: boolean;
@@ -429,14 +410,10 @@ function OrderCard({
 
         {/* Cash is recorded separately from fulfilment: a cash order is served before it
             is paid, so tying the two together would be wrong. */}
-        {order.paymentStatus !== 'paid' && canRecordCash && (
-          <form action={action} style={{ display: 'inline' }}>
-            <input type="hidden" name="orderId" value={order.id} />
-            <input type="hidden" name="action" value="record_cash" />
-            <button type="submit" disabled={pending} style={secondarySmallStyle}>
-              Record cash paid
-            </button>
-          </form>
+        {order.paymentStatus !== 'paid' && (
+          <span style={{ fontSize: '0.6875rem', color: '#b45309', alignSelf: 'center', fontWeight: 600 }}>
+            Waiting for online payment
+          </span>
         )}
 
         {acceptsBlocked && (

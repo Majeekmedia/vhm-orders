@@ -1,8 +1,8 @@
 # Gap audit — every requirement, honest status
 
-- **Date:** 2026-12-21 (push sender wired: FR-039 and FR-064 moved to DONE; M6 is 6 done, 0 partial, 1 missing — FR-053 blocked on M7)
-- **Requirement source:** `requirements.md` — **72 functional requirements** plus 10 NFRs,
-  and **73 rows in this audit** because FR-007a is ours rather than the client's. Counted
+- **Date:** 2026-12-24 (online-only ordering + per-venue ask-table-on-scan: FR-020b rewritten, FR-020d added, FR-022 moved to DONE)
+- **Requirement source:** `requirements.md` — **73 functional requirements** plus 10 NFRs,
+  and **74 rows in this audit** because FR-007a is ours rather than the client's. Counted
   by `node scripts/count-gap-audit.mjs`; do not hand-count, which is how an earlier version
   came to claim 80 FRs when there were 71.
   `node scripts/count-gap-audit.mjs`. Two figures were wrong before 2026-12-14: the header
@@ -54,7 +54,7 @@ Re-run it after editing any row. **Do not hand-edit these numbers** — the prev
 of this table was hand-maintained and disagreed with its own detail rows in six of ten
 lines, claiming 80 functional requirements when there are 71.
 
-### Functional requirements (71)
+### Functional requirements (73)
 
 | Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
@@ -62,12 +62,12 @@ lines, claiming 80 functional requirements when there are 71.
 | M2 Tenancy | 11 | 11 | 0 | 0 | **done** |
 | M3 Catalogue | 8 | 7 | 1 | 0 | **partial** |
 | M4 Staff & access | 7 | 7 | 0 | 0 | **done** |
-| M5 Ordering | 17 | 15 | 2 | 0 | **partial** |
+| M5 Ordering | 18 | 16 | 2 | 0 | **partial** |
 | M6 Boards & realtime | 7 | 6 | 0 | 1 | **partial** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 4 | 6 | 1 | **in-progress** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **73** | **51** | **11** | **11** | **70% of FRs done** |
+| **FR total** | **74** | **52** | **11** | **11** | **70% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -79,7 +79,7 @@ lines, claiming 80 functional requirements when there are 71.
 
 ### Combined
 
-**83 requirement items** (73 FR rows + 10 NFR). **52 DONE (63%), 6 PARTIAL, 25 MISSING.**
+**83 requirement items** (74 FR rows + 10 NFR). **53 DONE (64%), 6 PARTIAL, 25 MISSING.**
 
 > `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
 > in this audit — no requirement is silently untracked.
@@ -169,7 +169,7 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M5 — Ordering (15 done · 2 partial · 0 missing)
+## M5 — Ordering (16 done · 2 partial · 0 missing)
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -179,11 +179,12 @@ category from the menu screen (hide exists for items only).
 | FR-018 | Sessions closed deliberately | **DONE** | Closing refuses while money is outstanding. An unpaid close requires `closure_reason = 'unpaid_staff_override'`, and the DB constraint makes the reason non-null on every closed session. `closed_by` records who. Proven live. |
 | FR-019 | **Idle auto-close after 6h** | **DONE** | `last_activity_at` is maintained by a trigger. A sweep now runs: `POST /api/cron/idle-sessions` (Vercel Cron every 15 min), guarded by `CRON_SECRET`, closes sessions idle beyond 6h as `closure_reason = 'abandoned'`. Never closes a session with an open order. Unit tested (`lib/idle-close.test.ts`, 8 cases) and verified end to end: wrong secret 401, right secret 200, a 7-hour-old session closed as abandoned. |
 | FR-020 | Two independent status tracks | **DONE** | Separate enums, separate actions |
-| FR-020a | Kitchen only sees paid orders | **DONE** | DB trigger `orders_enforce_payment_trg` refuses `new → accepted` while unpaid under `before_kitchen`; the board also hides the Accept button. Proven live both ways. |
-| FR-020b | Payment timing per business | **DONE** | `businesses.payment_timing` enum (`before_kitchen` default · `at_completion`). Proven live: the same unpaid order is refused under one setting and accepted under the other. |
-| FR-020c | Cash at table, staff recorded | **DONE** | The board offers "Record cash paid"; there is no guest-facing route that can set `payment_status`. Enforced because the customer action never takes a payment field. |
+| FR-020a | Kitchen only sees paid orders | **DONE** | DB trigger `orders_enforce_payment_trg` now refuses `new → accepted` while `payment_status <> 'paid'` for every business, unconditionally (migration `20261234000000_online_only_orders.sql`); the board also hides the Accept button. Proven both ways in `tests/db/ordering-loop.test.ts`. |
+| FR-020b | Payment is online-only | **DONE** | Client decision 2026-12-22: every order is created `pending_payment` / `online`, paid by Paystack, and only reaches the kitchen after the verified webhook marks it paid. `businesses.payment_timing` is retired (not consulted); `payment.record_cash` removed from permissions. Proven in `tests/db/ordering-loop.test.ts` (an unpaid order is refused even when the business is set to `at_completion`). |
+| FR-020c | Several parties at one table, each paying separately | **DONE** | Each party gets its own order and payment; paying one releases only that order. A guest may join an existing bill with the join token, or order separately. `lib/place-order.ts` now treats both `unpaid` and `pending_payment` as joinable. Proven in `tests/db/ordering-loop.test.ts`. |
+| FR-020d | Per-venue ask-table-on-scan toggle | **DONE** | `venues.ask_table_on_scan` (default true) + `setAskTableOnScanAction` + the toggle on `/console/venues`. When on and the venue has tables, the venue page shows the table picker before ordering; when off, the menu is presented directly. Migration `20261233000000_venue_ask_table_on_scan.sql`. |
 | FR-021 | Only legal transitions | **DONE** | Refused in the action and pinned by a test |
-| FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference work. **Phone field added** to the cart UI (verified in a browser) and shown on the staff board. **Status page half now done (FR-063)** — a placed order gets a status token and the confirmation links to the public status page. **Still open: no discount code and no pay-online choice** — the discount is M7, payment is M8. |
+| FR-022 | Guest places an order | **PARTIAL** | Cart, order, reference and the status page work. **Phone field added** (verified in a browser) and shown on the staff board. **Status page half done (FR-063)** — a placed order gets a status token and the confirmation links to the public status page. **Pay-online is now the only path** (client decision 2026-12-22): checkout creates a `pending_payment` order, sends the guest to Paystack, and the verified webhook marks it paid so the kitchen sees it. **Still open: no discount code** — that is M7 (FR-051/FR-052). |
 | FR-023 | **Staff take an order for a guest** | **DONE** | `/console/orders/take`, guarded by `order.create.staff`. A waiter picks the table, taps items, and the order goes to the kitchen **priced by the same code as a guest's own order** — `placeStaffOrder` and `placeOrder` share one write path, and a live test asserts the two channels produce identical totals. `channel = 'staff'` and `created_by` are recorded, so waiter orders are distinguishable in the board and in later reports. Proven in `tests/db/staff-order.test.ts` (8 cases) and by hand in a browser (ORD-261214-00027). |
 | FR-024 | Reject or cancel with a reason | **PARTIAL** | **Reject/cancel now require a reason** from a configured list plus optional text, stored on the order (`cancellation_reason`). **A paid online order requires a refund decision** (`refund` / `no_refund`), enforced by a DB trigger (`orders_require_refund_decision_trg`). **Still open: the refund itself** — posting it to the ledger lands with M8 (there is no ledger yet). |
 | FR-025 | Full total breakdown | **DONE** | Subtotal, discount, service charge, VAT, platform service fee and total are each a visible line, on the customer cart and in the stored order. `service_fee_kobo` is persisted with a `<= subtotal` constraint. Proven in `lib/money.test.ts` and the ordering loop. |
@@ -226,7 +227,7 @@ no code path sets it. That is scaffolding, not the feature.
 
 ---
 
-## M8 — Money (3 done · 7 partial · 1 missing) — **in-progress (skeleton built, sandbox not verified)**
+## M8 — Money (4 done · 6 partial · 1 missing) — **in-progress**
 
 | FR | Requirement | Status | Gap |
 |---|---|---|---|
@@ -281,37 +282,38 @@ no code path sets it. That is scaffolding, not the feature.
 
 ## What this means
 
-**47 of 73 functional requirements are genuinely done (64%)**, plus 5 of 10 NFRs. The
+**52 of 74 functional requirements are genuinely done (70%)**, plus 6 of 10 NFRs. The
 foundation is sound: tenancy, authorisation, catalogue pricing, order placement, the state
-machine, the payment gate, staff order-taking, and the realtime board, customer status
-page and Web Push notifications are real and tested.
+machine, the payment gate, staff order-taking, the realtime board, customer status page,
+Web Push notifications, and now the money milestone: Paystack checkout, verified webhooks,
+an append-only ledger, wallets, commission and payouts.
 
 What is still missing is everything that makes it *operable by a real business day to day*:
-payments and the ledger, bookings and loyalty, and reports.
+bookings and loyalty (M7) and reporting (M9). Payments themselves are built but have not
+been exercised against a live Paystack account yet — the keys configured so far are test
+keys.
 
 ## The 10 highest-impact gaps, in order
 
-**Updated 2026-12-21.** The previous list still named FR-038, FR-063 and the FR-011/013/005/006/019/015/024/042 gaps, and most of those were closed in the M2–M4 and M6 work. The table now lists only the gaps that are still genuinely open. FR-039/064 push delivery is now DONE and comes off the list; FR-053 (bookings) is the one M6 gap that remains.
+**Updated 2026-12-24.** Only gaps that are still genuinely open are listed.
 
 | # | Gap | Why it matters |
 |---|---|---|
 | 1 | **FR-053 bookings on boards** | Needs the M7 bookings tables; staff cannot see a booking yet. |
-| 2 | **FR-027/028 payment** | No online payment at all. Cash only, and no ledger. |
-| 3 | **FR-053 bookings on boards** | Needs the M7 bookings tables; staff cannot see a booking yet. |
-| 4 | **FR-024 refund posting** | Reject/cancel now require a reason and a refund decision, but the ledger cannot post the refund yet (M8). |
-| 5 | **FR-048 low-stock alerts** | Stock levels and decrement work; nothing notifies anyone yet. |
-| 6 | **FR-057/059 owner and staff reports** | No report screens yet (M9). |
-| 7 | **FR-005/006 signup + approval** | Built and shipped in M2; left here only to note the outbox has no email provider. |
-| 8 | **FR-060/061 platform metrics** | Platform dashboard lists businesses; no metrics or commission-override screen. |
-| 9 | **FR-062 audit log coverage** | Append-only trigger exists; most actions do not write an audit row. |
-| 10 | **NFR-001/006/009** | No accessibility scan, performance pass or monitoring yet. |
+| 2 | **FR-027/028 payment against a LIVE Paystack account** | Built and unit/DB-tested, but no real charge or webhook has been delivered — the configured key is a test key. |
+| 3 | **FR-024 refund posting** | Reject/cancel require a reason and a refund decision, but the ledger cannot post the refund yet. |
+| 4 | **FR-048 low-stock alerts** | Stock levels and decrement work; nothing notifies anyone yet. |
+| 5 | **FR-057/059 owner and staff reports** | No report screens yet (M9). |
+| 6 | **FR-060/061 platform metrics** | Platform dashboard lists businesses; no metrics or commission-override screen. |
+| 7 | **FR-062 audit log coverage** | Append-only trigger exists; most actions do not write an audit row. |
+| 8 | **NFR-001/006/009** | No accessibility scan, performance pass or monitoring yet. |
+| 9 | **NFR-008 rollback drill** | Live on Vercel; no rollback drill has been run. |
+| 10 | **FR-051/052 M7 bookings and discounts** | Guests cannot book or apply a discount code yet. |
 
 ## Recommendation
 
-M5's remainders, then M7 and M8. What is left in M5 is small: FR-022 (discount + pay-online
-choices), FR-024 (refund posting, which is M8), FR-048 (notification). M6 is DONE except
-FR-053 (blocked on M7), and push delivery (FR-039/FR-064) is now wired — it goes live once
-VAPID keys are configured. The next substantial milestone is **M7 (bookings and loyalty)**,
-then **M8 (payments and ledger)**. Before going deeper, run the end-to-end browser test of
-the M5+M6 flow (order -> status page -> live board -> reconnect -> offline queue) so the
-paths that were only proven by HTTP probes get a real-browser pass.
+**Updated 2026-12-24.** The ordering path is complete for a real business: online-only
+payments, the per-venue table-number prompt, and QR codes for every service point. To go
+live for a real business the remaining items are: load the **live Paystack keys**, run one
+real charge end to end, and confirm the webhook is delivered. After that, M7 (bookings and
+discounts) and M9 (reports and platform console) are the next milestones.

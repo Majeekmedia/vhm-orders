@@ -64,14 +64,6 @@ export interface PlaceOrderRequest {
    * which is the separate-party case.
    */
   readonly joinGuestToken?: string | null;
-  /**
-   * FR-022 / FR-027: whether the guest chose to pay online before the kitchen starts.
-   *
-   * When `online`, the order is created as `pending_payment` with a `payments` row so
-   * the verified Paystack webhook can confirm it. Defaults to `cash` (pay at counter),
-   * which is what the board has always done.
-   */
-  readonly paymentChoice?: 'online' | 'cash';
 }
 
 export type PlaceOrderOutcome =
@@ -207,7 +199,6 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
     ...(request.notes !== undefined ? { notes: request.notes } : {}),
     ...(request.idempotencyKey !== undefined ? { idempotencyKey: request.idempotencyKey } : {}),
     ...(request.joinGuestToken !== undefined ? { joinGuestToken: request.joinGuestToken } : {}),
-    ...(request.paymentChoice !== undefined ? { paymentChoice: request.paymentChoice } : {}),
   });
 }
 
@@ -372,8 +363,6 @@ interface WriteOrderArgs {
   readonly joinGuestToken?: string | null;
   /** Set when a staff member takes the order, for the audit trail (FR-023). */
   readonly createdBy?: string | null;
-  /** FR-027: 'online' creates a pending_payment order + payments row for Paystack. */
-  readonly paymentChoice?: 'online' | 'cash';
 }
 
 async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
@@ -391,7 +380,6 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
     idempotencyKey,
     joinGuestToken,
     createdBy,
-    paymentChoice,
   } = args;
 
   // ── Find or open the session ─────────────────────────────────────────────
@@ -537,7 +525,9 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
      */
     const joinable =
       target !== null &&
-      target.payment_status === 'unpaid' &&
+      /* Client decision 2026-12-22: online orders start as pending_payment; a bill not yet
+       * paid is still joinable. `unpaid` is kept for any legacy row. */
+      (target.payment_status === 'unpaid' || target.payment_status === 'pending_payment') &&
       ['new', 'accepted', 'preparing'].includes(target.fulfilment_status) &&
       target.service_point_id === servicePointId;
 
@@ -708,13 +698,13 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
   const statusToken = generateStatusToken();
 
   /*
-   * FR-027: paying online puts the order in `pending_payment` with method `online`
-   * immediately. The order stays unconfirmed until the verified Paystack webhook
-   * arrives. A cash order keeps the existing `unpaid` / null-method state.
+   * Client decision 2026-12-22: **every order is paid online before it reaches the
+   * kitchen.** There is no cash path — an order is created `pending_payment` with
+   * method `online`, and the verified Paystack webhook is what moves it to `paid`.
+   * Until then it is not kitchen work.
    */
-  const payingOnline = paymentChoice === 'online';
-  const initialPaymentStatus = payingOnline ? 'pending_payment' : 'unpaid';
-  const initialPaymentMethod = payingOnline ? 'online' : null;
+  const initialPaymentStatus = 'pending_payment';
+  const initialPaymentMethod = 'online';
 
   const { data: order, error: orderError } = await supabase
     .from('orders')
@@ -847,11 +837,12 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
   }
 
   // ── Online payment (FR-027) ──────────────────────────────────────────────
-  // A payments row is created with a deterministic reference, then Paystack is
-  // initialised. If initialisation fails the order still exists as pending_payment
-  // and the guest can retry from the status page — no money has moved yet.
+  // Every order is paid online before the kitchen sees it (client decision
+  // 2026-12-22). A payments row is created with a deterministic reference, then
+  // Paystack is initialised. If initialisation fails the order still exists as
+  // pending_payment and the guest can retry — no money has moved yet.
   let paymentUrl: string | undefined;
-  if (payingOnline) {
+  {
     const reference = paystackReferenceForOrder(order.id);
     const { error: payError } = await supabase.from('payments').insert({
       business_id: business.id,
@@ -895,7 +886,7 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
     guestToken,
     statusToken,
     joined: false,
-    ...(payingOnline ? { paymentStatus: 'pending_payment' } : {}),
+    paymentStatus: 'pending_payment',
     ...(paymentUrl !== undefined ? { paymentUrl } : {}),
   };
 }

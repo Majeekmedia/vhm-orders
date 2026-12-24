@@ -133,3 +133,48 @@ passed: 8 · failed: 0 · blocked: 0
 
 (passed = typecheck, 699 unit tests, 6 DB tests, build — the verification steps that
 ran. AC-001 sandbox payment is **blocked on Paystack keys**, not failed.)
+
+## Client decision 2026-12-22 - online-only ordering (ordering path, not M8 money)
+
+The client settled the ordering model in this session:
+
+> "cash orders shouldnt even be processed via the platform. we want the platform to only
+> process orders paid for by customers first before they even get their order."
+
+The flow, in the client's words: the customer scans the QR, sees the menu items (with a
+popup asking table number if table numbers exist for the venue - an option the owner can
+enable or disable per venue in venue settings), selects items, checks out and pays via
+Paystack. On payment approval, the staff assigned to the venue get the order and process
+and serve the customer, then mark the order delivered/completed.
+
+What changed (migrations `20261233000000_venue_ask_table_on_scan.sql` and
+`20261234000000_online_only_orders.sql`, both applied with a backup taken first):
+
+- Every order is created `payment_status = 'pending_payment'`, `payment_method = 'online'`
+  (`lib/place-order.ts`). The "How would you like to pay?" choice is gone from the cart.
+- The kitchen gate trigger now refuses `new -> accepted` while `payment_status <> 'paid'`
+  unconditionally; `businesses.payment_timing` is retired (forced to `before_kitchen`,
+  not consulted).
+- `payment.record_cash` is removed from the permission set, the Manager and Cashier presets,
+  the roles UI, and the offline queue. The board no longer offers "Record cash paid"; unpaid
+  orders sit in a read-only "Waiting for online payment" list.
+- `venues.ask_table_on_scan` (default true) with a toggle on `/console/venues` (Venue
+  settings). When on and the venue has tables, the venue page shows the table picker before
+  the menu; when off, the menu is presented directly.
+
+Verification run 2026-12-24:
+
+- `npm run typecheck` - clean
+- `npm run test` - 41 files, 706 unit tests passed
+- `npm run test:db -- tests/db/ordering-loop.test.ts` - 23 passed (updated 2 assertions
+  for `pending_payment`; inverted the `at_completion` test to assert the gate holds)
+- `npm run test:db -- tests/db/staff-order.test.ts tests/db/m8-money.test.ts` - 14 passed
+- `npm run build:only` - succeeded
+- `node scripts/count-gap-audit.mjs` + `tests/unit/gap-audit.test.ts` - 7 passed
+
+Evidence tally for this change:
+
+```
+passed: 5 - failed: 0 - blocked: 0
+```
+

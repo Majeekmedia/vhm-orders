@@ -33,6 +33,8 @@ interface VenueRow {
   cover_image_url: string | null;
   /** FR-008: optional per-venue theme override; may carry menuLayout. */
   theme_override: Record<string, unknown> | null;
+  /** Client decision 2026-12-22: ask "which table?" on the venue page. */
+  ask_table_on_scan: boolean;
 }
 
 interface PointRow {
@@ -57,7 +59,7 @@ export default async function VenuesPage() {
   const [{ data: venueRows }, { data: pointRows }, { data: brandingRow }] = await Promise.all([
     supabase
       .from('venues')
-      .select('id, name, kind, is_active, sort_order, slug, description, cover_image_url, theme_override')
+      .select('id, name, kind, is_active, sort_order, slug, description, cover_image_url, theme_override, ask_table_on_scan')
       .eq('business_id', business.id)
       .order('sort_order')
       .returns<VenueRow[]>(),
@@ -109,6 +111,7 @@ export default async function VenuesPage() {
     layoutOverride: (row.theme_override?.['menuLayout'] as MenuLayout | undefined) ?? null,
     /** The layout customers actually see for this venue. */
     effectiveLayout: resolveMenuLayout(businessLayout, row.theme_override),
+    askTableOnScan: row.ask_table_on_scan !== false,
     points: pointsByVenue.get(row.id) ?? [],
   }));
 

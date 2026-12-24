@@ -68,7 +68,6 @@ export default async function OrdersPage() {
       <LiveOrderBoard
         initial={data}
         can={{
-          recordCash: allows(actor, 'payment.record_cash'),
           closeSession: allows(actor, 'session.close'),
           takeOrder: allows(actor, 'order.create.staff'),
         }}

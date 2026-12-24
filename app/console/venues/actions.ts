@@ -296,6 +296,57 @@ export async function setVenueLayoutAction(
 }
 
 /**
+ * Toggle "ask the guest which table they are at" for a venue (client decision
+ * 2026-12-22): when on, the venue page asks the guest to pick a table before ordering.
+ */
+export async function setAskTableOnScanAction(
+  _previous: VenueActionState,
+  formData: FormData,
+): Promise<VenueActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const venueId = String(formData.get('venueId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(venueId)) {
+    return { status: 'error', message: 'Unknown venue.', fieldErrors: {} };
+  }
+
+  const ask = String(formData.get('askTableOnScan') ?? '') === 'true';
+
+  const supabase = getServiceClient();
+  const { data: venue } = await supabase
+    .from('venues')
+    .select('id, name')
+    .eq('id', venueId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (!venue) {
+    return { status: 'error', message: 'That venue does not exist.', fieldErrors: {} };
+  }
+
+  const { error } = await supabase
+    .from('venues')
+    .update({ ask_table_on_scan: ask })
+    .eq('id', venue.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[venues] ask_table_on_scan failed', { code: error.code });
+    return { status: 'error', message: 'Could not save the setting. Please try again.', fieldErrors: {} };
+  }
+
+  revalidatePath('/console/venues');
+  return {
+    status: 'saved',
+    message: ask
+      ? `${venue.name} will ask guests which table they are at.`
+      : `${venue.name} will not ask for a table number.`,
+    fieldErrors: {},
+  };
+}
+
+/**
  * Activate or deactivate a service point (FR-016).
  *
  * A POST form, not a link: activating a table lets a customer order, which is not

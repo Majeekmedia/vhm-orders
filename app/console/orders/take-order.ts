@@ -133,7 +133,7 @@ export async function takeOrderAction(
     status: 'ok',
     message: outcome.duplicate
       ? `${outcome.reference} was already taken — here is the same reference.`
-      : `${outcome.reference} sent to the kitchen.`,
+      : `${outcome.reference} created. The guest pays online and the kitchen accepts once payment is confirmed.`,
     errors: [],
     reference: outcome.reference,
     totalFormatted: outcome.totalFormatted,

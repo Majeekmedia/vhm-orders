@@ -95,8 +95,8 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
   {
     key: 'money',
     label: 'Money',
-    description: 'Cash handling, refunds, the wallet and payouts.',
-    permissions: ['payment.record_cash', 'payment.refund', 'wallet.view', 'payout.request'],
+    description: 'Refunds, the wallet and payouts.',
+    permissions: ['payment.refund', 'wallet.view', 'payout.request'],
   },
   {
     key: 'bookings',

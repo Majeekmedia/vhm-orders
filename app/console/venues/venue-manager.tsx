@@ -19,6 +19,7 @@ import {
   createServicePointAction,
   createVenueAction,
   regenerateQrAction,
+  setAskTableOnScanAction,
   setVenueLayoutAction,
   toggleServicePointAction,
 } from './actions';
@@ -47,6 +48,8 @@ export interface VenueView {
   readonly layoutOverride: MenuLayout | null;
   /** FR-008: the layout customers see here (override or the business's choice). */
   readonly effectiveLayout: MenuLayout;
+  /** Client decision 2026-12-22: ask guests which table they are at before ordering. */
+  readonly askTableOnScan: boolean;
   readonly points: readonly ServicePointView[];
 }
 
@@ -133,6 +136,53 @@ function VenueLayoutControl({ venue }: { venue: VenueView }) {
         ))}
       </select>
       {pending && <span style={{ fontSize: '0.6875rem', color: '#64748b' }}>saving…</span>}
+      {state.message !== null && (
+        <span
+          role="status"
+          style={{
+            fontSize: '0.6875rem',
+            color: state.status === 'error' ? '#991b1b' : '#166534',
+            maxWidth: '12rem',
+          }}
+        >
+          {state.message}
+        </span>
+      )}
+    </form>
+  );
+}
+
+/**
+ * Ask-the-guest-for-a-table toggle (client decision 2026-12-22).
+ *
+ * When on, the venue page asks the guest which table they are at before they order.
+ * Its own form so its status message is not confused with the layout control's.
+ */
+function AskTableControl({ venue }: { venue: VenueView }) {
+  const [state, action, pending] = useActionState(setAskTableOnScanAction, initialVenueState);
+
+  return (
+    <form action={action} style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+      <input type="hidden" name="venueId" value={venue.id} />
+      <input type="hidden" name="askTableOnScan" value={venue.askTableOnScan ? 'false' : 'true'} />
+      <button
+        type="submit"
+        disabled={pending}
+        title="Ask guests to pick their table when they open this venue's page."
+        style={{
+          padding: '0.25rem 0.5rem',
+          border: '1px solid #cbd5e1',
+          borderRadius: 5,
+          fontSize: '0.6875rem',
+          fontWeight: 600,
+          background: venue.askTableOnScan ? '#0f172a' : '#fff',
+          color: venue.askTableOnScan ? '#fff' : '#0f172a',
+          cursor: pending ? 'not-allowed' : 'pointer',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {pending ? '…' : venue.askTableOnScan ? 'Ask table: ON' : 'Ask table: OFF'}
+      </button>
       {state.message !== null && (
         <span
           role="status"
@@ -239,6 +289,7 @@ function VenueCard({ venue }: { venue: VenueView }) {
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <VenueLayoutControl venue={venue} />
+          <AskTableControl venue={venue} />
           <button type="button" onClick={() => setAdding((value) => !value)} style={secondaryButtonStyle}>
             {adding ? 'Cancel' : 'Add table / room'}
           </button>

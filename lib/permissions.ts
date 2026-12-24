@@ -35,7 +35,6 @@ export const PERMISSIONS = {
   'order.create.staff': 'Take an order on behalf of a guest',
 
   // Money
-  'payment.record_cash': 'Record that a bill was paid in cash',
   'payment.refund': 'Issue a refund',
   'wallet.view': 'See the business wallet balance and statement',
   'payout.request': 'Request a payout to the business bank account',
@@ -92,7 +91,7 @@ export const PRESET_ROLES: readonly PresetRole[] = [
       'service_point.activate', 'menu.read', 'menu.edit',
       'order.read.all', 'order.accept', 'order.reject', 'order.prepare',
       'order.ready', 'order.serve', 'order.cancel', 'order.create.staff',
-      'payment.record_cash', 'payment.refund', 'session.open', 'session.close',
+      'payment.refund', 'session.open', 'session.close',
       'booking.read', 'booking.manage', 'staff.manage', 'task.assign',
       'task.complete', 'checklist.manage', 'stock.read', 'stock.adjust',
       'report.sales', 'report.staff', 'customer.read', 'discount.manage',
@@ -116,9 +115,9 @@ export const PRESET_ROLES: readonly PresetRole[] = [
   },
   {
     name: 'Cashier',
-    description: 'Closes bills and takes cash; cannot edit the menu or staff',
+    description: 'Closes bills and takes payment; cannot edit the menu or staff',
     permissions: [
-      'menu.read', 'order.read.venue', 'order.serve', 'payment.record_cash',
+      'menu.read', 'order.read.venue', 'order.serve',
       'session.close', 'report.sales', 'task.complete',
     ],
   },

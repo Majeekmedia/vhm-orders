@@ -521,7 +521,6 @@ const DESCRIPTION_BY_PERMISSION: Record<string, string> = {
   'order.serve': 'Mark items as served',
   'order.cancel': 'Cancel an accepted or preparing order',
   'order.create.staff': 'Take an order on behalf of a guest',
-  'payment.record_cash': 'Record that a bill was paid in cash',
   'payment.refund': 'Issue a refund',
   'wallet.view': 'See the business wallet balance and statement',
   'payout.request': 'Request a payout to the business bank account',

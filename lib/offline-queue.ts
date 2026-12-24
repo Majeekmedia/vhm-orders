@@ -22,8 +22,7 @@ export type QueuedActionName =
   | 'ready'
   | 'serve'
   | 'complete'
-  | 'cancel'
-  | 'record_cash';
+  | 'cancel';
 
 export interface QueuedAction {
   /** Stable id used to avoid sending the same entry twice. */
@@ -56,7 +55,6 @@ const ACTION_LABELS: Record<QueuedActionName, string> = {
   serve: 'Served',
   complete: 'Complete',
   cancel: 'Cancel',
-  record_cash: 'Record cash',
 };
 
 export function actionLabel(action: QueuedActionName): string {

@@ -75,9 +75,6 @@ export async function placeOrderAction(
    * explicitly given it. Absent means "order separately", which is the default.
    */
   const joinGuestToken = String(formData.get('joinGuestToken') ?? '').trim();
-  /* FR-027: 'online' pays through Paystack; absent/anything else is pay-at-counter. */
-  const rawPaymentChoice = String(formData.get('paymentChoice') ?? '').trim();
-  const paymentChoice: 'online' | 'cash' = rawPaymentChoice === 'online' ? 'online' : 'cash';
 
   if (slug === '' || token === '') {
     return { ...initialCheckoutState, status: 'error', errors: ['That QR code is not valid.'] };
@@ -134,7 +131,6 @@ export async function placeOrderAction(
     ...(notes !== '' ? { notes } : {}),
     ...(idempotencyKey !== '' ? { idempotencyKey } : {}),
     ...(joinGuestToken !== '' ? { joinGuestToken } : {}),
-    ...(paymentChoice === 'online' ? { paymentChoice: 'online' as const } : {}),
   });
 
   if (!outcome.ok) {

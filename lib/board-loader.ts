@@ -27,7 +27,6 @@ export interface BoardData {
   readonly staffing: readonly BoardStaffing[];
   /** FR-039: stations a staff member may pin phone alerts to. */
   readonly stations: readonly BoardStation[];
-  readonly paymentTiming: 'before_kitchen' | 'at_completion';
 }
 
 interface OrderRow {
@@ -73,14 +72,6 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
   if (!canRead) return null;
 
   const supabase = getServiceClient();
-
-  const { data: businessRow } = await supabase
-    .from('businesses')
-    .select('payment_timing')
-    .eq('id', business.id)
-    .maybeSingle<{ payment_timing: 'before_kitchen' | 'at_completion' }>();
-
-  const paymentTiming = businessRow?.payment_timing ?? 'before_kitchen';
 
   // FR-042: limit to the actor's venues unless the role is business-wide.
   const venueFilter = venueFilterFor(orderScopeFor(actor));
@@ -238,5 +229,5 @@ export async function loadBoard(context: ConsoleContext): Promise<BoardData | nu
     };
   });
 
-  return { orders, sessions, staffing, stations: (stationRows ?? []).map((row) => ({ id: row.id, name: row.name })), paymentTiming };
+  return { orders, sessions, staffing, stations: (stationRows ?? []).map((row) => ({ id: row.id, name: row.name })) };
 }

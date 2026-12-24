@@ -225,7 +225,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
 
     const { data: order } = await admin
       .from('orders')
-      .select('id, reference, subtotal_kobo, service_fee_kobo, total_kobo, commissionable_kobo, fulfilment_status, payment_status, customer_name')
+      .select('id, reference, subtotal_kobo, service_fee_kobo, total_kobo, commissionable_kobo, fulfilment_status, payment_status, payment_method, customer_name')
       .eq('id', outcome.orderId)
       .single<{
         id: string;
@@ -236,6 +236,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
         commissionable_kobo: number;
         fulfilment_status: string;
         payment_status: string;
+        payment_method: string;
         customer_name: string;
       }>();
 
@@ -250,8 +251,10 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
      */
     expect(order!.commissionable_kobo).toBe(1_250_000);
     expect(order!.fulfilment_status).toBe('new');
-    // New customer orders are unpaid until payment happens (M8).
-    expect(order!.payment_status).toBe('unpaid');
+    // Client decision 2026-12-22: every order is paid online first — it starts as
+    // pending_payment with method online, and the verified webhook marks it paid.
+    expect(order!.payment_status).toBe('pending_payment');
+    expect(order!.payment_method).toBe('online');
     expect(order!.customer_name).toBe('Ada');
     expect(order!.reference).toMatch(/^ORD-\d{6}-\d{5}$/);
   });
@@ -394,14 +397,13 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const orderId = createdOrderIds[0]!;
 
     /*
-     * Record payment first: the kitchen gate (D1) refuses `new → accepted` while unpaid, and
-     * this test is about the audit trail rather than about the gate. Setting payment_status
-     * here is what the board's "Record cash paid" does — `payment_method` is required by a
-     * check constraint once the order leaves `unpaid`.
+     * Mark the order paid first: the kitchen gate refuses `new -> accepted` while unpaid,
+     * and this test is about the audit trail rather than about the gate. This is the state
+     * the verified Paystack webhook leaves behind (online-only, client decision 2026-12-22).
      */
     await admin
       .from('orders')
-      .update({ payment_status: 'paid', payment_method: 'cash' })
+      .update({ payment_status: 'paid', payment_method: 'online' })
       .eq('id', orderId);
 
     // Simulate what the board action does, then assert the audit row exists.
@@ -497,11 +499,12 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     if (!outcome.ok) return;
     createdOrderIds.push(outcome.orderId);
 
-    // Record payment the way the board does — `payment_method` is required by a check
-    // constraint the moment an order leaves `unpaid`.
+    // Mark it paid the way the verified webhook does (online-only, 2026-12-22) -
+    // `payment_method` is required by a check constraint the moment an order leaves
+    // `unpaid`/`pending_payment`.
     await admin
       .from('orders')
-      .update({ payment_status: 'paid', payment_method: 'cash' })
+      .update({ payment_status: 'paid', payment_method: 'online' })
       .eq('id', outcome.orderId);
 
     const { error } = await admin
@@ -512,7 +515,12 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     expect(error, 'a paid order must be acceptable').toBeNull();
   });
 
-  it('a business may switch to serving before payment', async () => {
+  /*
+   * Client decision 2026-12-22: the platform only processes orders the customer has
+   * paid for online. `payment_timing` is retired — setting a business back to
+   * `at_completion` must NOT open a pay-later path into the kitchen.
+   */
+  it('a business cannot switch to serving before payment (payment_timing is retired)', async () => {
     const outcome = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
@@ -534,9 +542,10 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
         .update({ fulfilment_status: 'accepted' })
         .eq('id', outcome.orderId);
 
-      expect(error, 'at_completion must allow an unpaid order into the kitchen').toBeNull();
+      expect(error, 'the kitchen must not accept an unpaid order even on at_completion').not.toBeNull();
+      expect(error!.message).toContain('has not been paid');
     } finally {
-      // Restore the demo tenant to the safe default no matter how the assertion went.
+      // Restore the demo tenant to the canonical value no matter how the assertion went.
       await admin
         .from('businesses')
         .update({ payment_timing: 'before_kitchen' })
@@ -662,7 +671,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
 
     await admin
       .from('orders')
-      .update({ payment_status: 'paid', payment_method: 'cash' })
+      .update({ payment_status: 'paid', payment_method: 'online' })
       .eq('id', first.orderId);
 
     const attempt = await placeOrder({

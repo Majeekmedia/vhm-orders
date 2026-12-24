@@ -234,8 +234,9 @@ describeIfConfigured('M5 remainder — staff take an order (FR-023)', () => {
     expect(order!.customer_name).toBe('Walk-in');
     // The guest count is folded into the note rather than given a column nobody reads.
     expect(order!.notes).toContain('2 guest(s)');
-    // It starts unpaid and new, exactly like a guest's order: taking it is not paying it.
-    expect(order!.payment_status).toBe('unpaid');
+    // It starts awaiting online payment and new, exactly like a guest's order:
+    // taking it is not paying it (client decision 2026-12-22 — online-only orders).
+    expect(order!.payment_status).toBe('pending_payment');
     expect(order!.fulfilment_status).toBe('new');
   });
 

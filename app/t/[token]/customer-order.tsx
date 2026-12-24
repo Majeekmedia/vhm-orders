@@ -2556,41 +2556,24 @@ function BasketSheet({
           </div>
 
           {/*
-            FR-022 / FR-027: pay online now, or pay at the counter. Default is pay at
-            the counter (the board's existing behaviour); choosing online sends the guest
-            to Paystack and the order stays pending until the verified webhook confirms.
+            Client decision 2026-12-22: pay online, always. There is no cash path —
+            every order is paid through Paystack before the kitchen sees it. The order is
+            created as pending_payment and the verified webhook confirms it.
           */}
-          <fieldset
+          <p
             style={{
               margin: 0,
-              padding: 0,
-              border: 'none',
-              display: 'grid',
-              gap: '0.375rem',
+              padding: '0.625rem 0.75rem',
+              background: 'var(--sf-canvas)',
+              border: '1px solid var(--sf-border)',
+              borderRadius: '0.625rem',
+              fontSize: '0.8125rem',
+              color: 'var(--sf-text)',
             }}
           >
-            <legend style={{ fontSize: '0.8125rem', fontWeight: 700, marginBottom: '0.25rem' }}>
-              How would you like to pay?
-            </legend>
-            <label style={payOptionStyle}>
-              <input type="radio" name="paymentChoice" value="cash" defaultChecked />
-              <span>
-                Pay at the counter
-                <span style={{ display: 'block', color: 'var(--sf-text-muted)', fontSize: '0.75rem' }}>
-                  A member of staff takes payment when you finish.
-                </span>
-              </span>
-            </label>
-            <label style={payOptionStyle}>
-              <input type="radio" name="paymentChoice" value="online" />
-              <span>
-                Pay online now
-                <span style={{ display: 'block', color: 'var(--sf-text-muted)', fontSize: '0.75rem' }}>
-                  You will be taken to a secure Paystack page to pay.
-                </span>
-              </span>
-            </label>
-          </fieldset>
+            <strong>You will pay online</strong> through a secure Paystack page after
+            confirming. Your order goes to the kitchen once payment is confirmed.
+          </p>
 
           <button
             type="submit"
@@ -2609,7 +2592,7 @@ function BasketSheet({
               fontFamily: 'inherit',
             }}
           >
-            {pending ? 'Placing...' : `Place order - ${formatNaira(displayTotalKobo)}`}
+            {pending ? 'Placing...' : `Pay ${formatNaira(displayTotalKobo)}`}
           </button>
         </form>
       </div>
@@ -2636,19 +2619,6 @@ const fieldStyle: React.CSSProperties = {
   fontFamily: 'inherit',
   background: 'var(--sf-canvas)',
   color: 'var(--sf-text)',
-};
-
-/** One radio option in the pay-online / pay-at-counter choice. */
-const payOptionStyle: React.CSSProperties = {
-  display: 'flex',
-  gap: '0.5rem',
-  alignItems: 'flex-start',
-  padding: '0.625rem 0.75rem',
-  background: 'var(--sf-canvas)',
-  border: '1px solid var(--sf-border)',
-  borderRadius: '0.625rem',
-  fontSize: '0.8125rem',
-  cursor: 'pointer',
 };
 
 const stepperStyle: React.CSSProperties = {
