@@ -31,6 +31,8 @@ export interface BottomNavItem {
   readonly label: string;
   /** Which icon to draw. */
   readonly icon: 'orders' | 'take' | 'tasks' | 'console' | 'menu' | 'venues';
+  /** Optional count badge, e.g. open task notices on the Tasks tab. */
+  readonly badge?: number;
 }
 
 const CSS = `
@@ -88,7 +90,25 @@ export function ConsoleBottomNav({ items }: { items: readonly BottomNavItem[] })
               }}
             >
               <Icon name={item.icon} />
-              <span>{item.label}</span>
+              <span>
+                {item.label}
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      marginLeft: '0.25rem',
+                      padding: '0 0.3rem',
+                      background: 'var(--color-gold)',
+                      color: 'var(--color-primary)',
+                      borderRadius: 'var(--radius-full)',
+                      fontSize: '0.625rem',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {item.badge > 9 ? '9+' : item.badge}
+                  </span>
+                )}
+              </span>
             </Link>
           );
         })}

@@ -124,7 +124,7 @@ function ChecklistCard({ checklist }: { checklist: ChecklistView }) {
             <li key={item.id} style={{ marginBottom: '0.375rem' }}>
               <span style={{ fontWeight: 600 }}>{item.title}</span>
               {item.instructions !== null && (
-                <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>{item.instructions}</span>
+                <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--color-text-subtle)', whiteSpace: 'pre-wrap' }}>{item.instructions}</span>
               )}
             </li>
           ))}
@@ -150,7 +150,13 @@ function AddItemForm({ checklistId }: { checklistId: string }) {
       </label>
       <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
         Instructions (optional)
-        <input name="instructions" placeholder="Use the blue cloth only" style={inputStyle} />
+        <textarea
+          name="instructions"
+          rows={4}
+          maxLength={1000}
+          placeholder="Use the blue cloth only"
+          style={{ ...inputStyle, minHeight: '6rem', resize: 'vertical', lineHeight: 1.5 }}
+        />
       </label>
       {state.message !== null && (
         <p role="status" style={{ margin: 0, fontSize: '0.75rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}>

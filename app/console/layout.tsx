@@ -24,7 +24,9 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getConsoleContext } from '@/lib/console-context';
 import { canOpenConsolePage } from '@/lib/console-links';
+import { loadNotices } from '@/lib/notices-loader';
 import { ConsoleBottomNav, type BottomNavItem } from './bottom-nav';
+import { ConsoleBell } from './console-bell';
 
 export const metadata = {
   robots: { index: false, follow: false },
@@ -51,6 +53,15 @@ function bottomNavFor(actor: Parameters<typeof canOpenConsolePage>[0]): BottomNa
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
   const context = await getConsoleContext();
   const navItems = context ? bottomNavFor(context.actor) : [];
+  /*
+   * Open-task notices for the header bell. Only loaded when the context exists (a
+   * signed-out request has nothing to count). The payload is handed to the client
+   * component as the first render, then it polls the same loader.
+   */
+  const notices = context ? await loadNotices(context) : { count: 0, notices: [] };
+  const navWithBadges = navItems.map((item) =>
+    item.href === '/console/tasks' && notices.count > 0 ? { ...item, badge: notices.count } : item,
+  );
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -131,7 +142,9 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
             </span>
           </Link>
 
-          <form action="/logout" method="post">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+            {context !== null && <ConsoleBell initial={notices} />}
+            <form action="/logout" method="post">
             <button
               type="submit"
               className="focus-ring"
@@ -150,6 +163,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
               Sign out
             </button>
           </form>
+          </div>
         </div>
       </header>
 
@@ -167,7 +181,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
       </main>
 
       {/* Mobile-only bottom tab bar. Empty when signed out (no actor to gate on). */}
-      <ConsoleBottomNav items={navItems} />
+      <ConsoleBottomNav items={navWithBadges} />
     </div>
   );
 }

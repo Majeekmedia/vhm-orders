@@ -142,3 +142,24 @@ New admin account created for the onboarding test: **order@vhm.ng** granted
 platform admin (user 54f00f2c-6d7d-4b03-92f4-74a297090623) via
 `scripts/create-platform-admin.mjs`; password set by the user after a
 `/forgot-password` reset (the app's own SMTP delivered it - confirmed by the user).
+## Staff processing the order (not the owner) - browser test 2026-12-24 (late)
+
+Owner asked to redo the order-processing test as STAFF, because real businesses have staff working orders, not owners. Two gaps were found before signing in:
+
+1. **The Waiter had no venue assignment** (`member_venues` empty), so their board would have been empty. Fixed in the console (Staff -> Majeek Staff -> Main Restaurant -> Save venues -> 'Assigned to 1 venue(s).').
+2. **The Waiter role lacks `order.prepare` and `order.ready`** (only accept + serve). Granted as per-person overrides via Staff -> Permissions (saved 2 changes, shown as 'order.prepare(added)' / 'order.ready(added)'), leaving the Waiter role itself untouched.
+
+Then signed in AS the staff account (majeek01@gmail.com):
+
+- Nav correctly shows only Orders / Take / Tasks / Console (no Menu, Venues, Staff).
+- Fresh paid guest order ORD-261224-00190 (Jollof Rice, 5050) was on the board.
+- Staff: Accept -> Start preparing -> Mark ready -> Served, all four buttons worked.
+- `order_status_events`: accepted/preparing/ready/served all recorded with actor 7960cc6d... = majeek01@gmail.com.
+- Guest status page then showed all 5 steps ticked and 'Served'.
+
+Task delegation (owner -> staff):
+
+- Owner (chriswilson7850@gmail.com) on /console/tasks assigned 'Restock the wine fridge' to Majeek Staff -> 'Task assigned.'
+- `tasks` row: assigned_to 7960cc6d..., created_by b1894916... (owner), status open.
+- Completing it as the staff member is the remaining check.
+

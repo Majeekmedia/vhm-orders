@@ -1315,6 +1315,7 @@ written down.
 | D14 | **Staff are assigned to a station, so orders reach the right person.** A bartender is assigned to the Bar station and a cook to the Kitchen station; the board shows each person only their station's tickets. The owner adds/renames/removes stations and assigns staff on a Stations screen. | 2026-12-24 | FR-042a |
 | D15 | **Per-person permission overrides on top of the role.** The role is the base; the owner can add or remove individual permissions for ONE staff member at any time without affecting others on the same role. The owner always holds every permission and cannot be limited. | 2026-12-24 | FR-041 |
 | D16 | **Signup asks which venue types the business has.** Checkboxes for restaurant, bar, basketball court and hotel; a compound business ticks every kind it runs, so the platform knows which venue kinds and permissions to set up. | 2026-12-24 | FR-005 |
+| D17 | **Guests do not get an account; guest order history is per device.** The browser keeps the order status tokens it has seen and a "Your orders" screen lists them. The guest can clear that history at will, and it expires 6 hours after each order was placed (the lifetime is stated on the screen). Signed-in customers keep their history permanently. See `docs/guest-order-history.md`. **Note:** customer signup/login does not exist yet - the "signed-in customer" half of this decision is unspecced work, not existing behaviour. | 2026-12-24 | new FR (to be specced) |
 
 ## Risks
 

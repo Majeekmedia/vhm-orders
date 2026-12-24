@@ -163,7 +163,7 @@ function ChecklistTaskRow({ item, currentUserId }: { item: TaskItemView; current
             {item.title}
           </p>
           {item.instructions !== null && (
-            <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>{item.instructions}</p>
+            <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)', whiteSpace: 'pre-wrap' }}>{item.instructions}</p>
           )}
           {item.done && item.staffName !== null && (
             <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
@@ -204,7 +204,7 @@ function OneOffTaskRow({ task }: { task: OneOffTaskView }) {
           {task.title}
         </p>
         {task.instructions !== null && (
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>{task.instructions}</p>
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)', whiteSpace: 'pre-wrap' }}>{task.instructions}</p>
         )}
         {task.dueAt !== null && (
           <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
@@ -254,7 +254,16 @@ function AssignTaskForm({ staff }: { staff: readonly StaffOption[] }) {
       </label>
       <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
         Instructions (optional)
-        <input name="instructions" style={inputStyle} />
+        <textarea
+          name="instructions"
+          rows={5}
+          maxLength={1000}
+          placeholder="In your own words - step by step if it helps"
+          style={{ ...inputStyle, minHeight: '8rem', resize: 'vertical', lineHeight: 1.5 }}
+        />
+        <span style={{ fontWeight: 400, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+          1000 characters maximum. Line breaks are kept.
+        </span>
       </label>
       <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
         Assign to
