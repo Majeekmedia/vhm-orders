@@ -178,15 +178,15 @@ export default async function StaffPage() {
         padding: '2rem',
         maxWidth: '56rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
         {allows(actor, 'role.manage') && (
-          <Link href="/console/roles" style={{ color: '#1d4ed8' }}>
+          <Link href="/console/roles" style={{ color: 'var(--color-accent)' }}>
             Roles and permissions
           </Link>
         )}
@@ -194,7 +194,7 @@ export default async function StaffPage() {
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Staff</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Who can sign in to {business.name}, and what they are allowed to do.
         </p>
       </header>

@@ -97,7 +97,7 @@ export function MenuManager({
         >
           <h2 style={{ margin: 0, fontSize: '1.125rem' }}>
             Categories and items
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
               {categoryCount} categories · {itemCount} items
             </span>
           </h2>
@@ -120,7 +120,7 @@ export function MenuManager({
         )}
 
         {categories.length === 0 && !showNewCategory && (
-          <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
             No categories yet. Add one to start building the menu — for example
             “Starters”, “Mains” or “Drinks”.
           </p>
@@ -145,7 +145,7 @@ export function MenuManager({
                     gap: '0.75rem',
                     marginLeft: '1.25rem',
                     paddingLeft: '0.75rem',
-                    borderLeft: '2px solid #e2e8f0',
+                    borderLeft: '2px solid var(--color-border)',
                   }}
                 >
                   {(category.children ?? []).map((child) => (
@@ -186,7 +186,7 @@ function CategorySection({
   return (
     <section
       style={{
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--color-border)',
         borderRadius: 10,
         background: '#ffffff',
         overflow: 'hidden',
@@ -202,15 +202,15 @@ function CategorySection({
           justifyContent: 'space-between',
           gap: '0.75rem',
           padding: '0.75rem 1rem',
-          background: '#f8fafc',
-          borderBottom: '1px solid #e2e8f0',
+          background: 'var(--color-bg)',
+          borderBottom: '1px solid var(--color-border)',
           flexWrap: 'wrap',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <h3 style={{ margin: 0, fontSize: '1rem' }}>{category.name}</h3>
           {category.status === 'hidden' && <Badge tone="warning">Hidden — not on the menu</Badge>}
-          <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
             {category.items.length} {category.items.length === 1 ? 'item' : 'items'}
           </span>
         </div>
@@ -247,7 +247,7 @@ function CategorySection({
       </header>
 
       {category.items.length === 0 ? (
-        <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+        <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
           No items in this category yet.
         </p>
       ) : (
@@ -259,7 +259,7 @@ function CategorySection({
       )}
 
       {adding && canEdit && (
-        <div style={{ borderTop: '1px solid #f1f5f9', padding: '1rem' }}>
+        <div style={{ borderTop: '1px solid var(--color-border)', padding: '1rem' }}>
           <NewItemForm
             categoryId={category.id}
             stations={stations}
@@ -284,7 +284,7 @@ function ItemRow({ item, canEdit }: { item: MenuItemView; canEdit: boolean }) {
         justifyContent: 'space-between',
         gap: '1rem',
         padding: '0.75rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         opacity: item.status === 'active' ? 1 : 0.6,
       }}
     >
@@ -310,12 +310,12 @@ function ItemRow({ item, canEdit }: { item: MenuItemView; canEdit: boolean }) {
           )}
         </p>
         {item.description !== '' && (
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
             {item.description}
           </p>
         )}
         {item.stationName !== null && (
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             {item.stationName}
             {item.isStockTracked && ` · ${item.stockQty} in stock`}
           </p>
@@ -362,8 +362,8 @@ function NewCategoryForm({
         alignItems: 'flex-start',
         flexWrap: 'wrap',
         padding: '0.75rem',
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
+        background: 'var(--color-bg)',
+        border: '1px solid var(--color-border)',
         borderRadius: 8,
       }}
     >
@@ -395,7 +395,7 @@ function NewCategoryForm({
       {parents.length > 0 && (
         <div style={{ flex: '1 1 12rem', display: 'grid', gap: '0.25rem' }}>
           <label htmlFor="new-category-parent" style={labelStyle}>
-            Parent category <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+            Parent category <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>(optional)</span>
           </label>
           <select
             id="new-category-parent"
@@ -456,10 +456,10 @@ function NewItemForm({
           role="alert"
           style={{
             padding: '0.625rem 0.75rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
+            background: 'var(--color-danger-bg)',
+            border: '1px solid var(--color-danger-border)',
             borderRadius: 6,
-            color: '#991b1b',
+            color: 'var(--color-danger)',
             fontSize: '0.8125rem',
           }}
         >
@@ -504,7 +504,7 @@ function NewItemForm({
           {state.fieldErrors['priceNaira'] !== undefined ? (
             <p style={errorStyle}>{state.fieldErrors['priceNaira']}</p>
           ) : (
-            <p id={`item-price-hint-${categoryId}`} style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+            <p id={`item-price-hint-${categoryId}`} style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
               {preview === null ? 'Enter naira, e.g. 2500 or 2500.50' : `Customers see ${preview}`}
             </p>
           )}
@@ -534,7 +534,7 @@ function NewItemForm({
 
       <div style={{ display: 'grid', gap: '0.25rem' }}>
         <label htmlFor={`item-desc-${categoryId}`} style={labelStyle}>
-          Description <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+          Description <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>(optional)</span>
         </label>
         <input
           id={`item-desc-${categoryId}`}
@@ -574,9 +574,9 @@ export function Badge({
   tone: 'warning' | 'danger' | 'neutral';
 }) {
   const palette = {
-    warning: { background: '#fffbeb', border: '#fde68a', color: '#78350f' },
-    danger: { background: '#fef2f2', border: '#fecaca', color: '#991b1b' },
-    neutral: { background: '#f1f5f9', border: '#e2e8f0', color: '#334155' },
+    warning: { background: 'var(--color-warning-bg)', border: 'var(--color-warning-border)', color: 'var(--color-warning)' },
+    danger: { background: 'var(--color-danger-bg)', border: 'var(--color-danger-border)', color: 'var(--color-danger)' },
+    neutral: { background: 'var(--color-border)', border: 'var(--color-border)', color: '#334155' },
   }[tone];
 
   return (
@@ -634,7 +634,7 @@ const errorStyle: React.CSSProperties = { margin: 0, fontSize: '0.75rem', color:
 
 const primaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
-  background: '#2563eb',
+  background: 'var(--color-accent)',
   color: '#ffffff',
   border: 'none',
   borderRadius: 6,
@@ -647,8 +647,8 @@ const primaryButtonStyle: React.CSSProperties = {
 const secondaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
   background: '#ffffff',
-  color: '#0f172a',
-  border: '1px solid #cbd5e1',
+  color: 'var(--color-text)',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   fontSize: '0.875rem',
   fontWeight: 600,
@@ -659,7 +659,7 @@ const smallButtonStyle: React.CSSProperties = {
   padding: '0.25rem 0.5rem',
   background: '#ffffff',
   color: '#334155',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 5,
   fontSize: '0.75rem',
   fontWeight: 600,
@@ -669,7 +669,7 @@ const smallButtonStyle: React.CSSProperties = {
 function inputStyle(invalid: boolean): React.CSSProperties {
   return {
     padding: '0.5rem 0.625rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
     borderRadius: 6,
     fontSize: '0.875rem',
     width: '100%',

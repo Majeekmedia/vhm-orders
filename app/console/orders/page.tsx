@@ -40,19 +40,19 @@ export default async function OrdersPage() {
         padding: '2rem',
         maxWidth: '72rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/venues" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/venues" style={{ color: 'var(--color-accent)' }}>
           Venues and QR codes
         </Link>
         {/* FR-023: only offered when the role can actually take an order. */}
         {allows(actor, 'order.create.staff') && (
-          <Link href="/console/orders/take" style={{ color: '#1d4ed8', fontWeight: 600 }}>
+          <Link href="/console/orders/take" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
             Take an order
           </Link>
         )}
@@ -60,7 +60,7 @@ export default async function OrdersPage() {
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Orders</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Live orders for {business.name}. The board updates on its own.
         </p>
       </header>

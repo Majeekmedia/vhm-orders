@@ -179,19 +179,19 @@ export default async function TasksPage() {
         padding: '2rem',
         maxWidth: '56rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>← Back to console</Link>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>← Back to console</Link>
         {allows(actor, 'checklist.manage') && (
-          <Link href="/console/checklists" style={{ color: '#1d4ed8' }}>Manage checklists</Link>
+          <Link href="/console/checklists" style={{ color: 'var(--color-accent)' }}>Manage checklists</Link>
         )}
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Tasks</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Today&apos;s checklists and any one-off tasks assigned to you ({today}).
         </p>
       </header>

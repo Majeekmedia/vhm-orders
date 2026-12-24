@@ -48,12 +48,12 @@ export function ExtrasManager({ groups }: { groups: readonly ExtraGroupView[] })
       <div>
         <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
           Add-ons
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             {totalOptions} options
             {offCount > 0 && ` · ${offCount} turned off`}
           </span>
         </h2>
-        <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b' }}>
+        <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           These appear under the dishes they belong to. Turn one off when you run out — it
           disappears from the menu straight away, and its price and position are kept for
           when it comes back.
@@ -61,7 +61,7 @@ export function ExtrasManager({ groups }: { groups: readonly ExtraGroupView[] })
       </div>
 
       {groups.length === 0 && (
-        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           No add-on groups yet. They are created on the menu screen.
         </p>
       )}
@@ -69,17 +69,17 @@ export function ExtrasManager({ groups }: { groups: readonly ExtraGroupView[] })
       {groups.map((group) => (
         <section
           key={group.id}
-          style={{ border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff', overflow: 'hidden' }}
+          style={{ border: '1px solid var(--color-border)', borderRadius: 10, background: '#fff', overflow: 'hidden' }}
         >
           <header
             style={{
               padding: '0.75rem 1rem',
-              background: '#f8fafc',
-              borderBottom: '1px solid #e2e8f0',
+              background: 'var(--color-bg)',
+              borderBottom: '1px solid var(--color-border)',
             }}
           >
             <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>{group.name}</p>
-            <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+            <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
               {group.isRequired
                 ? `Required — guests must choose at least ${group.minSelect}`
                 : 'Optional'}
@@ -112,7 +112,7 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
         justifyContent: 'space-between',
         gap: '1rem',
         padding: '0.75rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         opacity: extra.isActive ? 1 : 0.55,
         flexWrap: 'wrap',
       }}
@@ -120,7 +120,7 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
       <div style={{ minWidth: 0, flex: '1 1 14rem' }}>
         <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>
           {extra.name}
-          <span style={{ marginLeft: '0.5rem', fontWeight: 400, color: '#475569' }}>
+          <span style={{ marginLeft: '0.5rem', fontWeight: 400, color: 'var(--color-text-muted)' }}>
             +{formatNaira(extra.priceDeltaKobo)}
           </span>
           {!extra.isActive && (
@@ -131,16 +131,16 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
                 fontSize: '0.6875rem',
                 fontWeight: 600,
                 borderRadius: 4,
-                border: '1px solid #fecaca',
-                background: '#fef2f2',
-                color: '#991b1b',
+                border: '1px solid var(--color-danger-border)',
+                background: 'var(--color-danger-bg)',
+                color: 'var(--color-danger)',
               }}
             >
               Turned off
             </span>
           )}
         </p>
-        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
           {extra.attachedTo === 0
             ? 'Not attached to any dish yet'
             : `Offered on ${extra.attachedTo} ${extra.attachedTo === 1 ? 'dish' : 'dishes'}`}
@@ -154,8 +154,8 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
               fontSize: '0.75rem',
               color:
                 toggleState.status === 'error' || limitState.status === 'error'
-                  ? '#991b1b'
-                  : '#166534',
+                  ? 'var(--color-danger)'
+                  : 'var(--color-success)',
             }}
           >
             {toggleState.message ?? limitState.message}
@@ -170,7 +170,7 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
         */}
         <form action={setLimit} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
           <input type="hidden" name="modifierId" value={extra.id} />
-          <label htmlFor={`limit-${extra.id}`} style={{ fontSize: '0.6875rem', color: '#64748b' }}>
+          <label htmlFor={`limit-${extra.id}`} style={{ fontSize: '0.6875rem', color: 'var(--color-text-subtle)' }}>
             Max
           </label>
           <input
@@ -183,7 +183,7 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
             style={{
               width: '3.25rem',
               padding: '0.25rem 0.375rem',
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--color-border-strong)',
               borderRadius: 5,
               fontSize: '0.75rem',
               fontFamily: 'inherit',
@@ -196,7 +196,7 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
             style={{
               padding: '0.25rem 0.4375rem',
               background: '#fff',
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--color-border-strong)',
               borderRadius: 5,
               fontSize: '0.6875rem',
               fontWeight: 600,
@@ -205,7 +205,7 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
           >
             {savingLimit ? '…' : 'Save'}
           </button>
-          <span id={`limit-hint-${extra.id}`} style={{ fontSize: '0.625rem', color: '#94a3b8' }}>
+          <span id={`limit-hint-${extra.id}`} style={{ fontSize: '0.625rem', color: 'var(--color-text-subtle)' }}>
             0 = no limit
           </span>
         </form>
@@ -218,9 +218,9 @@ function ExtraRow({ extra }: { extra: ExtraView }) {
             disabled={toggling}
             style={{
               padding: '0.375rem 0.625rem',
-              background: extra.isActive ? '#fff' : '#166534',
-              color: extra.isActive ? '#991b1b' : '#fff',
-              border: extra.isActive ? '1px solid #fecaca' : 'none',
+              background: extra.isActive ? '#fff' : 'var(--color-success)',
+              color: extra.isActive ? 'var(--color-danger)' : '#fff',
+              border: extra.isActive ? '1px solid var(--color-danger-border)' : 'none',
               borderRadius: 6,
               fontSize: '0.75rem',
               fontWeight: 600,

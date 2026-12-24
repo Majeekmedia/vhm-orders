@@ -130,7 +130,7 @@ export function OrderBoard({
       {staffing.length > 0 && (
         <section aria-label="Who is on shift">
           <h2 style={{ margin: '0 0 0.25rem', fontSize: '0.9375rem' }}>On shift now</h2>
-          <p style={{ margin: '0 0 0.375rem', fontSize: '0.75rem', color: '#94a3b8' }}>
+          <p style={{ margin: '0 0 0.375rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             Only staff on an active shift are shown; they are the people an order can be
             assigned to.
           </p>
@@ -141,8 +141,8 @@ export function OrderBoard({
                 style={{
                   padding: '0.375rem 0.625rem',
                   borderRadius: 8,
-                  border: `1px solid ${entry.onShift.length > 0 ? '#bbf7d0' : '#fde68a'}`,
-                  background: entry.onShift.length > 0 ? '#f0fdf4' : '#fffbeb',
+                  border: `1px solid ${entry.onShift.length > 0 ? 'var(--color-success-border)' : 'var(--color-warning-border)'}`,
+                  background: entry.onShift.length > 0 ? 'var(--color-success-bg)' : 'var(--color-warning-bg)',
                   fontSize: '0.8125rem',
                 }}
               >
@@ -159,7 +159,7 @@ export function OrderBoard({
             Awaiting payment{' '}
             <span style={{ color: '#b45309', fontWeight: 400 }}>({awaitingPayment.length})</span>
           </h2>
-          <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: '#94a3b8' }}>
+          <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             Not kitchen work yet — waiting for the online payment to be confirmed.
           </p>
 
@@ -181,13 +181,13 @@ export function OrderBoard({
           style={{
             padding: '2.5rem 1.5rem',
             textAlign: 'center',
-            border: '1px dashed #cbd5e1',
+            border: '1px dashed var(--color-border-strong)',
             borderRadius: 10,
             background: '#fff',
           }}
         >
           <p style={{ margin: '0 0 0.375rem', fontSize: '1rem', fontWeight: 600 }}>No orders to prepare</p>
-          <p style={{ margin: 0, fontSize: '0.875rem', color: '#64748b' }}>
+          <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
             Paid orders appear here. Orders waiting for payment show in Awaiting payment above.
           </p>
         </div>
@@ -207,15 +207,15 @@ export function OrderBoard({
               <section key={stage.key} style={{ minWidth: 0 }}>
                 <h2 style={{ margin: '0 0 0.125rem', fontSize: '0.9375rem' }}>
                   {stage.label}{' '}
-                  <span style={{ color: '#64748b', fontWeight: 400 }}>({stageOrders.length})</span>
+                  <span style={{ color: 'var(--color-text-subtle)', fontWeight: 400 }}>({stageOrders.length})</span>
                 </h2>
-                <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: '#94a3b8' }}>
+                <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
                   {stage.hint}
                 </p>
 
                 <div style={{ display: 'grid', gap: '0.625rem' }}>
                   {stageOrders.length === 0 && (
-                    <p style={{ margin: 0, fontSize: '0.8125rem', color: '#cbd5e1' }}>Nothing here.</p>
+                    <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-border-strong)' }}>Nothing here.</p>
                   )}
                   {stageOrders.map((order) => (
                     <OrderCard
@@ -234,7 +234,7 @@ export function OrderBoard({
       {sessions.length > 0 && (
         <section>
           <h2 style={{ margin: '0 0 0.625rem', fontSize: '1rem' }}>Open tables</h2>
-          <p style={{ margin: '0 0 0.625rem', fontSize: '0.8125rem', color: '#64748b' }}>
+          <p style={{ margin: '0 0 0.625rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
             A table can only have one open session. Close it to let the next guest start.
           </p>
 
@@ -277,9 +277,9 @@ function OrderCard({
   return (
     <article
       style={{
-        border: highlight ? '2px solid #f59e0b' : '1px solid #e2e8f0',
+        border: highlight ? '2px solid #f59e0b' : '1px solid var(--color-border)',
         borderRadius: 10,
-        background: highlight ? '#fffbeb' : '#fff',
+        background: highlight ? 'var(--color-warning-bg)' : '#fff',
         padding: '0.875rem',
         /* FR-038: a newly arrived ticket is visually distinct until acknowledged. */
         boxShadow: highlight ? '0 0 0 2px rgba(245,158,11,0.25)' : undefined,
@@ -308,7 +308,7 @@ function OrderCard({
         <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{formatNaira(order.totalKobo)}</span>
       </div>
 
-      <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+      <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
         {[order.servicePointLabel, order.venueName].filter(Boolean).join(' · ') || 'No table'}
         {order.customerName !== '' && ` · ${order.customerName}`}
         {order.customerPhone !== null && order.customerPhone !== '' && ` · ${order.customerPhone}`}
@@ -319,10 +319,10 @@ function OrderCard({
           <li key={item.id} style={{ fontSize: '0.8125rem' }}>
             <span style={{ fontWeight: 600 }}>{item.qty}×</span> {item.name}
             {item.variantName !== null && (
-              <span style={{ color: '#64748b' }}> ({item.variantName})</span>
+              <span style={{ color: 'var(--color-text-subtle)' }}> ({item.variantName})</span>
             )}
             {item.modifierNames.length > 0 && (
-              <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b', paddingLeft: '1.25rem' }}>
+              <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-subtle)', paddingLeft: '1.25rem' }}>
                 + {item.modifierNames.join(', ')}
               </span>
             )}
@@ -340,11 +340,11 @@ function OrderCard({
           style={{
             margin: '0.5rem 0 0',
             padding: '0.375rem 0.5rem',
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
+            background: 'var(--color-warning-bg)',
+            border: '1px solid var(--color-warning-border)',
             borderRadius: 5,
             fontSize: '0.75rem',
-            color: '#78350f',
+            color: 'var(--color-warning)',
           }}
         >
           Order note: {order.notes}
@@ -358,7 +358,7 @@ function OrderCard({
             margin: '0.5rem 0 0',
             padding: '0.375rem 0.5rem',
             background: '#fef9c3',
-            border: '1px solid #fde68a',
+            border: '1px solid var(--color-warning-border)',
             borderRadius: 5,
             fontSize: '0.75rem',
             color: '#854d0e',
@@ -423,7 +423,7 @@ function OrderCard({
         )}
 
         {order.paymentStatus === 'paid' && (
-          <span style={{ fontSize: '0.6875rem', color: '#166534', alignSelf: 'center', fontWeight: 600 }}>
+          <span style={{ fontSize: '0.6875rem', color: 'var(--color-success)', alignSelf: 'center', fontWeight: 600 }}>
             Paid {order.paymentMethod === 'cash' ? '(cash)' : ''}
           </span>
         )}
@@ -435,7 +435,7 @@ function OrderCard({
           style={{
             margin: '0.375rem 0 0',
             fontSize: '0.75rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -456,7 +456,7 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
         justifyContent: 'space-between',
         gap: '0.75rem',
         padding: '0.625rem 0.75rem',
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--color-border)',
         borderRadius: 8,
         background: '#fff',
         flexWrap: 'wrap',
@@ -464,9 +464,9 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
     >
       <div>
         <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>
-          {session.label} <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#64748b' }}>· {session.venueName}</span>
+          {session.label} <span style={{ fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>· {session.venueName}</span>
         </p>
-        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
           {session.orderCount} {session.orderCount === 1 ? 'order' : 'orders'}
           {session.orderCount > 1 && ' · separate bills'}
           {session.openOrderCount > 0 && ` · ${session.openOrderCount} still in progress`}
@@ -478,7 +478,7 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
             style={{
               margin: '0.25rem 0 0',
               fontSize: '0.75rem',
-              color: state.status === 'error' ? '#991b1b' : '#166534',
+              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
             }}
           >
             {state.message}
@@ -500,8 +500,8 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
               aria-label="Reason for closing with unpaid orders"
               style={{
                 padding: '0.25rem 0.4375rem',
-                border: '1px solid #fde68a',
-                background: '#fffbeb',
+                border: '1px solid var(--color-warning-border)',
+                background: 'var(--color-warning-bg)',
                 borderRadius: 5,
                 fontSize: '0.75rem',
                 fontFamily: 'inherit',
@@ -566,8 +566,8 @@ function StopOrderForm({
         display: 'grid',
         gap: '0.375rem',
         padding: '0.5rem',
-        border: '1px solid #fecaca',
-        background: '#fef2f2',
+        border: '1px solid var(--color-danger-border)',
+        background: 'var(--color-danger-bg)',
         borderRadius: 6,
         flexBasis: '100%',
       }}
@@ -575,7 +575,7 @@ function StopOrderForm({
       <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="action" value={actionName} />
 
-      <label style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#991b1b' }}>
+      <label style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--color-danger)' }}>
         Reason for {actionName === 'reject' ? 'rejecting' : 'cancelling'}
         <select name="reasonId" required defaultValue="" style={stopSelectStyle}>
           <option value="" disabled>
@@ -607,7 +607,7 @@ function StopOrderForm({
             gap: '0.75rem',
             alignItems: 'center',
             fontSize: '0.6875rem',
-            color: '#991b1b',
+            color: 'var(--color-danger)',
             fontWeight: 600,
           }}
         >
@@ -651,7 +651,7 @@ function StopOrderForm({
           style={{
             margin: 0,
             fontSize: '0.75rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -671,7 +671,7 @@ const stopSelectStyle: React.CSSProperties = {
   fontSize: '0.75rem',
   fontWeight: 400,
   fontFamily: 'inherit',
-  color: '#0f172a',
+  color: 'var(--color-text)',
   background: '#fff',
 };
 
@@ -681,13 +681,13 @@ const stopInputStyle: React.CSSProperties = {
   borderRadius: 5,
   fontSize: '0.75rem',
   fontFamily: 'inherit',
-  color: '#0f172a',
+  color: 'var(--color-text)',
   background: '#fff',
 };
 
 const primarySmallStyle: React.CSSProperties = {
   padding: '0.375rem 0.625rem',
-  background: '#2563eb',
+  background: 'var(--color-accent)',
   color: '#fff',
   border: 'none',
   borderRadius: 6,
@@ -699,8 +699,8 @@ const primarySmallStyle: React.CSSProperties = {
 const dangerSmallStyle: React.CSSProperties = {
   padding: '0.375rem 0.625rem',
   background: '#fff',
-  color: '#991b1b',
-  border: '1px solid #fecaca',
+  color: 'var(--color-danger)',
+  border: '1px solid var(--color-danger-border)',
   borderRadius: 6,
   fontSize: '0.75rem',
   fontWeight: 600,
@@ -711,7 +711,7 @@ const secondarySmallStyle: React.CSSProperties = {
   padding: '0.375rem 0.625rem',
   background: '#fff',
   color: '#334155',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   fontSize: '0.75rem',
   fontWeight: 600,

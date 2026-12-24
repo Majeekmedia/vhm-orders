@@ -79,21 +79,21 @@ export default async function RolesPage() {
         padding: '2rem',
         maxWidth: '56rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/staff" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/staff" style={{ color: 'var(--color-accent)' }}>
           Staff
         </Link>
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Roles and permissions</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Decide exactly what each kind of staff member can do at {business.name}. The five
           roles that came with your business are starting points — rename them, change what
           they allow, or build your own.
@@ -105,11 +105,11 @@ export default async function RolesPage() {
           style={{
             margin: '0 0 1.5rem',
             padding: '0.75rem 1rem',
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
+            background: 'var(--color-warning-bg)',
+            border: '1px solid var(--color-warning-border)',
             borderRadius: 8,
             fontSize: '0.875rem',
-            color: '#78350f',
+            color: 'var(--color-warning)',
           }}
         >
           You can only give a role permissions that your own role already has. Ask the

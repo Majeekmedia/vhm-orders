@@ -49,10 +49,10 @@ export function ShiftsManager({
 
       <section>
         <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.125rem' }}>
-          Shifts<span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>{shifts.length}</span>
+          Shifts<span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>{shifts.length}</span>
         </h2>
         {shifts.length === 0 ? (
-          <p style={{ fontSize: '0.875rem', color: '#64748b' }}>No shifts yet.</p>
+          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>No shifts yet.</p>
         ) : (
           <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
             {shifts.map((shift) => (
@@ -64,7 +64,7 @@ export function ShiftsManager({
                   justifyContent: 'space-between',
                   gap: '0.75rem',
                   padding: '0.625rem 0.875rem',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 8,
                   background: '#fff',
                   flexWrap: 'wrap',
@@ -81,16 +81,16 @@ export function ShiftsManager({
                           borderRadius: 4,
                           fontSize: '0.6875rem',
                           fontWeight: 700,
-                          background: '#f0fdf4',
-                          border: '1px solid #bbf7d0',
-                          color: '#166534',
+                          background: 'var(--color-success-bg)',
+                          border: '1px solid var(--color-success-border)',
+                          color: 'var(--color-success)',
                         }}
                       >
                         On shift now
                       </span>
                     )}
                   </p>
-                  <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                  <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
                     {new Date(shift.startsAt).toLocaleString()} – {new Date(shift.endsAt).toLocaleString()}
                   </p>
                 </div>
@@ -100,12 +100,12 @@ export function ShiftsManager({
                     type="submit"
                     style={{
                       padding: '0.25rem 0.5rem',
-                      background: '#fef2f2',
-                      border: '1px solid #fecaca',
+                      background: 'var(--color-danger-bg)',
+                      border: '1px solid var(--color-danger-border)',
                       borderRadius: 5,
                       fontSize: '0.75rem',
                       fontWeight: 600,
-                      color: '#991b1b',
+                      color: 'var(--color-danger)',
                       cursor: 'pointer',
                     }}
                   >
@@ -134,7 +134,7 @@ function NewShiftForm({
 
   if (venues.length === 0 || staff.length === 0) {
     return (
-      <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+      <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
         Add a venue and a staff member before scheduling shifts.
       </p>
     );
@@ -147,7 +147,7 @@ function NewShiftForm({
         display: 'grid',
         gap: '0.75rem',
         padding: '1rem',
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--color-border)',
         borderRadius: 10,
         background: '#fff',
       }}
@@ -159,7 +159,7 @@ function NewShiftForm({
           style={{
             margin: 0,
             fontSize: '0.8125rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -206,7 +206,7 @@ function NewShiftForm({
         </label>
       </div>
       {Object.values(state.fieldErrors).length > 0 && (
-        <div role="alert" style={{ fontSize: '0.8125rem', color: '#991b1b' }}>
+        <div role="alert" style={{ fontSize: '0.8125rem', color: 'var(--color-danger)' }}>
           {Object.values(state.fieldErrors).map((error) => (
             <p key={error} style={{ margin: 0 }}>{error}</p>
           ))}
@@ -218,7 +218,7 @@ function NewShiftForm({
         style={{
           justifySelf: 'start',
           padding: '0.4rem 0.9rem',
-          background: pending ? '#94a3b8' : '#2563eb',
+          background: pending ? 'var(--color-text-subtle)' : 'var(--color-accent)',
           color: '#fff',
           border: 'none',
           borderRadius: 6,
@@ -235,7 +235,7 @@ function NewShiftForm({
 
 const inputStyle: React.CSSProperties = {
   padding: '0.5rem 0.625rem',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   fontSize: '0.875rem',
   width: '100%',

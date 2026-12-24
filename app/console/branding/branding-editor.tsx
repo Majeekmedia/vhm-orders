@@ -129,10 +129,10 @@ export function BrandingEditor({
           id="error-summary"
           style={{
             padding: '0.875rem 1rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
+            background: 'var(--color-danger-bg)',
+            border: '1px solid var(--color-danger-border)',
             borderRadius: 8,
-            color: '#991b1b',
+            color: 'var(--color-danger)',
             fontSize: '0.875rem',
           }}
         >
@@ -142,7 +142,7 @@ export function BrandingEditor({
           <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
             {Object.entries(state.errors).map(([field, message]) => (
               <li key={field}>
-                <a href={`#${field}`} style={{ color: '#991b1b' }}>
+                <a href={`#${field}`} style={{ color: 'var(--color-danger)' }}>
                   {message}
                 </a>
               </li>
@@ -164,7 +164,7 @@ export function BrandingEditor({
               aria-label="Pick primary colour"
               value={draft.primaryColor}
               onChange={(event) => update('primaryColor', event.target.value)}
-              style={{ width: 44, height: 40, padding: 2, border: '1px solid #cbd5e1', borderRadius: 6 }}
+              style={{ width: 44, height: 40, padding: 2, border: '1px solid var(--color-border-strong)', borderRadius: 6 }}
             />
             <input
               id="primaryColor"
@@ -192,7 +192,7 @@ export function BrandingEditor({
               aria-label="Pick secondary colour"
               value={draft.secondaryColor}
               onChange={(event) => update('secondaryColor', event.target.value)}
-              style={{ width: 44, height: 40, padding: 2, border: '1px solid #cbd5e1', borderRadius: 6 }}
+              style={{ width: 44, height: 40, padding: 2, border: '1px solid var(--color-border-strong)', borderRadius: 6 }}
             />
             <input
               id="secondaryColor"
@@ -230,7 +230,7 @@ export function BrandingEditor({
             aria-invalid={state.errors['tagline'] ? true : undefined}
             style={inputStyle(Boolean(state.errors['tagline']))}
           />
-          <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+          <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             {draft.tagline.length}/120
           </p>
         </Field>
@@ -313,11 +313,11 @@ export function BrandingEditor({
                     height: '4.5rem',
                     objectFit: 'cover',
                     borderRadius: 8,
-                    border: '1px solid #e2e8f0',
-                    background: '#f1f5f9',
+                    border: '1px solid var(--color-border)',
+                    background: 'var(--color-border)',
                   }}
                 />
-                <figcaption style={{ fontSize: '0.6875rem', color: '#64748b' }}>
+                <figcaption style={{ fontSize: '0.6875rem', color: 'var(--color-text-subtle)' }}>
                   {index === 0 ? 'Main photo' : `Slide ${index + 1}`}
                 </figcaption>
               </figure>
@@ -338,9 +338,9 @@ export function BrandingEditor({
                   gap: '0.625rem',
                   alignItems: 'flex-start',
                   padding: '0.625rem 0.75rem',
-                  border: `1px solid ${draft.menuLayout === layout ? '#2563eb' : '#e2e8f0'}`,
+                  border: `1px solid ${draft.menuLayout === layout ? 'var(--color-accent)' : 'var(--color-border)'}`,
                   borderRadius: 8,
-                  background: draft.menuLayout === layout ? '#eff6ff' : '#ffffff',
+                  background: draft.menuLayout === layout ? 'var(--color-success-bg)' : '#ffffff',
                   cursor: 'pointer',
                   fontSize: '0.875rem',
                 }}
@@ -387,7 +387,7 @@ export function BrandingEditor({
               aria-invalid={state.errors['aboutText'] ? true : undefined}
               style={{ ...inputStyle(Boolean(state.errors['aboutText'])), resize: 'vertical' }}
             />
-            <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+            <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
               {draft.aboutText.length}/{ABOUT_TEXT_MAX}
             </p>
           </Field>
@@ -470,7 +470,7 @@ export function BrandingEditor({
               }}
             />
             {draft.socialLinks.length > 0 && (
-              <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+              <p style={{ margin: '0.375rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
                 {draft.socialLinks.filter((link) => isSafeSocialUrl(link)).length} link(s)
                 ready to publish.
               </p>
@@ -497,22 +497,22 @@ export function BrandingEditor({
               fontSize: '0.875rem',
               background:
                 state.status === 'error'
-                  ? '#fef2f2'
+                  ? 'var(--color-danger-bg)'
                   : state.status === 'published'
-                    ? '#f0fdf4'
-                    : '#eff6ff',
+                    ? 'var(--color-success-bg)'
+                    : 'var(--color-success-bg)',
               border: `1px solid ${
                 state.status === 'error'
-                  ? '#fecaca'
+                  ? 'var(--color-danger-border)'
                   : state.status === 'published'
-                    ? '#bbf7d0'
-                    : '#bfdbfe'
+                    ? 'var(--color-success-border)'
+                    : 'var(--color-success-border)'
               }`,
               color:
                 state.status === 'error'
-                  ? '#991b1b'
+                  ? 'var(--color-danger)'
                   : state.status === 'published'
-                    ? '#166534'
+                    ? 'var(--color-success)'
                     : '#1e40af',
             }}
           >
@@ -521,8 +521,8 @@ export function BrandingEditor({
         )}
       </form>
 
-      <section style={{ fontSize: '0.8125rem', color: '#475569' }}>
-        <h2 style={{ fontSize: '0.9375rem', color: '#0f172a', margin: '0 0 0.5rem' }}>
+      <section style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+        <h2 style={{ fontSize: '0.9375rem', color: 'var(--color-text)', margin: '0 0 0.5rem' }}>
           What customers see right now
         </h2>
         {published === null ? (
@@ -540,7 +540,7 @@ export function BrandingEditor({
                   height: 12,
                   borderRadius: 3,
                   background: published.primaryColor,
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--color-border-strong)',
                   verticalAlign: 'middle',
                 }}
               />{' '}
@@ -551,7 +551,7 @@ export function BrandingEditor({
                   height: 12,
                   borderRadius: 3,
                   background: published.secondaryColor,
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--color-border-strong)',
                   verticalAlign: 'middle',
                 }}
               />
@@ -572,7 +572,7 @@ export function BrandingEditor({
         )}
         <p style={{ margin: '0.625rem 0 0' }}>
           Customer site:{' '}
-          <a href={`/${businessSlug}`} style={{ color: '#1d4ed8' }}>
+          <a href={`/${businessSlug}`} style={{ color: 'var(--color-accent)' }}>
             /{businessSlug}
           </a>
         </p>
@@ -584,7 +584,7 @@ export function BrandingEditor({
 function inputStyle(invalid: boolean): React.CSSProperties {
   return {
     padding: '0.625rem 0.75rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
     borderRadius: 6,
     fontSize: '0.9375rem',
     width: '100%',
@@ -610,7 +610,7 @@ function Field({ id, label, hint, error, children }: FieldProps) {
       {/* The hint and the error are separate nodes so a screen reader reads the
           hint while typing and the error after a failed submit, never both at once. */}
       {error === undefined ? (
-        <p id={`${id}-hint`} style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+        <p id={`${id}-hint`} style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
           {hint}
         </p>
       ) : (
@@ -644,9 +644,9 @@ function SubmitButton({
         fontSize: '0.9375rem',
         fontWeight: 600,
         cursor: pending ? 'not-allowed' : 'pointer',
-        border: variant === 'primary' ? 'none' : '1px solid #cbd5e1',
-        background: variant === 'primary' ? '#2563eb' : '#ffffff',
-        color: variant === 'primary' ? '#ffffff' : '#0f172a',
+        border: variant === 'primary' ? 'none' : '1px solid var(--color-border-strong)',
+        background: variant === 'primary' ? 'var(--color-accent)' : '#ffffff',
+        color: variant === 'primary' ? '#ffffff' : 'var(--color-text)',
       }}
     >
       {children}
@@ -665,15 +665,15 @@ function SubmitButton({
 function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: string }) {
   return (
     <section aria-label="Preview of your customer site">
-      <p style={{ margin: '0 0 0.5rem', fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+      <p style={{ margin: '0 0 0.5rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
         Preview
       </p>
       <div
         style={{
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--color-border)',
           borderRadius: 10,
           overflow: 'hidden',
-          background: '#f8fafc',
+          background: 'var(--color-bg)',
         }}
       >
         <div
@@ -725,7 +725,7 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
                 key={index}
                 style={{
                   background: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 8,
                   padding: draft.menuLayout === 'list' ? '0.5rem 0.75rem' : '0.75rem',
                 }}
@@ -737,7 +737,7 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
                       <div style={{ height: 8, background: draft.primaryColor, opacity: 0.55, borderRadius: 3, width: '55%' }} />
                       <div style={{ height: 8, background: draft.primaryColor, opacity: 0.55, borderRadius: 3, width: '16%' }} />
                     </div>
-                    <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '85%' }} />
+                    <div style={{ height: 6, background: 'var(--color-border)', borderRadius: 3, width: '85%' }} />
                   </div>
                 ) : (
                   <>
@@ -751,7 +751,7 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
                         marginBottom: 8,
                       }}
                     />
-                    <div style={{ height: 6, background: '#e2e8f0', borderRadius: 3, width: '80%' }} />
+                    <div style={{ height: 6, background: 'var(--color-border)', borderRadius: 3, width: '80%' }} />
                   </>
                 )}
               </div>
@@ -766,7 +766,7 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
           <div
             style={{
               padding: '0.875rem 1.25rem',
-              borderTop: '1px solid #e2e8f0',
+              borderTop: '1px solid var(--color-border)',
               display: 'grid',
               gap: '0.5rem',
               fontSize: '0.8125rem',
@@ -797,7 +797,7 @@ function Preview({ draft, businessName }: { draft: BrandingDraft; businessName: 
         <div
           style={{
             padding: '0.875rem 1.25rem',
-            borderTop: '1px solid #e2e8f0',
+            borderTop: '1px solid var(--color-border)',
             fontSize: '0.75rem',
             color: draft.secondaryColor,
           }}

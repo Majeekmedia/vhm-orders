@@ -58,18 +58,18 @@ export default async function WalletPage() {
         padding: '2rem',
         maxWidth: '56rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
       </nav>
 
       <header style={{ marginBottom: '1.5rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Wallet</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Your balance, statement and payout requests. The balance is computed from every
           ledger entry — never edited by hand.
         </p>
@@ -81,10 +81,10 @@ export default async function WalletPage() {
           style={{
             margin: '0 0 1rem',
             padding: '0.75rem 1rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
+            background: 'var(--color-danger-bg)',
+            border: '1px solid var(--color-danger-border)',
             borderRadius: 8,
-            color: '#991b1b',
+            color: 'var(--color-danger)',
             fontSize: '0.875rem',
           }}
         >

@@ -88,7 +88,7 @@ export default async function TakeOrderPage() {
           </Link>
         </nav>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Take an order</h1>
-        <p style={{ marginTop: '0.75rem', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ marginTop: '0.75rem', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           There are no tables to order against yet.{' '}
           <Link href="/console/venues" style={linkStyle}>
             Add a venue and its tables
@@ -172,14 +172,14 @@ export default async function TakeOrderPage() {
 
       <header style={{ marginBottom: '1.25rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Take an order</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           For {business.name}. The guest pays separately — this sends the order to the
           kitchen, it does not take payment.
         </p>
       </header>
 
       {categories.length === 0 ? (
-        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           The menu has no items available right now.{' '}
           <Link href="/console/menu" style={linkStyle}>
             Check the menu
@@ -202,7 +202,7 @@ const pageStyle: React.CSSProperties = {
   padding: '2rem',
   maxWidth: '72rem',
   margin: '0 auto',
-  color: '#0f172a',
+  color: 'var(--color-text)',
 };
 
 const navStyle: React.CSSProperties = {
@@ -212,4 +212,4 @@ const navStyle: React.CSSProperties = {
   gap: '1rem',
 };
 
-const linkStyle: React.CSSProperties = { color: '#1d4ed8' };
+const linkStyle: React.CSSProperties = { color: 'var(--color-accent)' };

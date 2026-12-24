@@ -152,24 +152,24 @@ export default async function MenuPage() {
         padding: '2rem',
         maxWidth: '60rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/stock" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/stock" style={{ color: 'var(--color-accent)' }}>
           Stock
         </Link>
-        <Link href={`/${business.slug}`} style={{ color: '#1d4ed8' }}>
+        <Link href={`/${business.slug}`} style={{ color: 'var(--color-accent)' }}>
           View customer site
         </Link>
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Menu</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Categories and items for {business.name}. Hidden items and closed categories do not
           appear on the customer site.
         </p>
@@ -180,11 +180,11 @@ export default async function MenuPage() {
           style={{
             margin: '0 0 1.5rem',
             padding: '0.75rem 1rem',
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
+            background: 'var(--color-warning-bg)',
+            border: '1px solid var(--color-warning-border)',
             borderRadius: 8,
             fontSize: '0.875rem',
-            color: '#78350f',
+            color: 'var(--color-warning)',
           }}
         >
           This business has no preparation stations yet. Items will still be sellable, but

@@ -110,31 +110,31 @@ export default async function VenueMenuPage() {
         padding: '2rem',
         maxWidth: '60rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/menu" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/menu" style={{ color: 'var(--color-accent)' }}>
           Menu
         </Link>
-        <Link href="/console/venues" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/venues" style={{ color: 'var(--color-accent)' }}>
           Venues
         </Link>
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Venue availability and pricing</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           By default every dish is offered at every venue at its business price. Turn a
           dish off for one venue, or give it a different price only there.
         </p>
       </header>
 
       {venues.length === 0 || dishes.length === 0 ? (
-        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Add at least one venue and one dish to set per-venue availability.
         </p>
       ) : (

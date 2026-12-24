@@ -47,18 +47,18 @@ export function StationsManager({
       <section>
         <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
           Stations
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             {stations.length}
           </span>
         </h2>
-        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           Each menu item is prepared at one of these stations. Orders split into one ticket
           per station.
         </p>
 
-        <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
           {stations.length === 0 ? (
-            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
               No stations yet. Add one below — for example Bar or Kitchen.
             </p>
           ) : (
@@ -76,19 +76,19 @@ export function StationsManager({
       <section>
         <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
           Who receives which orders
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             {staff.length} staff
           </span>
         </h2>
-        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           Tick the station(s) each person works. A staff member with a station sees only
           that station&apos;s tickets on the board. Leave all unticked to give them no
           station scope (they see nothing unless their role is business-wide).
         </p>
 
-        <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
           {staff.length === 0 ? (
-            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
               No active staff yet. Invite staff first.
             </p>
           ) : (
@@ -117,7 +117,7 @@ function StationRow({ station }: { station: StationView }) {
         justifyContent: 'space-between',
         gap: '0.75rem',
         padding: '0.75rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         flexWrap: 'wrap',
       }}
     >
@@ -130,7 +130,7 @@ function StationRow({ station }: { station: StationView }) {
             aria-label={`Rename ${station.name}`}
             style={{
               padding: '0.3125rem 0.4375rem',
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--color-border-strong)',
               borderRadius: 5,
               fontSize: '0.8125rem',
               fontFamily: 'inherit',
@@ -159,7 +159,7 @@ function StationRow({ station }: { station: StationView }) {
             type="submit"
             disabled={deleting}
             title="Remove this station. Refused while menu items still use it."
-            style={{ ...smallButtonStyle, color: '#991b1b', borderColor: '#fecaca' }}
+            style={{ ...smallButtonStyle, color: 'var(--color-danger)', borderColor: 'var(--color-danger-border)' }}
           >
             {deleting ? '…' : 'Remove'}
           </button>
@@ -174,7 +174,7 @@ function StationRow({ station }: { station: StationView }) {
             width: '100%',
             fontSize: '0.75rem',
             color:
-              renameState.status === 'error' || deleteState.status === 'error' ? '#991b1b' : '#166534',
+              renameState.status === 'error' || deleteState.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {renameState.message ?? deleteState.message}
@@ -209,14 +209,14 @@ function NewStationForm() {
           aria-invalid={Boolean(state.fieldErrors['name'])}
           style={{
             padding: '0.4375rem 0.5rem',
-            border: '1px solid #cbd5e1',
+            border: '1px solid var(--color-border-strong)',
             borderRadius: 6,
             fontSize: '0.875rem',
             fontFamily: 'inherit',
           }}
         />
         {state.fieldErrors['name'] !== undefined && (
-          <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: '#991b1b' }}>
+          <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-danger)' }}>
             {state.fieldErrors['name']}
           </p>
         )}
@@ -227,7 +227,7 @@ function NewStationForm() {
         style={{
           marginTop: '1.125rem',
           padding: '0.4375rem 0.75rem',
-          background: '#0f172a',
+          background: 'var(--color-text)',
           color: '#fff',
           border: 'none',
           borderRadius: 6,
@@ -244,7 +244,7 @@ function NewStationForm() {
           style={{
             margin: '1.125rem 0 0',
             fontSize: '0.75rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -271,7 +271,7 @@ function StaffStationRow({
         justifyContent: 'space-between',
         gap: '1rem',
         padding: '0.75rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         flexWrap: 'wrap',
       }}
     >
@@ -279,18 +279,18 @@ function StaffStationRow({
         <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>
           {member.displayName}
           {member.isOwner && (
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: '#64748b' }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
               owner
             </span>
           )}
         </p>
-        <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>{member.roleName}</p>
+        <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>{member.roleName}</p>
       </div>
 
       <form action={action} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <input type="hidden" name="memberId" value={member.id} />
         {stations.length === 0 ? (
-          <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Add a station first.</span>
+          <span style={{ fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>Add a station first.</span>
         ) : (
           stations.map((station) => (
             <label
@@ -321,7 +321,7 @@ function StaffStationRow({
             margin: 0,
             width: '100%',
             fontSize: '0.75rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -334,8 +334,8 @@ function StaffStationRow({
 const smallButtonStyle: React.CSSProperties = {
   padding: '0.25rem 0.5rem',
   background: '#fff',
-  color: '#0f172a',
-  border: '1px solid #cbd5e1',
+  color: 'var(--color-text)',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 5,
   fontSize: '0.6875rem',
   fontWeight: 600,

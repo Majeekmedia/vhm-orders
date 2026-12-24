@@ -413,10 +413,10 @@ export function LiveOrderBoard({
           style={{
             padding: '0.5rem 0.75rem',
             borderRadius: 8,
-            border: '1px solid #fde68a',
-            background: '#fffbeb',
+            border: '1px solid var(--color-warning-border)',
+            background: 'var(--color-warning-bg)',
             fontSize: '0.8125rem',
-            color: '#78350f',
+            color: 'var(--color-warning)',
             display: 'grid',
             gap: '0.25rem',
           }}
@@ -438,10 +438,10 @@ export function LiveOrderBoard({
           flexWrap: 'wrap',
           padding: '0.5rem 0.75rem',
           borderRadius: 8,
-          border: `1px solid ${online ? '#bbf7d0' : '#fde68a'}`,
-          background: online ? '#f0fdf4' : '#fffbeb',
+          border: `1px solid ${online ? 'var(--color-success-border)' : 'var(--color-warning-border)'}`,
+          background: online ? 'var(--color-success-bg)' : 'var(--color-warning-bg)',
           fontSize: '0.8125rem',
-          color: online ? '#166534' : '#78350f',
+          color: online ? 'var(--color-success)' : 'var(--color-warning)',
         }}
       >
         <span role="status" aria-live="polite">
@@ -456,9 +456,9 @@ export function LiveOrderBoard({
           style={{
             padding: '0.25rem 0.6rem',
             borderRadius: 5,
-            border: '1px solid #cbd5e1',
-            background: soundOn ? '#2563eb' : '#ffffff',
-            color: soundOn ? '#ffffff' : '#0f172a',
+            border: '1px solid var(--color-border-strong)',
+            background: soundOn ? 'var(--color-accent)' : '#ffffff',
+            color: soundOn ? '#ffffff' : 'var(--color-text)',
             fontSize: '0.75rem',
             fontWeight: 600,
             cursor: 'pointer',
@@ -483,9 +483,9 @@ export function LiveOrderBoard({
                       fontSize: '0.75rem',
                       padding: '0.25rem 0.4rem',
                       borderRadius: 5,
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid var(--color-border-strong)',
                       background: '#ffffff',
-                      color: '#0f172a',
+                      color: 'var(--color-text)',
                     }}
                   >
                     <option value="">All stations</option>
@@ -503,9 +503,9 @@ export function LiveOrderBoard({
                 style={{
                   padding: '0.25rem 0.6rem',
                   borderRadius: 5,
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--color-border-strong)',
                   background: '#ffffff',
-                  color: '#0f172a',
+                  color: 'var(--color-text)',
                   fontSize: '0.75rem',
                   fontWeight: 600,
                   cursor: 'pointer',

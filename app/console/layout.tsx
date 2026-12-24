@@ -51,8 +51,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
       <header
         style={{
-          background: 'var(--color-surface)',
-          borderBottom: '1px solid var(--color-border)',
+          background: 'var(--color-primary)',
+          color: '#ffffff',
+          boxShadow: 'var(--shadow-md)',
         }}
       >
         <div
@@ -73,27 +74,36 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
               alignItems: 'center',
               gap: 'var(--space-2)',
               textDecoration: 'none',
-              color: 'var(--color-text)',
+              color: '#ffffff',
             }}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                display: 'grid',
-                placeItems: 'center',
-                width: '1.75rem',
-                height: '1.75rem',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--color-primary)',
-                color: 'var(--color-on-primary)',
-                fontWeight: 'var(--weight-bold)',
-                fontSize: 'var(--text-sm)',
-              }}
-            >
-              V
-            </span>
-            <span style={{ fontWeight: 'var(--weight-semibold)', fontSize: 'var(--text-md)' }}>
-              Village Headmaster
+            <img
+              src="/brand/EmeraldgreenCrest_Logo_icon.webp"
+              alt="Village Headmaster"
+              width={32}
+              height={32}
+              style={{ width: '2rem', height: '2rem', objectFit: 'contain', display: 'block' }}
+            />
+            <span style={{ display: 'grid', lineHeight: 1.1 }}>
+              <span
+                style={{
+                  fontWeight: 'var(--weight-bold)',
+                  fontSize: 'var(--text-md)',
+                  letterSpacing: '-0.01em',
+                }}
+              >
+                Village Headmaster
+              </span>
+              <span
+                style={{
+                  fontSize: '0.625rem',
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: '#e8cf7a',
+                }}
+              >
+                Orders
+              </span>
             </span>
           </Link>
 
@@ -103,12 +113,13 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
               className="focus-ring"
               style={{
                 background: 'none',
-                border: '1px solid var(--color-border-strong)',
-                borderRadius: 'var(--radius-md)',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: 'var(--radius-full)',
                 padding: 'var(--space-1) var(--space-3)',
                 fontFamily: 'inherit',
                 fontSize: 'var(--text-sm)',
-                color: 'var(--color-text-muted)',
+                fontWeight: 'var(--weight-semibold)',
+                color: '#ffffff',
                 cursor: 'pointer',
               }}
             >

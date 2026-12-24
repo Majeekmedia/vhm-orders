@@ -86,7 +86,7 @@ export function RoleManager({
       >
         <h2 style={{ margin: 0, fontSize: '1.125rem' }}>
           Roles
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             {roles.length} · {totalPermissions} permissions available
           </span>
         </h2>
@@ -155,7 +155,7 @@ function RoleCard({
   return (
     <section
       style={{
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--color-border)',
         borderRadius: 10,
         background: '#fff',
         padding: '1rem',
@@ -184,7 +184,7 @@ function RoleCard({
               </span>
             )}
           </p>
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
             {role.permissions.length} permissions ·{' '}
             {role.memberCount === 0
               ? 'nobody holds this role'
@@ -236,9 +236,9 @@ function PermissionSummary({ permissions }: { permissions: readonly Permission[]
         if (count === 0) return null;
 
         return (
-          <p key={group.key} style={{ margin: 0, fontSize: '0.75rem', color: '#475569' }}>
+          <p key={group.key} style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
             <span style={{ fontWeight: 600 }}>{group.label}</span>{' '}
-            <span style={{ color: '#94a3b8' }}>
+            <span style={{ color: 'var(--color-text-subtle)' }}>
               {count}/{group.permissions.length}
             </span>
           </p>
@@ -309,7 +309,7 @@ function RoleForm({
     <form
       action={formAction}
       style={{
-        border: `1px solid ${mode === 'edit' ? '#2563eb' : '#e2e8f0'}`,
+        border: `1px solid ${mode === 'edit' ? 'var(--color-accent)' : 'var(--color-border)'}`,
         borderRadius: 10,
         background: mode === 'edit' ? '#f8fbff' : '#fff',
         padding: '1rem',
@@ -340,7 +340,7 @@ function RoleForm({
           </p>
         )}
         {mode === 'edit' && memberCount !== undefined && memberCount > 0 && (
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>
+          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             Changing these permissions affects all {memberCount}{' '}
             {memberCount === 1 ? 'person' : 'people'} holding this role, immediately.
           </p>
@@ -352,10 +352,10 @@ function RoleForm({
           role="alert"
           style={{
             padding: '0.625rem 0.75rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
+            background: 'var(--color-danger-bg)',
+            border: '1px solid var(--color-danger-border)',
             borderRadius: 6,
-            color: '#991b1b',
+            color: 'var(--color-danger)',
             fontSize: '0.8125rem',
           }}
         >
@@ -366,7 +366,7 @@ function RoleForm({
       <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
         <legend style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
           Permissions{' '}
-          <span style={{ fontWeight: 400, color: '#64748b' }}>
+          <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             ({selectedCount} of {total} selected)
           </span>
         </legend>
@@ -384,7 +384,7 @@ function RoleForm({
               <section
                 key={group.key}
                 style={{
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 8,
                   padding: '0.75rem',
                   background: '#fff',
@@ -403,11 +403,11 @@ function RoleForm({
                   <div>
                     <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>
                       {group.label}{' '}
-                      <span style={{ fontWeight: 400, color: '#94a3b8', fontSize: '0.75rem' }}>
+                      <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)', fontSize: '0.75rem' }}>
                         {selectedInGroup}/{group.permissions.length}
                       </span>
                     </p>
-                    <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>
+                    <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
                       {group.description}
                     </p>
                   </div>
@@ -419,7 +419,7 @@ function RoleForm({
                         background: 'none',
                         border: 'none',
                         padding: 0,
-                        color: '#1d4ed8',
+                        color: 'var(--color-accent)',
                         fontSize: '0.75rem',
                         cursor: 'pointer',
                         textDecoration: 'underline',
@@ -460,10 +460,10 @@ function RoleForm({
                           style={{ marginTop: 2 }}
                         />
                         <span>
-                          <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.75rem', color: '#0f172a' }}>
+                          <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.75rem', color: 'var(--color-text)' }}>
                             {permission}
                           </span>
-                          <span style={{ display: 'block', color: '#64748b' }}>
+                          <span style={{ display: 'block', color: 'var(--color-text-subtle)' }}>
                             {permissionDescription(permission)}
                           </span>
                           {!canGrant && (
@@ -555,9 +555,9 @@ function Feedback({ status, message }: { status: string; message: string }) {
         padding: '0.5rem 0.75rem',
         borderRadius: 6,
         fontSize: '0.8125rem',
-        background: isError ? '#fef2f2' : '#f0fdf4',
-        border: `1px solid ${isError ? '#fecaca' : '#bbf7d0'}`,
-        color: isError ? '#991b1b' : '#166534',
+        background: isError ? 'var(--color-danger-bg)' : 'var(--color-success-bg)',
+        border: `1px solid ${isError ? 'var(--color-danger-border)' : 'var(--color-success-border)'}`,
+        color: isError ? 'var(--color-danger)' : 'var(--color-success)',
       }}
     >
       {message}
@@ -568,8 +568,8 @@ function Feedback({ status, message }: { status: string; message: string }) {
 function Chip({ children, tone }: { children: React.ReactNode; tone: 'neutral' | 'info' }) {
   const palette =
     tone === 'info'
-      ? { background: '#eff6ff', border: '#bfdbfe', color: '#1e40af' }
-      : { background: '#f1f5f9', border: '#e2e8f0', color: '#475569' };
+      ? { background: 'var(--color-success-bg)', border: 'var(--color-success-border)', color: '#1e40af' }
+      : { background: 'var(--color-border)', border: 'var(--color-border)', color: 'var(--color-text-muted)' };
 
   return (
     <span
@@ -604,12 +604,12 @@ function SmallButton({
       style={{
         padding: '0.25rem 0.5rem',
         background: '#fff',
-        border: '1px solid #cbd5e1',
+        border: '1px solid var(--color-border-strong)',
         borderRadius: 5,
         fontSize: '0.75rem',
         fontWeight: 600,
         cursor: 'pointer',
-        color: tone === 'danger' ? '#991b1b' : '#334155',
+        color: tone === 'danger' ? 'var(--color-danger)' : '#334155',
       }}
     >
       {children}
@@ -622,7 +622,7 @@ const errorStyle: React.CSSProperties = { margin: 0, fontSize: '0.75rem', color:
 
 const primaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
-  background: '#2563eb',
+  background: 'var(--color-accent)',
   color: '#fff',
   border: 'none',
   borderRadius: 6,
@@ -634,8 +634,8 @@ const primaryButtonStyle: React.CSSProperties = {
 const secondaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
   background: '#fff',
-  color: '#0f172a',
-  border: '1px solid #cbd5e1',
+  color: 'var(--color-text)',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   fontSize: '0.875rem',
   fontWeight: 600,
@@ -645,7 +645,7 @@ const secondaryButtonStyle: React.CSSProperties = {
 function inputStyle(invalid: boolean): React.CSSProperties {
   return {
     padding: '0.5rem 0.625rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
     borderRadius: 6,
     fontSize: '0.875rem',
     width: '100%',

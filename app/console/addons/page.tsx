@@ -137,24 +137,24 @@ export default async function AddOnsPage() {
         padding: '2rem',
         maxWidth: '60rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/menu" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/menu" style={{ color: 'var(--color-accent)' }}>
           Menu
         </Link>
-        <Link href="/console/extras" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/extras" style={{ color: 'var(--color-accent)' }}>
           Availability
         </Link>
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Add-on groups</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Build a list of extras once, then choose which of {business.name}&apos;s dishes
           offer it. A drink stays unticked and never shows them.
         </p>

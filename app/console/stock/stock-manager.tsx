@@ -66,11 +66,11 @@ export function StockManager({
           style={{
             margin: 0,
             padding: '0.75rem 1rem',
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
+            background: 'var(--color-warning-bg)',
+            border: '1px solid var(--color-warning-border)',
             borderRadius: 8,
             fontSize: '0.875rem',
-            color: '#78350f',
+            color: 'var(--color-warning)',
           }}
         >
           <strong>
@@ -83,19 +83,19 @@ export function StockManager({
       <section>
         <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.125rem' }}>
           Items
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             {items.length} total · {tracked.length} stock-tracked
           </span>
         </h2>
 
         {items.length === 0 ? (
-          <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
             No items yet. Add items on the menu screen first.
           </p>
         ) : (
           <div
             style={{
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--color-border)',
               borderRadius: 10,
               overflow: 'hidden',
               background: '#ffffff',
@@ -103,7 +103,7 @@ export function StockManager({
           >
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
               <thead>
-                <tr style={{ background: '#f8fafc', textAlign: 'left' }}>
+                <tr style={{ background: 'var(--color-bg)', textAlign: 'left' }}>
                   <th style={thStyle}>Item</th>
                   <th style={thStyle}>Stock</th>
                   <th style={thStyle}>Tracking</th>
@@ -121,13 +121,13 @@ export function StockManager({
 
       <section>
         <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.125rem' }}>Recent adjustments</h2>
-        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           Every adjustment is recorded permanently with who made it and why. Entries cannot
           be edited or deleted — record a correcting entry instead.
         </p>
 
         {recentAdjustments.length === 0 ? (
-          <p style={{ margin: 0, fontSize: '0.875rem', color: '#475569' }}>
+          <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
             No adjustments recorded yet.
           </p>
         ) : (
@@ -140,7 +140,7 @@ export function StockManager({
                   justifyContent: 'space-between',
                   gap: '1rem',
                   padding: '0.5rem 0.75rem',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 6,
                   fontSize: '0.8125rem',
                   background: '#ffffff',
@@ -150,7 +150,7 @@ export function StockManager({
                   <strong>{adjustment.itemName}</strong>{' '}
                   <span
                     style={{
-                      color: adjustment.delta > 0 ? '#166534' : '#991b1b',
+                      color: adjustment.delta > 0 ? 'var(--color-success)' : 'var(--color-danger)',
                       fontWeight: 600,
                     }}
                   >
@@ -159,10 +159,10 @@ export function StockManager({
                   </span>{' '}
                   · {REASON_LABELS[adjustment.reason] ?? adjustment.reason}
                   {adjustment.note !== '' && (
-                    <span style={{ color: '#64748b' }}> — {adjustment.note}</span>
+                    <span style={{ color: 'var(--color-text-subtle)' }}> — {adjustment.note}</span>
                   )}
                 </span>
-                <span style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                <span style={{ color: 'var(--color-text-subtle)', whiteSpace: 'nowrap' }}>
                   {formatTimestamp(adjustment.createdAt)}
                 </span>
               </li>
@@ -182,10 +182,10 @@ function StockRow({ item }: { item: StockItemView }) {
     item.isStockTracked && item.lowStockThreshold > 0 && item.stockQty <= item.lowStockThreshold;
 
   return (
-    <tr style={{ borderTop: '1px solid #f1f5f9', verticalAlign: 'top' }}>
+    <tr style={{ borderTop: '1px solid var(--color-border)', verticalAlign: 'top' }}>
       <td style={tdStyle}>
         <span style={{ fontWeight: 600 }}>{item.name}</span>
-        <span style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8' }}>
+        <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
           {item.categoryName}
         </span>
       </td>
@@ -196,23 +196,23 @@ function StockRow({ item }: { item: StockItemView }) {
             <span
               style={{
                 fontWeight: 600,
-                color: soldOut ? '#991b1b' : low ? '#b45309' : '#0f172a',
+                color: soldOut ? 'var(--color-danger)' : low ? '#b45309' : 'var(--color-text)',
               }}
             >
               {item.stockQty}
             </span>
-            {soldOut && <span style={{ marginLeft: '0.5rem', color: '#991b1b', fontSize: '0.75rem' }}>sold out</span>}
+            {soldOut && <span style={{ marginLeft: '0.5rem', color: 'var(--color-danger)', fontSize: '0.75rem' }}>sold out</span>}
             {!soldOut && low && (
               <span style={{ marginLeft: '0.5rem', color: '#b45309', fontSize: '0.75rem' }}>low</span>
             )}
             {item.lowStockThreshold > 0 && (
-              <span style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8' }}>
+              <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
                 alerts at {item.lowStockThreshold}
               </span>
             )}
           </>
         ) : (
-          <span style={{ color: '#64748b' }}>Not tracked — unlimited</span>
+          <span style={{ color: 'var(--color-text-subtle)' }}>Not tracked — unlimited</span>
         )}
 
         {adjusting && (
@@ -240,7 +240,7 @@ function StockRow({ item }: { item: StockItemView }) {
               style={{
                 padding: '0.25rem 0.5rem',
                 background: '#ffffff',
-                border: '1px solid #cbd5e1',
+                border: '1px solid var(--color-border-strong)',
                 borderRadius: 5,
                 fontSize: '0.75rem',
                 fontWeight: 600,
@@ -311,7 +311,7 @@ function AdjustForm({
         />
       </div>
 
-      <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>
+      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
         Currently {currentQty}. Use a negative number for wastage.
       </p>
 
@@ -323,9 +323,9 @@ function AdjustForm({
             fontSize: '0.75rem',
             padding: '0.375rem 0.5rem',
             borderRadius: 4,
-            background: state.status === 'error' ? '#fef2f2' : '#f0fdf4',
-            border: `1px solid ${state.status === 'error' ? '#fecaca' : '#bbf7d0'}`,
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            background: state.status === 'error' ? 'var(--color-danger-bg)' : 'var(--color-success-bg)',
+            border: `1px solid ${state.status === 'error' ? 'var(--color-danger-border)' : 'var(--color-success-border)'}`,
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -338,7 +338,7 @@ function AdjustForm({
           disabled={pending}
           style={{
             padding: '0.25rem 0.5rem',
-            background: '#2563eb',
+            background: 'var(--color-accent)',
             color: '#ffffff',
             border: 'none',
             borderRadius: 5,
@@ -355,7 +355,7 @@ function AdjustForm({
           style={{
             padding: '0.25rem 0.5rem',
             background: '#ffffff',
-            border: '1px solid #cbd5e1',
+            border: '1px solid var(--color-border-strong)',
             borderRadius: 5,
             fontSize: '0.75rem',
             fontWeight: 600,
@@ -405,19 +405,19 @@ function TrackToggle({
         style={{
           padding: '0.25rem 0.5rem',
           background: '#ffffff',
-          border: '1px solid #cbd5e1',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 5,
           fontSize: '0.75rem',
           fontWeight: 600,
           cursor: pending ? 'not-allowed' : 'pointer',
-          color: isTracked ? '#991b1b' : '#166534',
+          color: isTracked ? 'var(--color-danger)' : 'var(--color-success)',
         }}
       >
         {isTracked ? 'Stop tracking' : 'Track stock'}
       </button>
 
       {state.status === 'error' && state.message !== null && (
-        <span role="alert" style={{ fontSize: '0.75rem', color: '#991b1b' }}>
+        <span role="alert" style={{ fontSize: '0.75rem', color: 'var(--color-danger)' }}>
           {state.message}
         </span>
       )}
@@ -441,8 +441,8 @@ const thStyle: React.CSSProperties = {
   fontWeight: 600,
   textTransform: 'uppercase',
   letterSpacing: '0.04em',
-  color: '#64748b',
-  borderBottom: '1px solid #e2e8f0',
+  color: 'var(--color-text-subtle)',
+  borderBottom: '1px solid var(--color-border)',
 };
 
 const tdStyle: React.CSSProperties = {
@@ -454,14 +454,14 @@ const miniLabelStyle: React.CSSProperties = {
   display: 'block',
   fontSize: '0.6875rem',
   fontWeight: 600,
-  color: '#475569',
+  color: 'var(--color-text-muted)',
   marginBottom: '0.125rem',
 };
 
 function smallInput(invalid: boolean): React.CSSProperties {
   return {
     padding: '0.3125rem 0.4375rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
     borderRadius: 5,
     fontSize: '0.8125rem',
     width: '100%',

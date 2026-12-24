@@ -57,7 +57,7 @@ export function VenueMenuManager({
           onChange={(event) => setVenueId(event.target.value)}
           style={{
             padding: '0.5rem 0.625rem',
-            border: '1px solid #cbd5e1',
+            border: '1px solid var(--color-border-strong)',
             borderRadius: 6,
             fontSize: '0.875rem',
             background: '#ffffff',
@@ -114,7 +114,7 @@ function DishRow({
         display: 'grid',
         gap: '0.5rem',
         padding: '0.75rem 0.875rem',
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--color-border)',
         borderRadius: 8,
         background: '#ffffff',
       }}
@@ -126,7 +126,7 @@ function DishRow({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
           <div>
             <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>{dish.name}</p>
-            <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+            <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
               {dish.categoryName} · business price {formatNaira(dish.basePriceKobo)}
             </p>
           </div>
@@ -155,7 +155,7 @@ function DishRow({
                 style={{
                   width: '7rem',
                   padding: '0.3rem 0.5rem',
-                  border: `1px solid ${state.fieldErrors['priceOverride'] ? '#dc2626' : '#cbd5e1'}`,
+                  border: `1px solid ${state.fieldErrors['priceOverride'] ? '#dc2626' : 'var(--color-border-strong)'}`,
                   borderRadius: 5,
                   fontSize: '0.8125rem',
                   fontFamily: 'inherit',
@@ -167,7 +167,7 @@ function DishRow({
               disabled={pending}
               style={{
                 padding: '0.35rem 0.75rem',
-                background: pending ? '#94a3b8' : '#2563eb',
+                background: pending ? 'var(--color-text-subtle)' : 'var(--color-accent)',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: 5,
@@ -187,7 +187,7 @@ function DishRow({
             style={{
               margin: 0,
               fontSize: '0.75rem',
-              color: state.status === 'error' ? '#991b1b' : '#166534',
+              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
             }}
           >
             {state.message}

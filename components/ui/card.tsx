@@ -1,7 +1,7 @@
 /**
  * Card, SectionHeader, Panel - structure primitives.
  *
- * These replace the ad-hoc `border: 1px solid #e2e8f0; borderRadius: 8` objects that
+ * These replace the ad-hoc `border: 1px solid var(--color-border); borderRadius: 8` objects that
  * repeated across the console. A card is a surface with a border; a panel is a card with
  * a header; both are defined once.
  */
@@ -65,7 +65,7 @@ export function Panel({ title, meta, actions, children, style, bodyStyle }: Pane
         }}
       >
         <div style={{ minWidth: 0 }}>
-          <h3 style={{ margin: 0, fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
+          <h3 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: 'var(--text-md)', fontWeight: 'var(--weight-bold)' }}>
             {title}
           </h3>
           {meta !== undefined && (
@@ -110,7 +110,7 @@ export function SectionHeader({ title, count, description, actions }: SectionHea
       }}
     >
       <div style={{ minWidth: 0 }}>
-        <h1 style={{ margin: 0, fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)' }}>
+        <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', lineHeight: 'var(--leading-heading)', letterSpacing: '-0.01em' }}>
           {title}
           {count !== undefined && (
             <span

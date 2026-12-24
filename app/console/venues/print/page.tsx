@@ -79,7 +79,7 @@ export default async function QrPrintPage() {
         padding: '1.5rem',
         maxWidth: '64rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <style>{`
@@ -93,12 +93,12 @@ export default async function QrPrintPage() {
 
       <div className="qr-noprint" style={{ marginBottom: '1.25rem' }}>
         <nav style={{ marginBottom: '0.75rem', fontSize: '0.875rem' }}>
-          <Link href="/console/venues" style={{ color: '#1d4ed8' }}>
+          <Link href="/console/venues" style={{ color: 'var(--color-accent)' }}>
             ← Back to venues
           </Link>
         </nav>
         <h1 style={{ margin: 0, fontSize: '1.375rem' }}>Printable QR codes</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           {rows.length} {rows.length === 1 ? 'sticker' : 'stickers'} for {business.name} - one
           per venue. Print the same sticker as many times as you need and place it wherever
           guests are. A code only orders while its venue is open.
@@ -106,7 +106,7 @@ export default async function QrPrintPage() {
       </div>
 
       {rows.length === 0 ? (
-        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           No venues yet. Add a venue first - every venue gets its own QR code.
         </p>
       ) : (
@@ -117,7 +117,7 @@ export default async function QrPrintPage() {
               id={`venue-${row.id}`}
               className="qr-card"
               style={{
-                border: '1px solid #e2e8f0',
+                border: '1px solid var(--color-border)',
                 borderRadius: 12,
                 padding: '1rem',
                 textAlign: 'center',
@@ -132,11 +132,11 @@ export default async function QrPrintPage() {
                 dangerouslySetInnerHTML={{ __html: qrSvg(row.url) }}
               />
               <p style={{ margin: '0.625rem 0 0', fontSize: '1rem', fontWeight: 700 }}>{row.name}</p>
-              <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+              <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
                 Scan to see the menu and order
               </p>
               {row.asksTable && (
-                <p style={{ margin: '0.125rem 0 0', fontSize: '0.6875rem', color: '#94a3b8' }}>
+                <p style={{ margin: '0.125rem 0 0', fontSize: '0.6875rem', color: 'var(--color-text-subtle)' }}>
                   You will be asked which table you are at
                 </p>
               )}
@@ -144,7 +144,7 @@ export default async function QrPrintPage() {
                 style={{
                   margin: '0.375rem 0 0',
                   fontSize: '0.625rem',
-                  color: '#94a3b8',
+                  color: 'var(--color-text-subtle)',
                   wordBreak: 'break-all',
                 }}
               >

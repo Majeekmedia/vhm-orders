@@ -73,7 +73,7 @@ export function VenueManager({ venues }: { venues: readonly VenueView[] }) {
       >
         <h2 style={{ margin: 0, fontSize: '1.125rem' }}>
           Venues
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             {venues.length}
           </span>
         </h2>
@@ -87,7 +87,7 @@ export function VenueManager({ venues }: { venues: readonly VenueView[] }) {
       {showNewVenue && <NewVenueForm onDone={() => setShowNewVenue(false)} />}
 
       {venues.length === 0 ? (
-        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           No venues yet. A venue is one operating unit — a restaurant, a bar, a hotel or a
           court. Add one, then add its tables or rooms to get QR codes.
         </p>
@@ -113,7 +113,7 @@ function VenueLayoutControl({ venue }: { venue: VenueView }) {
       <input type="hidden" name="venueId" value={venue.id} />
       <label
         htmlFor={`layout-${venue.id}`}
-        style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}
+        style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}
       >
         Menu layout
       </label>
@@ -124,11 +124,11 @@ function VenueLayoutControl({ venue }: { venue: VenueView }) {
         onChange={(event) => event.currentTarget.form?.requestSubmit()}
         style={{
           padding: '0.25rem 0.375rem',
-          border: '1px solid #cbd5e1',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 5,
           fontSize: '0.75rem',
           background: '#fff',
-          color: '#0f172a',
+          color: 'var(--color-text)',
           fontFamily: 'inherit',
         }}
       >
@@ -139,13 +139,13 @@ function VenueLayoutControl({ venue }: { venue: VenueView }) {
           </option>
         ))}
       </select>
-      {pending && <span style={{ fontSize: '0.6875rem', color: '#64748b' }}>saving…</span>}
+      {pending && <span style={{ fontSize: '0.6875rem', color: 'var(--color-text-subtle)' }}>saving…</span>}
       {state.message !== null && (
         <span
           role="status"
           style={{
             fontSize: '0.6875rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
             maxWidth: '12rem',
           }}
         >
@@ -175,12 +175,12 @@ function AskTableControl({ venue }: { venue: VenueView }) {
         title="Ask guests to pick their table when they open this venue's page."
         style={{
           padding: '0.25rem 0.5rem',
-          border: '1px solid #cbd5e1',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 5,
           fontSize: '0.6875rem',
           fontWeight: 600,
-          background: venue.askTableOnScan ? '#0f172a' : '#fff',
-          color: venue.askTableOnScan ? '#fff' : '#0f172a',
+          background: venue.askTableOnScan ? 'var(--color-text)' : '#fff',
+          color: venue.askTableOnScan ? '#fff' : 'var(--color-text)',
           cursor: pending ? 'not-allowed' : 'pointer',
           whiteSpace: 'nowrap',
         }}
@@ -192,7 +192,7 @@ function AskTableControl({ venue }: { venue: VenueView }) {
           role="status"
           style={{
             fontSize: '0.6875rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
             maxWidth: '12rem',
           }}
         >
@@ -223,7 +223,7 @@ function RegenerateQrForm({ venueId }: { venueId: string }) {
           padding: '0.25rem 0.5rem',
           background: '#fff',
           color: '#b45309',
-          border: '1px solid #fde68a',
+          border: '1px solid var(--color-warning-border)',
           borderRadius: 5,
           fontSize: '0.6875rem',
           fontWeight: 600,
@@ -238,7 +238,7 @@ function RegenerateQrForm({ venueId }: { venueId: string }) {
           style={{
             margin: '0.25rem 0 0',
             fontSize: '0.75rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -255,7 +255,7 @@ function VenueCard({ venue }: { venue: VenueView }) {
   return (
     <section
       style={{
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--color-border)',
         borderRadius: 10,
         background: '#fff',
         overflow: 'hidden',
@@ -268,19 +268,19 @@ function VenueCard({ venue }: { venue: VenueView }) {
           justifyContent: 'space-between',
           gap: '0.75rem',
           padding: '0.75rem 1rem',
-          background: '#f8fafc',
-          borderBottom: '1px solid #e2e8f0',
+          background: 'var(--color-bg)',
+          borderBottom: '1px solid var(--color-border)',
           flexWrap: 'wrap',
         }}
       >
         <div>
           <h3 style={{ margin: 0, fontSize: '1rem' }}>
             {venue.name}
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: '#64748b' }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
               {VENUE_KIND_LABELS[venue.kind]}
             </span>
           </h3>
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             {venue.isActive ? 'Open for ordering' : 'Closed for ordering'}
             {venue.points.length > 0 && (
               <>
@@ -290,7 +290,7 @@ function VenueCard({ venue }: { venue: VenueView }) {
             )}
           </p>
           {venue.slug !== null && (
-            <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+            <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
               Venue page:{' '}
               <code style={{ fontFamily: 'ui-monospace, monospace' }}>/v/{venue.slug}</code>
             </p>
@@ -317,7 +317,7 @@ function VenueCard({ venue }: { venue: VenueView }) {
       {adding && <NewServicePointForm venueId={venue.id} onDone={() => setAdding(false)} />}
 
       {venue.points.length === 0 ? (
-        <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+        <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
           No tables, rooms or courts yet. A venue does not need any to take orders - add them
           only when you want guests to tell you where they are sitting.
         </p>
@@ -343,17 +343,17 @@ function VenueQrBlock({ venue }: { venue: VenueView }) {
     <div
       style={{
         padding: '0.875rem 1rem',
-        borderBottom: '1px solid #f1f5f9',
+        borderBottom: '1px solid var(--color-border)',
         background: '#ffffff',
       }}
     >
       <p style={{ margin: 0, fontSize: '0.8125rem', fontWeight: 700 }}>
         Venue QR code
-        <span style={{ marginLeft: '0.5rem', fontWeight: 400, color: '#64748b', fontSize: '0.75rem' }}>
+        <span style={{ marginLeft: '0.5rem', fontWeight: 400, color: 'var(--color-text-subtle)', fontSize: '0.75rem' }}>
           one code for the whole venue - print it as many times as you need
         </span>
       </p>
-      <p style={{ margin: '0.125rem 0 0.5rem', fontSize: '0.75rem', color: '#64748b' }}>
+      <p style={{ margin: '0.125rem 0 0.5rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
         {venue.askTableOnScan && venue.points.length > 0
           ? 'Guests who scan it are asked which table they are at.'
           : 'Guests who scan it go straight to the menu.'}
@@ -376,11 +376,11 @@ function VenueQrBlock({ venue }: { venue: VenueView }) {
             flex: '1 1 16rem',
             minWidth: 0,
             padding: '0.3125rem 0.4375rem',
-            border: '1px solid #cbd5e1',
+            border: '1px solid var(--color-border-strong)',
             borderRadius: 5,
             fontSize: '0.6875rem',
             fontFamily: 'ui-monospace, monospace',
-            background: '#f8fafc',
+            background: 'var(--color-bg)',
           }}
         />
         <button
@@ -431,12 +431,12 @@ function VenueOpenControl({ venue }: { venue: VenueView }) {
         title="Open or close this venue for ordering."
         style={{
           padding: '0.25rem 0.5rem',
-          border: '1px solid #cbd5e1',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 5,
           fontSize: '0.6875rem',
           fontWeight: 600,
-          background: venue.isActive ? '#166534' : '#fff',
-          color: venue.isActive ? '#fff' : '#0f172a',
+          background: venue.isActive ? 'var(--color-success)' : '#fff',
+          color: venue.isActive ? '#fff' : 'var(--color-text)',
           cursor: pending ? 'not-allowed' : 'pointer',
           whiteSpace: 'nowrap',
         }}
@@ -449,7 +449,7 @@ function VenueOpenControl({ venue }: { venue: VenueView }) {
           style={{
             marginLeft: '0.375rem',
             fontSize: '0.6875rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -472,7 +472,7 @@ function ServicePointRow({ point }: { point: ServicePointView }) {
         justifyContent: 'space-between',
         gap: '1rem',
         padding: '0.875rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         flexWrap: 'wrap',
       }}
     >
@@ -483,12 +483,12 @@ function ServicePointRow({ point }: { point: ServicePointView }) {
             <Chip tone={isOpen ? 'open' : 'closed'}>{isOpen ? 'Open' : 'Closed'}</Chip>
           </span>
           {point.capacity !== null && (
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: '#94a3b8', fontWeight: 400 }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)', fontWeight: 400 }}>
               seats {point.capacity}
             </span>
           )}
         </p>
-        <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+        <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
           {KIND_LABELS[point.kind]} - a table a guest can name on this venue's QR page
         </p>
 
@@ -498,7 +498,7 @@ function ServicePointRow({ point }: { point: ServicePointView }) {
             style={{
               margin: '0.375rem 0 0',
               fontSize: '0.75rem',
-              color: state.status === 'error' ? '#991b1b' : '#166534',
+              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
             }}
           >
             {state.message}
@@ -514,9 +514,9 @@ function ServicePointRow({ point }: { point: ServicePointView }) {
           disabled={pending}
           style={{
             padding: '0.375rem 0.625rem',
-            background: isOpen ? '#fff' : '#166534',
-            color: isOpen ? '#991b1b' : '#fff',
-            border: isOpen ? '1px solid #cbd5e1' : 'none',
+            background: isOpen ? '#fff' : 'var(--color-success)',
+            color: isOpen ? 'var(--color-danger)' : '#fff',
+            border: isOpen ? '1px solid var(--color-border-strong)' : 'none',
             borderRadius: 6,
             fontSize: '0.75rem',
             fontWeight: 600,
@@ -541,7 +541,7 @@ function NewVenueForm({ onDone }: { onDone: () => void }) {
         display: 'grid',
         gap: '0.75rem',
         padding: '1rem',
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--color-border)',
         borderRadius: 10,
         background: '#fff',
       }}
@@ -549,7 +549,7 @@ function NewVenueForm({ onDone }: { onDone: () => void }) {
       {state.message !== null && (
         <p
           role="status"
-          style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}
+          style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}
         >
           {state.message}
         </p>
@@ -591,7 +591,7 @@ function NewVenueForm({ onDone }: { onDone: () => void }) {
       */}
       <div style={{ display: 'grid', gap: '0.25rem' }}>
         <label htmlFor="venue-slug" style={labelStyle}>
-          Web address <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+          Web address <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>(optional)</span>
         </label>
         <input
           id="venue-slug"
@@ -600,7 +600,7 @@ function NewVenueForm({ onDone }: { onDone: () => void }) {
           aria-describedby="venue-slug-hint"
           style={inputStyle(Boolean(state.fieldErrors['slug']))}
         />
-        <p id="venue-slug-hint" style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>
+        <p id="venue-slug-hint" style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
           Lowercase letters, numbers and hyphens. Left blank, it is made from the name.
         </p>
         {state.fieldErrors['slug'] !== undefined && <p style={errorStyle}>{state.fieldErrors['slug']}</p>}
@@ -608,7 +608,7 @@ function NewVenueForm({ onDone }: { onDone: () => void }) {
 
       <div style={{ display: 'grid', gap: '0.25rem' }}>
         <label htmlFor="venue-description" style={labelStyle}>
-          About this venue <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+          About this venue <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>(optional)</span>
         </label>
         <textarea
           id="venue-description"
@@ -625,7 +625,7 @@ function NewVenueForm({ onDone }: { onDone: () => void }) {
 
       <div style={{ display: 'grid', gap: '0.25rem' }}>
         <label htmlFor="venue-cover" style={labelStyle}>
-          Cover photo <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+          Cover photo <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>(optional)</span>
         </label>
         <input
           id="venue-cover"
@@ -661,8 +661,8 @@ function NewServicePointForm({ venueId, onDone }: { venueId: string; onDone: () 
         display: 'grid',
         gap: '0.75rem',
         padding: '1rem',
-        borderBottom: '1px solid #f1f5f9',
-        background: '#fbfdff',
+        borderBottom: '1px solid var(--color-border)',
+        background: 'var(--color-surface-tint)',
       }}
     >
       <input type="hidden" name="venueId" value={venueId} />
@@ -670,7 +670,7 @@ function NewServicePointForm({ venueId, onDone }: { venueId: string; onDone: () 
       {state.message !== null && (
         <p
           role="status"
-          style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}
+          style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}
         >
           {state.message}
         </p>
@@ -706,7 +706,7 @@ function NewServicePointForm({ venueId, onDone }: { venueId: string; onDone: () 
 
         <div style={{ display: 'grid', gap: '0.25rem' }}>
           <label htmlFor={`capacity-${venueId}`} style={labelStyle}>
-            Seats <span style={{ fontWeight: 400, color: '#94a3b8' }}>(optional)</span>
+            Seats <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>(optional)</span>
           </label>
           <input
             id={`capacity-${venueId}`}
@@ -733,8 +733,8 @@ function NewServicePointForm({ venueId, onDone }: { venueId: string; onDone: () 
 function Chip({ children, tone }: { children: React.ReactNode; tone: 'open' | 'closed' }) {
   const palette =
     tone === 'open'
-      ? { background: '#f0fdf4', border: '#bbf7d0', color: '#166534' }
-      : { background: '#f1f5f9', border: '#e2e8f0', color: '#475569' };
+      ? { background: 'var(--color-success-bg)', border: 'var(--color-success-border)', color: 'var(--color-success)' }
+      : { background: 'var(--color-border)', border: 'var(--color-border)', color: 'var(--color-text-muted)' };
 
   return (
     <span
@@ -760,7 +760,7 @@ const errorStyle: React.CSSProperties = { margin: 0, fontSize: '0.75rem', color:
 
 const primaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
-  background: '#2563eb',
+  background: 'var(--color-accent)',
   color: '#fff',
   border: 'none',
   borderRadius: 6,
@@ -773,8 +773,8 @@ const primaryButtonStyle: React.CSSProperties = {
 const secondaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
   background: '#fff',
-  color: '#0f172a',
-  border: '1px solid #cbd5e1',
+  color: 'var(--color-text)',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   fontSize: '0.875rem',
   fontWeight: 600,
@@ -785,7 +785,7 @@ const smallButtonStyle: React.CSSProperties = {
   padding: '0.3125rem 0.5rem',
   background: '#fff',
   color: '#334155',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 5,
   fontSize: '0.6875rem',
   fontWeight: 600,
@@ -795,7 +795,7 @@ const smallButtonStyle: React.CSSProperties = {
 function inputStyle(invalid: boolean): React.CSSProperties {
   return {
     padding: '0.5rem 0.625rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
     borderRadius: 6,
     fontSize: '0.875rem',
     width: '100%',

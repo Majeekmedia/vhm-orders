@@ -211,12 +211,12 @@ export function TakeOrder({
           role="status"
           style={{
             padding: '1.25rem',
-            background: '#f0fdf4',
-            border: '1px solid #bbf7d0',
+            background: 'var(--color-success-bg)',
+            border: '1px solid var(--color-success-border)',
             borderRadius: 10,
           }}
         >
-          <p style={{ margin: 0, fontWeight: 600, color: '#166534' }}>{state.message}</p>
+          <p style={{ margin: 0, fontWeight: 600, color: 'var(--color-success)' }}>{state.message}</p>
           <p
             style={{
               margin: '0.5rem 0 0',
@@ -228,7 +228,7 @@ export function TakeOrder({
             {state.reference}
           </p>
           {state.totalFormatted !== null && (
-            <p style={{ margin: '0.25rem 0 0', color: '#166534' }}>Total {state.totalFormatted}</p>
+            <p style={{ margin: '0.25rem 0 0', color: 'var(--color-success)' }}>Total {state.totalFormatted}</p>
           )}
         </div>
         <button type="button" onClick={clearOrder} style={primaryButton}>
@@ -249,11 +249,11 @@ export function TakeOrder({
           role="alert"
           style={{
             padding: '0.75rem 1rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
+            background: 'var(--color-danger-bg)',
+            border: '1px solid var(--color-danger-border)',
             borderRadius: 8,
             fontSize: '0.875rem',
-            color: '#991b1b',
+            color: 'var(--color-danger)',
           }}
         >
           <ul style={{ margin: 0, paddingLeft: '1.125rem' }}>
@@ -295,7 +295,7 @@ export function TakeOrder({
                 margin: '0 0 0.5rem',
                 fontSize: (category.depth ?? 0) > 0 ? '0.8125rem' : '0.9375rem',
                 fontWeight: (category.depth ?? 0) > 0 ? 600 : 700,
-                color: (category.depth ?? 0) > 0 ? '#64748b' : '#0f172a',
+                color: (category.depth ?? 0) > 0 ? 'var(--color-text-subtle)' : 'var(--color-text)',
                 letterSpacing: (category.depth ?? 0) > 0 ? '0.1em' : undefined,
                 textTransform: (category.depth ?? 0) > 0 ? 'uppercase' : undefined,
               }}
@@ -324,17 +324,17 @@ export function TakeOrder({
                         width: '100%',
                         textAlign: 'left',
                         padding: '0.625rem 0.75rem',
-                        background: unavailable ? '#f8fafc' : '#fff',
-                        border: '1px solid #e2e8f0',
+                        background: unavailable ? 'var(--color-bg)' : '#fff',
+                        border: '1px solid var(--color-border)',
                         borderRadius: 8,
                         cursor: unavailable ? 'not-allowed' : 'pointer',
-                        color: unavailable ? '#94a3b8' : '#0f172a',
+                        color: unavailable ? 'var(--color-text-subtle)' : 'var(--color-text)',
                         display: 'grid',
                         gap: '0.125rem',
                       }}
                     >
                       <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{item.name}</span>
-                      <span style={{ fontSize: '0.75rem', color: unavailable ? '#94a3b8' : '#64748b' }}>
+                      <span style={{ fontSize: '0.75rem', color: unavailable ? 'var(--color-text-subtle)' : 'var(--color-text-subtle)' }}>
                         {unavailable ? 'Unavailable' : formatNaira(item.priceKobo)}
                       </span>
                     </button>
@@ -349,7 +349,7 @@ export function TakeOrder({
       {/* The order so far. Sticky, because the waiter reads the total to the guest. */}
       <section
         style={{
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--color-border)',
           borderRadius: 10,
           background: '#fff',
           overflow: 'hidden',
@@ -358,8 +358,8 @@ export function TakeOrder({
         <header
           style={{
             padding: '0.625rem 1rem',
-            background: '#f8fafc',
-            borderBottom: '1px solid #e2e8f0',
+            background: 'var(--color-bg)',
+            borderBottom: '1px solid var(--color-border)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'baseline',
@@ -367,7 +367,7 @@ export function TakeOrder({
         >
           <h3 style={{ margin: 0, fontSize: '0.9375rem' }}>
             This order
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.8125rem', fontWeight: 400, color: '#64748b' }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.8125rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
               {itemCount} {itemCount === 1 ? 'item' : 'items'}
             </span>
           </h3>
@@ -379,7 +379,7 @@ export function TakeOrder({
         </header>
 
         {basket.length === 0 ? (
-          <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+          <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
             Tap an item above to start. Items with choices will ask for them.
           </p>
         ) : (
@@ -392,13 +392,13 @@ export function TakeOrder({
                   justifyContent: 'space-between',
                   gap: '0.75rem',
                   padding: '0.625rem 1rem',
-                  borderBottom: '1px solid #f1f5f9',
+                  borderBottom: '1px solid var(--color-border)',
                 }}
               >
                 <div style={{ minWidth: 0 }}>
                   <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>{line.name}</p>
                   {(line.variantName !== null || line.modifierNames.length > 0) && (
-                    <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                    <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
                       {[line.variantName, ...line.modifierNames].filter(Boolean).join(' · ')}
                     </p>
                   )}
@@ -456,7 +456,7 @@ export function TakeOrder({
                 display: 'flex',
                 justifyContent: 'space-between',
                 paddingTop: '0.375rem',
-                borderTop: '1px solid #e2e8f0',
+                borderTop: '1px solid var(--color-border)',
                 fontWeight: 700,
                 fontSize: '1rem',
               }}
@@ -470,7 +470,7 @@ export function TakeOrder({
             <div style={{ display: 'grid', gap: '0.25rem' }}>
               <label htmlFor="customerName" style={labelStyle}>
                 Guest name
-                <span style={{ fontWeight: 400, color: '#94a3b8' }}> (optional)</span>
+                <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}> (optional)</span>
               </label>
               <input
                 id="customerName"
@@ -484,7 +484,7 @@ export function TakeOrder({
             <div style={{ display: 'grid', gap: '0.25rem' }}>
               <label htmlFor="guestCount" style={labelStyle}>
                 Guests
-                <span style={{ fontWeight: 400, color: '#94a3b8' }}> (optional)</span>
+                <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}> (optional)</span>
               </label>
               <input
                 id="guestCount"
@@ -501,7 +501,7 @@ export function TakeOrder({
           <div style={{ display: 'grid', gap: '0.25rem' }}>
             <label htmlFor="notes" style={labelStyle}>
               Notes for the kitchen
-              <span style={{ fontWeight: 400, color: '#94a3b8' }}> (optional)</span>
+              <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}> (optional)</span>
             </label>
             <input
               id="notes"
@@ -518,7 +518,7 @@ export function TakeOrder({
             disabled={pending || basket.length === 0 || servicePointId === ''}
             style={{
               padding: '0.875rem 1rem',
-              background: pending || basket.length === 0 ? '#94a3b8' : '#0f172a',
+              background: pending || basket.length === 0 ? 'var(--color-text-subtle)' : 'var(--color-text)',
               color: '#fff',
               border: 'none',
               borderRadius: 10,
@@ -529,7 +529,7 @@ export function TakeOrder({
           >
             {pending ? 'Sending…' : basket.length === 0 ? 'Send order' : `Send order · ${formatNaira(totalKobo)}`}
           </button>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             The guest pays separately. Under this business&apos;s setting the kitchen only
             accepts the order once payment is recorded on the board.
           </p>
@@ -672,7 +672,7 @@ function ConfigureSheet({
             <legend style={legendStyle}>
               {group.name}
               {group.isRequired && <span style={{ color: '#b91c1c' }}> *</span>}
-              <span style={{ marginLeft: '0.375rem', fontWeight: 400, color: '#94a3b8' }}>
+              <span style={{ marginLeft: '0.375rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
                 {group.maxSelect > 1 ? `up to ${group.maxSelect}` : 'choose one'}
               </span>
             </legend>
@@ -688,14 +688,14 @@ function ConfigureSheet({
                       justifyContent: 'space-between',
                       gap: '0.75rem',
                       padding: '0.375rem 0.5rem',
-                      border: `1px solid ${qty > 0 ? '#0f172a' : '#e2e8f0'}`,
+                      border: `1px solid ${qty > 0 ? 'var(--color-text)' : 'var(--color-border)'}`,
                       borderRadius: 8,
                     }}
                   >
                     <span style={{ fontSize: '0.875rem' }}>
                       {option.name}
                       {option.priceDeltaKobo > 0 && (
-                        <span style={{ marginLeft: '0.375rem', color: '#64748b', fontSize: '0.8125rem' }}>
+                        <span style={{ marginLeft: '0.375rem', color: 'var(--color-text-subtle)', fontSize: '0.8125rem' }}>
                           +{formatNaira(option.priceDeltaKobo)}
                         </span>
                       )}
@@ -749,7 +749,7 @@ function ConfigureSheet({
           }
           style={{
             padding: '0.75rem 1rem',
-            background: groupsSatisfied ? '#0f172a' : '#94a3b8',
+            background: groupsSatisfied ? 'var(--color-text)' : 'var(--color-text-subtle)',
             color: '#fff',
             border: 'none',
             borderRadius: 10,
@@ -767,14 +767,14 @@ function ConfigureSheet({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--color-text-muted)' }}>
       <span>{label}</span>
       <span>{value}</span>
     </div>
   );
 }
 
-const labelStyle: React.CSSProperties = { fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a' };
+const labelStyle: React.CSSProperties = { fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-text)' };
 
 const legendStyle: React.CSSProperties = {
   fontSize: '0.8125rem',
@@ -785,17 +785,17 @@ const legendStyle: React.CSSProperties = {
 
 const inputStyle: React.CSSProperties = {
   padding: '0.5rem 0.625rem',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 8,
   fontSize: '0.875rem',
   fontFamily: 'inherit',
   background: '#fff',
-  color: '#0f172a',
+  color: 'var(--color-text)',
 };
 
 const primaryButton: React.CSSProperties = {
   padding: '0.75rem 1rem',
-  background: '#0f172a',
+  background: 'var(--color-text)',
   color: '#fff',
   border: 'none',
   borderRadius: 10,
@@ -807,9 +807,9 @@ const primaryButton: React.CSSProperties = {
 const secondaryLink: React.CSSProperties = {
   display: 'inline-block',
   padding: '0.625rem 1rem',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 10,
-  color: '#0f172a',
+  color: 'var(--color-text)',
   textDecoration: 'none',
   fontSize: '0.875rem',
   fontWeight: 600,
@@ -821,7 +821,7 @@ const linkButton: React.CSSProperties = {
   border: 'none',
   padding: 0,
   fontSize: '0.8125rem',
-  color: '#64748b',
+  color: 'var(--color-text-subtle)',
   cursor: 'pointer',
   textDecoration: 'underline',
 };
@@ -831,22 +831,22 @@ const stepperButton: React.CSSProperties = {
   height: '1.75rem',
   display: 'grid',
   placeItems: 'center',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   background: '#fff',
   fontSize: '1rem',
   lineHeight: 1,
   cursor: 'pointer',
-  color: '#0f172a',
+  color: 'var(--color-text)',
 };
 
 function chipButton(active: boolean): React.CSSProperties {
   return {
     padding: '0.375rem 0.75rem',
     borderRadius: 999,
-    border: `1px solid ${active ? '#0f172a' : '#cbd5e1'}`,
-    background: active ? '#0f172a' : '#fff',
-    color: active ? '#fff' : '#0f172a',
+    border: `1px solid ${active ? 'var(--color-text)' : 'var(--color-border-strong)'}`,
+    background: active ? 'var(--color-text)' : '#fff',
+    color: active ? '#fff' : 'var(--color-text)',
     fontSize: '0.8125rem',
     fontWeight: 600,
     cursor: 'pointer',

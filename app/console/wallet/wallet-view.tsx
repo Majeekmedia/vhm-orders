@@ -46,13 +46,13 @@ export function WalletViewScreen(props: WalletViewProps) {
         <section
           style={{
             padding: '1rem',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--color-border)',
             borderRadius: 10,
             background: '#ffffff',
           }}
         >
           <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.0625rem' }}>Request a payout</h2>
-          <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+          <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
             Minimum {props.minimumPayoutFormatted}, and never more than your available balance.
           </p>
           <form action={action} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -63,7 +63,7 @@ export function WalletViewScreen(props: WalletViewProps) {
               aria-label="Payout amount in naira"
               style={{
                 padding: '0.5rem 0.625rem',
-                border: '1px solid #cbd5e1',
+                border: '1px solid var(--color-border-strong)',
                 borderRadius: 6,
                 fontSize: '0.875rem',
                 width: '10rem',
@@ -76,7 +76,7 @@ export function WalletViewScreen(props: WalletViewProps) {
                 padding: '0.5rem 1rem',
                 borderRadius: 6,
                 border: 'none',
-                background: props.availableKobo < props.minimumPayoutKobo ? '#cbd5e1' : '#0f172a',
+                background: props.availableKobo < props.minimumPayoutKobo ? 'var(--color-border-strong)' : 'var(--color-text)',
                 color: '#ffffff',
                 fontSize: '0.875rem',
                 fontWeight: 600,
@@ -88,7 +88,7 @@ export function WalletViewScreen(props: WalletViewProps) {
             </button>
           </form>
           {props.availableKobo < props.minimumPayoutKobo && (
-            <p style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+            <p style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
               Your available balance is below the minimum payout.
             </p>
           )}
@@ -98,7 +98,7 @@ export function WalletViewScreen(props: WalletViewProps) {
               style={{
                 margin: '0.75rem 0 0',
                 fontSize: '0.8125rem',
-                color: state.status === 'error' ? '#991b1b' : '#166534',
+                color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
               }}
             >
               {state.message}
@@ -110,7 +110,7 @@ export function WalletViewScreen(props: WalletViewProps) {
       <section>
         <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.0625rem' }}>Statement</h2>
         {props.entries.length === 0 ? (
-          <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
+          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
             No ledger entries yet. The first online payment will appear here.
           </p>
         ) : (
@@ -123,7 +123,7 @@ export function WalletViewScreen(props: WalletViewProps) {
                   justifyContent: 'space-between',
                   gap: '1rem',
                   padding: '0.625rem 0.875rem',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 8,
                   background: '#ffffff',
                 }}
@@ -132,7 +132,7 @@ export function WalletViewScreen(props: WalletViewProps) {
                   <span style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600 }}>
                     {entry.label}
                   </span>
-                  <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b' }}>
+                  <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
                     {entry.memo} · {entry.createdAt}
                   </span>
                 </span>
@@ -141,7 +141,7 @@ export function WalletViewScreen(props: WalletViewProps) {
                     fontVariantNumeric: 'tabular-nums',
                     fontWeight: 700,
                     fontSize: '0.875rem',
-                    color: entry.positive ? '#166534' : '#991b1b',
+                    color: entry.positive ? 'var(--color-success)' : 'var(--color-danger)',
                   }}
                 >
                   {entry.amountFormatted}
@@ -168,12 +168,12 @@ function BalanceCard({
     <div
       style={{
         padding: '1rem',
-        border: `1px solid ${emphasis ? '#0f172a' : '#e2e8f0'}`,
+        border: `1px solid ${emphasis ? 'var(--color-text)' : 'var(--color-border)'}`,
         borderRadius: 10,
         background: '#ffffff',
       }}
     >
-      <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>{label}</p>
+      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)', fontWeight: 600 }}>{label}</p>
       <p
         style={{
           margin: '0.25rem 0 0',

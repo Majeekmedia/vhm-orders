@@ -38,7 +38,7 @@ export interface VariantItemView {
 export function VariantManager({ items }: { items: readonly VariantItemView[] }) {
   if (items.length === 0) {
     return (
-      <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+      <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
         No dishes yet. Add a dish on the Menu screen first; then add its variants here.
       </p>
     );
@@ -59,7 +59,7 @@ function ItemVariants({ item }: { item: VariantItemView }) {
   return (
     <section
       style={{
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--color-border)',
         borderRadius: 10,
         background: '#ffffff',
         overflow: 'hidden',
@@ -73,19 +73,19 @@ function ItemVariants({ item }: { item: VariantItemView }) {
           justifyContent: 'space-between',
           gap: '0.75rem',
           padding: '0.75rem 1rem',
-          background: '#f8fafc',
-          borderBottom: item.variants.length > 0 || adding ? '1px solid #e2e8f0' : 'none',
+          background: 'var(--color-bg)',
+          borderBottom: item.variants.length > 0 || adding ? '1px solid var(--color-border)' : 'none',
           flexWrap: 'wrap',
         }}
       >
         <div>
           <h3 style={{ margin: 0, fontSize: '1rem' }}>
             {item.name}
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: '#64748b' }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
               {formatNaira(item.basePriceKobo)}
             </span>
           </h3>
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             {item.categoryName}
             {item.variants.length > 0
               ? ` · ${item.variants.length} ${item.variants.length === 1 ? 'variant' : 'variants'}`
@@ -97,8 +97,8 @@ function ItemVariants({ item }: { item: VariantItemView }) {
           onClick={() => setAdding((value) => !value)}
           style={{
             padding: '0.375rem 0.75rem',
-            background: adding ? '#f1f5f9' : '#ffffff',
-            border: '1px solid #cbd5e1',
+            background: adding ? 'var(--color-border)' : '#ffffff',
+            border: '1px solid var(--color-border-strong)',
             borderRadius: 6,
             fontSize: '0.8125rem',
             fontWeight: 600,
@@ -118,7 +118,7 @@ function ItemVariants({ item }: { item: VariantItemView }) {
       )}
 
       {adding && (
-        <div style={{ borderTop: '1px solid #f1f5f9', padding: '1rem' }}>
+        <div style={{ borderTop: '1px solid var(--color-border)', padding: '1rem' }}>
           <AddVariantForm itemId={item.id} basePriceKobo={item.basePriceKobo} onDone={() => setAdding(false)} />
         </div>
       )}
@@ -150,7 +150,7 @@ function VariantRow({
         justifyContent: 'space-between',
         gap: '0.75rem',
         padding: '0.625rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         flexWrap: 'wrap',
       }}
     >
@@ -163,15 +163,15 @@ function VariantRow({
               fontWeight: 700,
               padding: '0.125rem 0.375rem',
               borderRadius: 4,
-              background: '#eff6ff',
-              color: '#1d4ed8',
-              border: '1px solid #bfdbfe',
+              background: 'var(--color-success-bg)',
+              color: 'var(--color-accent)',
+              border: '1px solid var(--color-success-border)',
             }}
           >
             Default
           </span>
         )}
-        <span style={{ fontSize: '0.8125rem', color: '#475569' }}>
+        <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
           {variant.priceDeltaKobo === 0
             ? 'same price'
             : variant.priceDeltaKobo > 0
@@ -190,7 +190,7 @@ function VariantRow({
               style={{
                 padding: '0.25rem 0.5rem',
                 background: '#ffffff',
-                border: '1px solid #cbd5e1',
+                border: '1px solid var(--color-border-strong)',
                 borderRadius: 5,
                 fontSize: '0.75rem',
                 fontWeight: 600,
@@ -208,12 +208,12 @@ function VariantRow({
             disabled={deleting}
             style={{
               padding: '0.25rem 0.5rem',
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
+              background: 'var(--color-danger-bg)',
+              border: '1px solid var(--color-danger-border)',
               borderRadius: 5,
               fontSize: '0.75rem',
               fontWeight: 600,
-              color: '#991b1b',
+              color: 'var(--color-danger)',
               cursor: deleting ? 'not-allowed' : 'pointer',
             }}
           >
@@ -229,7 +229,7 @@ function VariantRow({
             margin: 0,
             width: '100%',
             fontSize: '0.75rem',
-            color: deleteState.status === 'error' || defaultState.status === 'error' ? '#991b1b' : '#166534',
+            color: deleteState.status === 'error' || defaultState.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {message}
@@ -263,11 +263,11 @@ function AddVariantForm({
           role="alert"
           style={{
             padding: '0.625rem 0.75rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
+            background: 'var(--color-danger-bg)',
+            border: '1px solid var(--color-danger-border)',
             borderRadius: 6,
             fontSize: '0.8125rem',
-            color: '#991b1b',
+            color: 'var(--color-danger)',
           }}
         >
           {Object.values(state.fieldErrors).map((error) => (
@@ -300,7 +300,7 @@ function AddVariantForm({
           inputMode="decimal"
           style={inputStyle(Boolean(state.fieldErrors['priceDelta']))}
         />
-        <span style={{ fontWeight: 400, fontSize: '0.75rem', color: '#94a3b8' }}>
+        <span style={{ fontWeight: 400, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
           Enter naira. Use a minus sign for a portion that costs less than the base price.
         </span>
       </label>
@@ -311,7 +311,7 @@ function AddVariantForm({
           disabled={pending}
           style={{
             padding: '0.4rem 0.85rem',
-            background: pending ? '#94a3b8' : '#2563eb',
+            background: pending ? 'var(--color-text-subtle)' : 'var(--color-accent)',
             color: '#ffffff',
             border: 'none',
             borderRadius: 6,
@@ -329,7 +329,7 @@ function AddVariantForm({
             style={{
               padding: '0.4rem 0.85rem',
               background: '#ffffff',
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--color-border-strong)',
               borderRadius: 6,
               fontSize: '0.8125rem',
               fontWeight: 600,
@@ -347,7 +347,7 @@ function AddVariantForm({
 function inputStyle(invalid: boolean): React.CSSProperties {
   return {
     padding: '0.5rem 0.625rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
     borderRadius: 6,
     fontSize: '0.875rem',
     fontFamily: 'inherit',

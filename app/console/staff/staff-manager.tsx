@@ -94,18 +94,18 @@ export function StaffManager({
       <section>
         <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
           Members
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             {members.length}
           </span>
         </h2>
-        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           People who can sign in today. Disabling someone keeps their history and blocks
           their access.
         </p>
 
-        <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
           {members.length === 0 ? (
-            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
               No members yet.
             </p>
           ) : (
@@ -126,18 +126,18 @@ export function StaffManager({
       <section>
         <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
           Invitations
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
             {pending.length} pending
           </span>
         </h2>
-        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+        <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           Someone you have invited has <strong>no account yet</strong>. An account is
           created only when they open the link and set a password.
         </p>
 
-        <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
           {invitations.length === 0 ? (
-            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+            <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
               No invitations yet.
             </p>
           ) : (
@@ -162,7 +162,7 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
   return (
     <section>
       <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>Invite someone</h2>
-      <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: '#64748b' }}>
+      <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
         They receive a link, choose their own password, and join. No account is created
         until they accept.
       </p>
@@ -173,7 +173,7 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
           display: 'grid',
           gap: '0.75rem',
           padding: '1rem',
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--color-border)',
           borderRadius: 10,
           background: '#fff',
         }}
@@ -183,10 +183,10 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
             role="alert"
             style={{
               padding: '0.625rem 0.75rem',
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
+              background: 'var(--color-danger-bg)',
+              border: '1px solid var(--color-danger-border)',
               borderRadius: 6,
-              color: '#991b1b',
+              color: 'var(--color-danger)',
               fontSize: '0.8125rem',
             }}
           >
@@ -270,15 +270,15 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
           style={{
             marginTop: '0.75rem',
             padding: '1rem',
-            background: '#f0fdf4',
-            border: '1px solid #bbf7d0',
+            background: 'var(--color-success-bg)',
+            border: '1px solid var(--color-success-border)',
             borderRadius: 8,
           }}
         >
-          <p style={{ margin: '0 0 0.375rem', fontSize: '0.875rem', fontWeight: 600, color: '#166534' }}>
+          <p style={{ margin: '0 0 0.375rem', fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-success)' }}>
             {state.message}
           </p>
-          <p style={{ margin: '0 0 0.5rem', fontSize: '0.8125rem', color: '#166534' }}>
+          <p style={{ margin: '0 0 0.5rem', fontSize: '0.8125rem', color: 'var(--color-success)' }}>
             {state.emailSent === true ? (
               <>
                 The link is also in their inbox. You can send it yourself as a backup.{' '}
@@ -339,7 +339,7 @@ function MemberRow({
         justifyContent: 'space-between',
         gap: '1rem',
         padding: '0.75rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         opacity: member.status === 'disabled' ? 0.6 : 1,
         flexWrap: 'wrap',
       }}
@@ -355,8 +355,8 @@ function MemberRow({
                 fontSize: '0.6875rem',
                 fontWeight: 600,
                 borderRadius: 4,
-                border: '1px solid #bfdbfe',
-                background: '#eff6ff',
+                border: '1px solid var(--color-success-border)',
+                background: 'var(--color-success-bg)',
                 color: '#1e40af',
               }}
             >
@@ -364,7 +364,7 @@ function MemberRow({
             </span>
           )}
           {isSelf && (
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: '#94a3b8' }}>(you)</span>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>(you)</span>
           )}
           {member.status === 'disabled' && (
             <span
@@ -374,16 +374,16 @@ function MemberRow({
                 fontSize: '0.6875rem',
                 fontWeight: 600,
                 borderRadius: 4,
-                border: '1px solid #fecaca',
-                background: '#fef2f2',
-                color: '#991b1b',
+                border: '1px solid var(--color-danger-border)',
+                background: 'var(--color-danger-bg)',
+                color: 'var(--color-danger)',
               }}
             >
               Disabled
             </span>
           )}
         </p>
-        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           {member.email} · {member.roleName}
         </p>
         {state.message !== null && (
@@ -392,7 +392,7 @@ function MemberRow({
             style={{
               margin: '0.25rem 0 0',
               fontSize: '0.75rem',
-              color: state.status === 'error' ? '#991b1b' : '#166534',
+              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
             }}
           >
             {state.message}
@@ -413,12 +413,12 @@ function MemberRow({
             style={{
               padding: '0.25rem 0.5rem',
               background: '#fff',
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--color-border-strong)',
               borderRadius: 5,
               fontSize: '0.75rem',
               fontWeight: 600,
               cursor: pending || (isSelf && nextStatus === 'disabled') ? 'not-allowed' : 'pointer',
-              color: nextStatus === 'disabled' ? '#991b1b' : '#166534',
+              color: nextStatus === 'disabled' ? 'var(--color-danger)' : 'var(--color-success)',
               opacity: isSelf && nextStatus === 'disabled' ? 0.4 : 1,
             }}
           >
@@ -448,7 +448,7 @@ function VenueAssignForm({
 
   if (venues.length === 0) {
     return (
-      <p style={{ margin: 0, fontSize: '0.6875rem', color: '#94a3b8' }}>
+      <p style={{ margin: 0, fontSize: '0.6875rem', color: 'var(--color-text-subtle)' }}>
         Add a venue to assign this member.
       </p>
     );
@@ -459,7 +459,7 @@ function VenueAssignForm({
       <input type="hidden" name="memberId" value={member.id} />
       <fieldset
         style={{
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--color-border)',
           borderRadius: 6,
           padding: '0.375rem 0.5rem',
           margin: 0,
@@ -469,7 +469,7 @@ function VenueAssignForm({
           alignItems: 'center',
         }}
       >
-        <legend style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#475569', padding: '0 0.25rem' }}>
+        <legend style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--color-text-muted)', padding: '0 0.25rem' }}>
           Venues
         </legend>
         {venues.map((venue) => (
@@ -492,7 +492,7 @@ function VenueAssignForm({
           style={{
             padding: '0.2rem 0.5rem',
             background: '#fff',
-            border: '1px solid #cbd5e1',
+            border: '1px solid var(--color-border-strong)',
             borderRadius: 5,
             fontSize: '0.6875rem',
             fontWeight: 600,
@@ -508,7 +508,7 @@ function VenueAssignForm({
           style={{
             margin: 0,
             fontSize: '0.6875rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -545,12 +545,12 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
         style={{
           padding: '0.25rem 0.5rem',
           background: '#fff',
-          border: '1px solid #cbd5e1',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 5,
           fontSize: '0.75rem',
           fontWeight: 600,
           cursor: 'pointer',
-          color: '#0f172a',
+          color: 'var(--color-text)',
         }}
       >
         {open ? 'Close permissions' : `Permissions${changedCount > 0 ? ` (${changedCount} changed)` : ''}`}
@@ -563,15 +563,15 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
             display: 'grid',
             gap: '0.5rem',
             padding: '0.75rem',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--color-border)',
             borderRadius: 8,
-            background: '#f8fafc',
+            background: 'var(--color-bg)',
             maxWidth: '30rem',
             textAlign: 'left',
           }}
         >
           <input type="hidden" name="memberId" value={member.id} />
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#475569' }}>
+          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
             Base role: <strong>{member.roleName}</strong>. Tick or untick to change what{' '}
             {member.displayName || member.email} may do. This only affects this person.
           </p>
@@ -579,9 +579,9 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
           {PERMISSION_GROUPS.map((group) => (
             <fieldset
               key={group.key}
-              style={{ margin: 0, padding: '0.375rem 0.5rem', border: '1px solid #e2e8f0', borderRadius: 6 }}
+              style={{ margin: 0, padding: '0.375rem 0.5rem', border: '1px solid var(--color-border)', borderRadius: 6 }}
             >
-              <legend style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#64748b' }}>
+              <legend style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-subtle)' }}>
                 {group.label}
               </legend>
               <div style={{ display: 'grid', gap: '0.25rem' }}>
@@ -597,7 +597,7 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
                         gap: '0.375rem',
                         alignItems: 'flex-start',
                         fontSize: '0.75rem',
-                        color: differs ? '#0f172a' : '#475569',
+                        color: differs ? 'var(--color-text)' : 'var(--color-text-muted)',
                         fontWeight: differs ? 600 : 400,
                       }}
                     >
@@ -611,7 +611,7 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
                       <span>
                         {permission}
                         {differs && (
-                          <span style={{ marginLeft: '0.25rem', color: checked ? '#166534' : '#991b1b' }}>
+                          <span style={{ marginLeft: '0.25rem', color: checked ? 'var(--color-success)' : 'var(--color-danger)' }}>
                             ({checked ? 'added' : 'removed'})
                           </span>
                         )}
@@ -628,7 +628,7 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
             disabled={pending}
             style={{
               padding: '0.375rem 0.75rem',
-              background: '#0f172a',
+              background: 'var(--color-text)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,
@@ -647,7 +647,7 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
               style={{
                 margin: 0,
                 fontSize: '0.75rem',
-                color: state.status === 'error' ? '#991b1b' : '#166534',
+                color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
               }}
             >
               {state.message}
@@ -672,12 +672,12 @@ function InvitationRow({ invitation }: { invitation: InvitationView }) {
 
   const tone =
     invitation.isExpired || invitation.status === 'expired'
-      ? { background: '#f1f5f9', border: '#e2e8f0', color: '#475569' }
+      ? { background: 'var(--color-border)', border: 'var(--color-border)', color: 'var(--color-text-muted)' }
       : invitation.status === 'accepted'
-        ? { background: '#f0fdf4', border: '#bbf7d0', color: '#166534' }
+        ? { background: 'var(--color-success-bg)', border: 'var(--color-success-border)', color: 'var(--color-success)' }
         : invitation.status === 'revoked'
-          ? { background: '#fef2f2', border: '#fecaca', color: '#991b1b' }
-          : { background: '#fffbeb', border: '#fde68a', color: '#78350f' };
+          ? { background: 'var(--color-danger-bg)', border: 'var(--color-danger-border)', color: 'var(--color-danger)' }
+          : { background: 'var(--color-warning-bg)', border: 'var(--color-warning-border)', color: 'var(--color-warning)' };
 
   return (
     <li
@@ -687,7 +687,7 @@ function InvitationRow({ invitation }: { invitation: InvitationView }) {
         justifyContent: 'space-between',
         gap: '1rem',
         padding: '0.75rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         flexWrap: 'wrap',
       }}
     >
@@ -709,7 +709,7 @@ function InvitationRow({ invitation }: { invitation: InvitationView }) {
             {label}
           </span>
         </p>
-        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           {invitation.email} · {invitation.roleName} · expires {formatDate(invitation.expiresAt)}
         </p>
         {state.message !== null && (
@@ -718,7 +718,7 @@ function InvitationRow({ invitation }: { invitation: InvitationView }) {
             style={{
               margin: '0.25rem 0 0',
               fontSize: '0.75rem',
-              color: state.status === 'error' ? '#991b1b' : '#166534',
+              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
             }}
           >
             {state.message}
@@ -735,12 +735,12 @@ function InvitationRow({ invitation }: { invitation: InvitationView }) {
             style={{
               padding: '0.25rem 0.5rem',
               background: '#fff',
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--color-border-strong)',
               borderRadius: 5,
               fontSize: '0.75rem',
               fontWeight: 600,
               cursor: pending ? 'not-allowed' : 'pointer',
-              color: '#991b1b',
+              color: 'var(--color-danger)',
             }}
           >
             {pending ? 'Revoking…' : 'Revoke'}
@@ -764,7 +764,7 @@ const errorStyle: React.CSSProperties = { margin: 0, fontSize: '0.75rem', color:
 
 const primaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
-  background: '#2563eb',
+  background: 'var(--color-accent)',
   color: '#fff',
   border: 'none',
   borderRadius: 6,
@@ -777,8 +777,8 @@ const primaryButtonStyle: React.CSSProperties = {
 const secondaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
   background: '#fff',
-  color: '#0f172a',
-  border: '1px solid #cbd5e1',
+  color: 'var(--color-text)',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   fontSize: '0.875rem',
   fontWeight: 600,
@@ -788,7 +788,7 @@ const secondaryButtonStyle: React.CSSProperties = {
 function inputStyle(invalid: boolean): React.CSSProperties {
   return {
     padding: '0.5rem 0.625rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
     borderRadius: 6,
     fontSize: '0.875rem',
     width: '100%',

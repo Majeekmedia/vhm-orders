@@ -97,24 +97,24 @@ export default async function StationsPage() {
         padding: '2rem',
         maxWidth: '56rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/staff" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/staff" style={{ color: 'var(--color-accent)' }}>
           Staff
         </Link>
-        <Link href="/console/roles" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/roles" style={{ color: 'var(--color-accent)' }}>
           Roles
         </Link>
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Stations</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           A station is where an order is prepared — Bar, Kitchen, Hotel Kitchen. Assign
           staff to a station and the board shows them only that station&apos;s tickets: bar
           orders reach the bartender, food orders reach the kitchen.

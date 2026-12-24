@@ -27,46 +27,46 @@
 
 :root {
   /* -- Brand palette ------------------------------------------------------
-   * Navy + blue CTA. Chosen by the ui-ux-pro-max design system for a B2B
-   * operations console (style: accessible-and-ethical) and deliberately
-   * identical to the colours the console already used, so this is a refactor
-   * rather than a restyle.
+   * Rebranded to match order.vhm.ng (client decision 2026-12-24): the console
+   * used a generic slate/blue; it now uses the Village Headmaster palette from
+   * the landing page - navy, warm cream, emerald and gold. Because every console
+   * screen reads these names, the whole staff dashboard picked this up at once.
    */
-  --color-primary: #0f172a;
+  --color-primary: #0e1925;
   --color-on-primary: #ffffff;
-  --color-secondary: #334155;
-  --color-accent: #0369a1;
+  --color-secondary: #1f6f4a;
+  --color-accent: #1f6f4a;
+  --color-accent-hover: #185a3c;
   --color-on-accent: #ffffff;
+  --color-gold: #c9a227;
 
   /* -- Surfaces ----------------------------------------------------------- */
-  --color-bg: #f8fafc;
+  --color-bg: #f8f3eb;
   --color-surface: #ffffff;
-  --color-muted: #f1f5f9;
+  --color-surface-tint: #fffdf9;
+  --color-muted: #f1ece2;
 
   /* -- Text --------------------------------------------------------------- */
-  --color-text: #0f172a;
-  --color-text-muted: #475569;
-  --color-text-subtle: #64748b;
+  --color-text: #1e160c;
+  --color-text-muted: #5c503d;
+  --color-text-subtle: #8a7a62;
 
   /* -- Lines -------------------------------------------------------------- */
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-border: #e9e0d2;
+  --color-border-strong: #d8cdbc;
 
   /* -- State -------------------------------------------------------------- */
-  --color-danger: #dc2626;
-  --color-danger-bg: #fef2f2;
-  --color-danger-border: #fecaca;
-  --color-success: #15803d;
-  --color-success-bg: #f0fdf4;
-  --color-success-border: #bbf7d0;
-  --color-warning: #b45309;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-danger-border: #fda29b;
+  --color-success: #1f6f4a;
+  --color-success-bg: #eaf5ee;
+  --color-success-border: #a7d7bf;
+  --color-warning: #7a5c07;
+  --color-warning-bg: #fdf3d7;
+  --color-warning-border: #e6cf8a;
 
-  /* -- Spacing scale ------------------------------------------------------
-   * A 4px base. Every gap and padding in the console is one of these - no
-   * arbitrary 0.6875rem.
-   */
+  /* -- Spacing scale ------------------------------------------------------ */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -77,10 +77,7 @@
   --space-10: 2.5rem;
   --space-12: 3rem;
 
-  /* -- Type scale ---------------------------------------------------------
-   * Console body is 13-14px: dense enough for a table, still legible on a
-   * tablet at arm's length in a lit restaurant.
-   */
+  /* -- Type scale --------------------------------------------------------- */
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
   --text-base: 0.875rem;
@@ -91,28 +88,29 @@
 
   --leading-tight: 1.25;
   --leading-normal: 1.5;
+  --leading-heading: 1.12;
 
   --weight-normal: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
 
+  /* -- Fonts -------------------------------------------------------------- */
+  --font-serif: Georgia, "Times New Roman", serif;
+
   /* -- Radii -------------------------------------------------------------- */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
   --radius-full: 999px;
 
   /* -- Elevation ---------------------------------------------------------- */
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 2px 6px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.14);
+  --shadow-sm: 0 1px 2px rgba(30, 22, 12, 0.06);
+  --shadow-md: 0 4px 16px rgba(14, 25, 37, 0.06);
+  --shadow-lg: 0 12px 30px rgba(14, 25, 37, 0.12);
 
-  /* -- Focus --------------------------------------------------------------
-   * A visible ring on every interactive element. NFR-006: the console must be
-   * usable by keyboard, which is only true if you can see where you are.
-   */
-  --focus-ring: 0 0 0 3px rgba(3, 105, 161, 0.45);
+  /* -- Focus -------------------------------------------------------------- */
+  --focus-ring: 0 0 0 3px rgba(47, 158, 106, 0.45);
 
   /* -- Layout ------------------------------------------------------------- */
   --console-max-width: 72rem;
@@ -143,6 +141,17 @@ body {
 }
 
 /*
+ * Headings use the serif display face (client decision 2026-12-24), matching the
+ * landing page and auth screens. `:where()` keeps specificity at 0 so a component can
+ * always override a heading's font or size inline without a fight.
+ */
+:where(h1, h2, h3) {
+  font-family: var(--font-serif);
+  line-height: var(--leading-heading);
+  letter-spacing: -0.01em;
+}
+
+/*
  * Money and quantities align digit-for-digit. A mis-aligned naira column is the
  * single thing that makes a ledger look amateur, and tabular-nums costs nothing.
  */
@@ -169,4 +178,18 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Destination cards on the console overview lift on hover (landing-page feel). */
+.vh-lift {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.vh-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-success-border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vh-lift { transition: none !important; }
+  .vh-lift:hover { transform: none; }
 }

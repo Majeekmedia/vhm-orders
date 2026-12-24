@@ -75,11 +75,11 @@ export function AddOnManager({
         <div>
           <h2 style={{ margin: 0, fontSize: '1.125rem' }}>
             Add-on groups
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: '#64748b' }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
               {groups.length}
             </span>
           </h2>
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
+          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
             A group is a reusable list of extras. Tick the dishes it belongs to — it will
             not appear anywhere else.
           </p>
@@ -94,7 +94,7 @@ export function AddOnManager({
       {creating && <NewGroupForm onDone={() => setCreating(false)} />}
 
       {groups.length === 0 && !creating && (
-        <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           No add-on groups yet. Create one — for example “Choose your sides” or “Make it a
           feast”.
         </p>
@@ -115,13 +115,13 @@ function GroupCard({ group, dishes }: { group: AddOnGroupView; dishes: readonly 
 
   return (
     <section
-      style={{ border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff', overflow: 'hidden' }}
+      style={{ border: '1px solid var(--color-border)', borderRadius: 10, background: '#fff', overflow: 'hidden' }}
     >
       <header
         style={{
           padding: '0.75rem 1rem',
-          background: '#f8fafc',
-          borderBottom: '1px solid #e2e8f0',
+          background: 'var(--color-bg)',
+          borderBottom: '1px solid var(--color-border)',
           display: 'flex',
           justifyContent: 'space-between',
           gap: '0.75rem',
@@ -132,11 +132,11 @@ function GroupCard({ group, dishes }: { group: AddOnGroupView; dishes: readonly 
         <div>
           <p style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>
             {group.name}
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: '#64748b' }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
               {group.options.length} {group.options.length === 1 ? 'option' : 'options'}
             </span>
           </p>
-          <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+          <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
             {group.isRequired
               ? `Required · guests choose at least ${group.minSelect}`
               : 'Optional'}
@@ -163,7 +163,7 @@ function GroupCard({ group, dishes }: { group: AddOnGroupView; dishes: readonly 
       {addingOption && <NewOptionForm groupId={group.id} onDone={() => setAddingOption(false)} />}
 
       {group.options.length === 0 ? (
-        <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
+        <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
           No options yet. Add one — for example “Extra beef, +₦1,500”.
         </p>
       ) : (
@@ -179,10 +179,10 @@ function GroupCard({ group, dishes }: { group: AddOnGroupView; dishes: readonly 
           style={{
             margin: 0,
             padding: '0.625rem 1rem',
-            background: '#fffbeb',
-            borderTop: '1px solid #fde68a',
+            background: 'var(--color-warning-bg)',
+            borderTop: '1px solid var(--color-warning-border)',
             fontSize: '0.8125rem',
-            color: '#78350f',
+            color: 'var(--color-warning)',
           }}
         >
           This group is not attached to any dish, so customers see none of these options
@@ -205,8 +205,8 @@ function DishPicker({ group, dishes }: { group: AddOnGroupView; dishes: readonly
   }
 
   return (
-    <div style={{ padding: '0.875rem 1rem', borderBottom: '1px solid #f1f5f9', background: '#fbfdff' }}>
-      <p style={{ margin: '0 0 0.625rem', fontSize: '0.8125rem', color: '#475569' }}>
+    <div style={{ padding: '0.875rem 1rem', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-tint)' }}>
+      <p style={{ margin: '0 0 0.625rem', fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
         Tick the dishes that should offer <strong>{group.name}</strong>. Everything unticked
         will not show these options.
       </p>
@@ -217,7 +217,7 @@ function DishPicker({ group, dishes }: { group: AddOnGroupView; dishes: readonly
           style={{
             margin: '0 0 0.625rem',
             fontSize: '0.75rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
           }}
         >
           {state.message}
@@ -227,7 +227,7 @@ function DishPicker({ group, dishes }: { group: AddOnGroupView; dishes: readonly
       <div style={{ display: 'grid', gap: '0.75rem' }}>
         {[...byCategory.entries()].map(([categoryName, categoryDishes]) => (
           <div key={categoryName}>
-            <p style={{ margin: '0 0 0.25rem', fontSize: '0.6875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <p style={{ margin: '0 0 0.25rem', fontSize: '0.6875rem', fontWeight: 600, color: 'var(--color-text-subtle)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               {categoryName}
             </p>
             <div style={{ display: 'grid', gap: '0.25rem' }}>
@@ -248,13 +248,13 @@ function DishPicker({ group, dishes }: { group: AddOnGroupView; dishes: readonly
                         gap: '0.5rem',
                         width: '100%',
                         padding: '0.4375rem 0.625rem',
-                        background: attached ? '#eff6ff' : '#fff',
-                        border: `1px solid ${attached ? '#bfdbfe' : '#e2e8f0'}`,
+                        background: attached ? 'var(--color-success-bg)' : '#fff',
+                        border: `1px solid ${attached ? 'var(--color-success-border)' : 'var(--color-border)'}`,
                         borderRadius: 6,
                         fontSize: '0.8125rem',
                         cursor: pending ? 'not-allowed' : 'pointer',
                         textAlign: 'left',
-                        color: '#0f172a',
+                        color: 'var(--color-text)',
                       }}
                     >
                       <span
@@ -263,8 +263,8 @@ function DishPicker({ group, dishes }: { group: AddOnGroupView; dishes: readonly
                           width: 16,
                           height: 16,
                           borderRadius: 4,
-                          border: `1px solid ${attached ? '#2563eb' : '#cbd5e1'}`,
-                          background: attached ? '#2563eb' : '#fff',
+                          border: `1px solid ${attached ? 'var(--color-accent)' : 'var(--color-border-strong)'}`,
+                          background: attached ? 'var(--color-accent)' : '#fff',
                           color: '#fff',
                           fontSize: '0.6875rem',
                           lineHeight: '16px',
@@ -276,7 +276,7 @@ function DishPicker({ group, dishes }: { group: AddOnGroupView; dishes: readonly
                       </span>
                       <span style={{ flex: 1 }}>{dish.name}</span>
                       {dish.status !== 'active' && (
-                        <span style={{ fontSize: '0.6875rem', color: '#94a3b8' }}>hidden</span>
+                        <span style={{ fontSize: '0.6875rem', color: 'var(--color-text-subtle)' }}>hidden</span>
                       )}
                     </button>
                   </form>
@@ -301,23 +301,23 @@ function OptionRow({ option }: { option: AddOnOptionView }) {
         justifyContent: 'space-between',
         gap: '0.75rem',
         padding: '0.625rem 1rem',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid var(--color-border)',
         opacity: option.isActive ? 1 : 0.55,
       }}
     >
       <div>
         <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>
           {option.name}
-          <span style={{ marginLeft: '0.5rem', fontWeight: 400, color: '#475569' }}>
+          <span style={{ marginLeft: '0.5rem', fontWeight: 400, color: 'var(--color-text-muted)' }}>
             +{formatNaira(option.priceDeltaKobo)}
           </span>
           {!option.isActive && (
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.6875rem', color: '#991b1b', fontWeight: 600 }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.6875rem', color: 'var(--color-danger)', fontWeight: 600 }}>
               turned off
             </span>
           )}
         </p>
-        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
           {option.maxQuantity === 0 ? 'No quantity limit' : `Up to ${option.maxQuantity} per order`}
         </p>
         {state.message !== null && (
@@ -326,7 +326,7 @@ function OptionRow({ option }: { option: AddOnOptionView }) {
             style={{
               margin: '0.25rem 0 0',
               fontSize: '0.75rem',
-              color: state.status === 'error' ? '#991b1b' : '#166534',
+              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
             }}
           >
             {state.message}
@@ -342,11 +342,11 @@ function OptionRow({ option }: { option: AddOnOptionView }) {
           style={{
             padding: '0.25rem 0.5rem',
             background: '#fff',
-            border: '1px solid #fecaca',
+            border: '1px solid var(--color-danger-border)',
             borderRadius: 5,
             fontSize: '0.6875rem',
             fontWeight: 600,
-            color: '#991b1b',
+            color: 'var(--color-danger)',
             cursor: pending ? 'not-allowed' : 'pointer',
           }}
         >
@@ -364,12 +364,12 @@ function NewGroupForm({ onDone }: { onDone: () => void }) {
   return (
     <form
       action={action}
-      style={{ display: 'grid', gap: '0.75rem', padding: '1rem', border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff' }}
+      style={{ display: 'grid', gap: '0.75rem', padding: '1rem', border: '1px solid var(--color-border)', borderRadius: 10, background: '#fff' }}
     >
       {state.message !== null && (
         <p
           role="status"
-          style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}
+          style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}
         >
           {state.message}
         </p>
@@ -400,7 +400,7 @@ function NewGroupForm({ onDone }: { onDone: () => void }) {
 
         <div style={{ display: 'grid', gap: '0.25rem' }}>
           <label htmlFor="group-max" style={labelStyle}>
-            Max different <span style={{ fontWeight: 400, color: '#94a3b8' }}>(0 = no limit)</span>
+            Max different <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>(0 = no limit)</span>
           </label>
           <input id="group-max" name="maxSelect" inputMode="numeric" defaultValue="0" style={inputStyle(Boolean(state.fieldErrors['maxSelect']))} />
           {state.fieldErrors['maxSelect'] !== undefined && <p style={errorStyle}>{state.fieldErrors['maxSelect']}</p>}
@@ -436,14 +436,14 @@ function NewOptionForm({ groupId, onDone }: { groupId: string; onDone: () => voi
   return (
     <form
       action={action}
-      style={{ display: 'grid', gap: '0.75rem', padding: '1rem', background: '#fbfdff', borderBottom: '1px solid #f1f5f9' }}
+      style={{ display: 'grid', gap: '0.75rem', padding: '1rem', background: 'var(--color-surface-tint)', borderBottom: '1px solid var(--color-border)' }}
     >
       <input type="hidden" name="groupId" value={groupId} />
 
       {state.message !== null && (
         <p
           role="status"
-          style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}
+          style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}
         >
           {state.message}
         </p>
@@ -481,7 +481,7 @@ function NewOptionForm({ groupId, onDone }: { groupId: string; onDone: () => voi
 
         <div style={{ display: 'grid', gap: '0.25rem' }}>
           <label htmlFor={`opt-limit-${groupId}`} style={labelStyle}>
-            Max per order <span style={{ fontWeight: 400, color: '#94a3b8' }}>(0 = no limit)</span>
+            Max per order <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}>(0 = no limit)</span>
           </label>
           <input
             id={`opt-limit-${groupId}`}
@@ -511,7 +511,7 @@ const errorStyle: React.CSSProperties = { margin: 0, fontSize: '0.75rem', color:
 
 const primaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
-  background: '#2563eb',
+  background: 'var(--color-accent)',
   color: '#fff',
   border: 'none',
   borderRadius: 6,
@@ -524,8 +524,8 @@ const primaryButtonStyle: React.CSSProperties = {
 const secondaryButtonStyle: React.CSSProperties = {
   padding: '0.5rem 0.875rem',
   background: '#fff',
-  color: '#0f172a',
-  border: '1px solid #cbd5e1',
+  color: 'var(--color-text)',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   fontSize: '0.875rem',
   fontWeight: 600,
@@ -536,7 +536,7 @@ const smallButtonStyle: React.CSSProperties = {
   padding: '0.3125rem 0.5625rem',
   background: '#fff',
   color: '#334155',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 5,
   fontSize: '0.75rem',
   fontWeight: 600,
@@ -546,7 +546,7 @@ const smallButtonStyle: React.CSSProperties = {
 function inputStyle(invalid: boolean): React.CSSProperties {
   return {
     padding: '0.5rem 0.625rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
+    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
     borderRadius: 6,
     fontSize: '0.875rem',
     width: '100%',

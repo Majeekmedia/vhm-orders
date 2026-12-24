@@ -44,7 +44,7 @@ export function ChecklistsManager({
     <div style={{ display: 'grid', gap: '1.5rem' }}>
       <NewChecklistForm venues={venues} />
       {checklists.length === 0 ? (
-        <p style={{ fontSize: '0.875rem', color: '#64748b' }}>No checklists yet.</p>
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>No checklists yet.</p>
       ) : (
         checklists.map((checklist) => <ChecklistCard key={checklist.id} checklist={checklist} />)
       )}
@@ -57,11 +57,11 @@ function NewChecklistForm({ venues }: { venues: readonly VenueOption[] }) {
   return (
     <form
       action={action}
-      style={{ display: 'grid', gap: '0.75rem', padding: '1rem', border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff' }}
+      style={{ display: 'grid', gap: '0.75rem', padding: '1rem', border: '1px solid var(--color-border)', borderRadius: 10, background: '#fff' }}
     >
       <h2 style={{ margin: 0, fontSize: '1.125rem' }}>New checklist</h2>
       {state.message !== null && (
-        <p role="status" style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}>
+        <p role="status" style={{ margin: 0, fontSize: '0.8125rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}>
           {state.message}
         </p>
       )}
@@ -89,7 +89,7 @@ function NewChecklistForm({ venues }: { venues: readonly VenueOption[] }) {
       <button
         type="submit"
         disabled={pending}
-        style={{ justifySelf: 'start', padding: '0.4rem 0.9rem', background: pending ? '#94a3b8' : '#2563eb', color: '#fff', border: 'none', borderRadius: 6, fontSize: '0.875rem', fontWeight: 600, cursor: pending ? 'not-allowed' : 'pointer' }}
+        style={{ justifySelf: 'start', padding: '0.4rem 0.9rem', background: pending ? 'var(--color-text-subtle)' : 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 6, fontSize: '0.875rem', fontWeight: 600, cursor: pending ? 'not-allowed' : 'pointer' }}
       >
         {pending ? 'Creating…' : 'Create checklist'}
       </button>
@@ -100,12 +100,12 @@ function NewChecklistForm({ venues }: { venues: readonly VenueOption[] }) {
 function ChecklistCard({ checklist }: { checklist: ChecklistView }) {
   const [adding, setAdding] = useState(false);
   return (
-    <section style={{ border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff', overflow: 'hidden' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.75rem 1rem', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
+    <section style={{ border: '1px solid var(--color-border)', borderRadius: 10, background: '#fff', overflow: 'hidden' }}>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.75rem 1rem', background: 'var(--color-bg)', borderBottom: '1px solid var(--color-border)', flexWrap: 'wrap' }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '1rem' }}>
             {checklist.name}
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: '#64748b' }}>
+            <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
               {checklist.venueName} · {checklist.recurrence === 'daily' ? 'Daily' : 'One-off'} · {checklist.items.length} task{checklist.items.length === 1 ? '' : 's'}
             </span>
           </h3>
@@ -113,7 +113,7 @@ function ChecklistCard({ checklist }: { checklist: ChecklistView }) {
         <button
           type="button"
           onClick={() => setAdding((value) => !value)}
-          style={{ padding: '0.3rem 0.7rem', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer' }}
+          style={{ padding: '0.3rem 0.7rem', background: '#fff', border: '1px solid var(--color-border-strong)', borderRadius: 6, fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer' }}
         >
           {adding ? 'Cancel' : 'Add task'}
         </button>
@@ -124,14 +124,14 @@ function ChecklistCard({ checklist }: { checklist: ChecklistView }) {
             <li key={item.id} style={{ marginBottom: '0.375rem' }}>
               <span style={{ fontWeight: 600 }}>{item.title}</span>
               {item.instructions !== null && (
-                <span style={{ display: 'block', fontSize: '0.8125rem', color: '#64748b' }}>{item.instructions}</span>
+                <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>{item.instructions}</span>
               )}
             </li>
           ))}
         </ol>
       )}
       {adding && (
-        <div style={{ borderTop: '1px solid #f1f5f9', padding: '1rem' }}>
+        <div style={{ borderTop: '1px solid var(--color-border)', padding: '1rem' }}>
           <AddItemForm checklistId={checklist.id} />
         </div>
       )}
@@ -153,14 +153,14 @@ function AddItemForm({ checklistId }: { checklistId: string }) {
         <input name="instructions" placeholder="Use the blue cloth only" style={inputStyle} />
       </label>
       {state.message !== null && (
-        <p role="status" style={{ margin: 0, fontSize: '0.75rem', color: state.status === 'error' ? '#991b1b' : '#166534' }}>
+        <p role="status" style={{ margin: 0, fontSize: '0.75rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}>
           {state.message}
         </p>
       )}
       <button
         type="submit"
         disabled={pending}
-        style={{ justifySelf: 'start', padding: '0.35rem 0.75rem', background: pending ? '#94a3b8' : '#2563eb', color: '#fff', border: 'none', borderRadius: 6, fontSize: '0.8125rem', fontWeight: 600, cursor: pending ? 'not-allowed' : 'pointer' }}
+        style={{ justifySelf: 'start', padding: '0.35rem 0.75rem', background: pending ? 'var(--color-text-subtle)' : 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 6, fontSize: '0.8125rem', fontWeight: 600, cursor: pending ? 'not-allowed' : 'pointer' }}
       >
         {pending ? 'Saving…' : 'Add task'}
       </button>
@@ -170,7 +170,7 @@ function AddItemForm({ checklistId }: { checklistId: string }) {
 
 const inputStyle: React.CSSProperties = {
   padding: '0.5rem 0.625rem',
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 6,
   fontSize: '0.875rem',
   width: '100%',

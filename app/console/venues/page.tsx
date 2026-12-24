@@ -123,35 +123,35 @@ export default async function VenuesPage() {
         padding: '2rem',
         maxWidth: '56rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/menu" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/menu" style={{ color: 'var(--color-accent)' }}>
           Menu
         </Link>
-        <Link href="/console/orders" style={{ color: '#1d4ed8' }}>
+        <Link href="/console/orders" style={{ color: 'var(--color-accent)' }}>
           Orders
         </Link>
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Venues and QR codes</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Each table, room or court gets a QR code. Guests scan it to see the menu and
           order. A point must be <strong>open</strong> before it accepts orders.
         </p>
         <p style={{ margin: '0.625rem 0 0', fontSize: '0.875rem' }}>
           <Link
             href="/console/venues/print"
-            style={{ color: '#1d4ed8', fontWeight: 600 }}
+            style={{ color: 'var(--color-accent)', fontWeight: 600 }}
           >
             Print QR codes
           </Link>{' '}
-          <span style={{ color: '#64748b' }}>
+          <span style={{ color: 'var(--color-text-subtle)' }}>
             — one sticker per table, ready to print.
           </span>
         </p>

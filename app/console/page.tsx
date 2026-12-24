@@ -318,7 +318,7 @@ function DestinationCard({ href, title, body }: Destination) {
   return (
     <Link
       href={href}
-      className="focus-ring"
+      className="focus-ring vh-lift"
       style={{
         display: 'block',
         padding: 'var(--space-4)',

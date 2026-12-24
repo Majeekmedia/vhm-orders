@@ -86,17 +86,17 @@ export default async function ChecklistsPage() {
         padding: '2rem',
         maxWidth: '56rem',
         margin: '0 auto',
-        color: '#0f172a',
+        color: 'var(--color-text)',
       }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: '#1d4ed8' }}>← Back to console</Link>
-        <Link href="/console/tasks" style={{ color: '#1d4ed8' }}>My tasks</Link>
+        <Link href="/console" style={{ color: 'var(--color-accent)' }}>← Back to console</Link>
+        <Link href="/console/tasks" style={{ color: 'var(--color-accent)' }}>My tasks</Link>
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Checklists</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
+        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Named sets of tasks for a venue. A daily checklist gives staff a fresh list each
           day; the previous days&apos; records are kept.
         </p>
