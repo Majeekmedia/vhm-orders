@@ -155,6 +155,13 @@ export function LiveOrderBoard({
     }
   }
 
+  /**
+   * Alert sound for a new order (FR-039).
+   *
+   * A single quiet 880Hz sine was easy to miss in a busy kitchen, so this is a
+   * two-note chime repeated twice at a higher gain - clearly audible over room noise
+   * without being a klaxon. A phone that supports it also vibrates.
+   */
   const chime = useCallback(() => {
     if (!soundOn) return;
     try {
@@ -163,18 +170,31 @@ export function LiveOrderBoard({
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.36);
-      // Close the context after the beep so repeated alerts do not pile up contexts.
-      setTimeout(() => void ctx.close().catch(() => undefined), 500);
+      const now = ctx.currentTime;
+      // Two chimes, each a rising pair (880 -> 1320), ~1.4s total.
+      const notes = [880, 1320, 880, 1320];
+      notes.forEach((frequency, index) => {
+        const start = now + index * 0.28;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.35, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.26);
+      });
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try {
+          navigator.vibrate([200, 100, 200]);
+        } catch {
+          // Vibration is best-effort.
+        }
+      }
+      // Close the context once the whole chime has played.
+      setTimeout(() => void ctx.close().catch(() => undefined), 1600);
     } catch {
       // Audio failures must never break the board.
     }

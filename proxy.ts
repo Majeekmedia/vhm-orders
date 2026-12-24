@@ -233,11 +233,12 @@ async function resolveAndRoute(request: NextRequest): Promise<NextResponse> {
  * Run on everything except static assets, so an image request never pays the cost
  * of tenant resolution and a missing asset still returns its own 404.
  *
- * `/brand/` (the official platform brand images) is excluded too: without it the
- * proxy treats `brand` as a tenant slug and 404s every logo and mascot.
+ * `/brand/` and the PWA files are excluded for the same reason: without the exclusion
+ * the proxy treats `brand` (or `manifest.webmanifest`, `icon-192.png`) as a tenant slug
+ * and 404s it - the app is then not installable as a PWA.
  */
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|sw.js|brand/).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|sw.js|brand/|manifest\\.webmanifest|icon-\\d+\\.png).*)',
   ],
 };

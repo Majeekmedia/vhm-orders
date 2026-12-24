@@ -22,12 +22,36 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { getConsoleContext } from '@/lib/console-context';
+import { canOpenConsolePage } from '@/lib/console-links';
+import { ConsoleBottomNav, type BottomNavItem } from './bottom-nav';
 
 export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function ConsoleLayout({ children }: { children: ReactNode }) {
+/**
+ * The bottom nav the member is allowed to use.
+ *
+ * Computed on the server from the actor's permissions, so the tab bar never offers a
+ * page the member would 404 on. Order = how a shift worker moves through a service.
+ */
+function bottomNavFor(actor: Parameters<typeof canOpenConsolePage>[0]): BottomNavItem[] {
+  const candidates: BottomNavItem[] = [
+    { href: '/console/orders', label: 'Orders', icon: 'orders' },
+    { href: '/console/orders/take', label: 'Take', icon: 'take' },
+    { href: '/console/tasks', label: 'Tasks', icon: 'tasks' },
+    { href: '/console/menu', label: 'Menu', icon: 'menu' },
+    { href: '/console/venues', label: 'Venues', icon: 'venues' },
+    { href: '/console', label: 'Console', icon: 'console' },
+  ];
+  return candidates.filter((item) => canOpenConsolePage(actor, item.href));
+}
+
+export default async function ConsoleLayout({ children }: { children: ReactNode }) {
+  const context = await getConsoleContext();
+  const navItems = context ? bottomNavFor(context.actor) : [];
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <a
@@ -141,6 +165,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+
+      {/* Mobile-only bottom tab bar. Empty when signed out (no actor to gate on). */}
+      <ConsoleBottomNav items={navItems} />
     </div>
   );
 }

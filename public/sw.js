@@ -28,7 +28,10 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(payload.title, {
       body: payload.body,
       tag: payload.tag || 'vhm-order',
-      requireInteraction: false,
+      // A new order should not be missed: keep it visible until tapped, and vibrate
+      // on phones that support it. The sound is the OS default notification sound.
+      requireInteraction: true,
+      vibrate: [200, 100, 200],
       data: { url: payload.url || '/' },
     }),
   );

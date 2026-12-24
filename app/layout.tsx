@@ -20,7 +20,7 @@
  * including the login page.
  */
 
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
@@ -34,11 +34,39 @@ const consoleFont = Plus_Jakarta_Sans({
   variable: '--font-console',
 });
 
+/**
+ * Viewport + theme colour for the browser chrome.
+ *
+ * Next 16 moved `themeColor` out of `metadata` into its own `viewport` export; leaving
+ * it in metadata emits nothing, so the address bar stayed default-coloured on mobile
+ * and the installed PWA had no status-bar colour.
+ */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#0e1925',
+  viewportFit: 'cover',
+};
+
 export const metadata: Metadata = {
   title: 'Village Headmaster Orders',
   description: 'QR ordering for restaurants, bars and hotels.',
   // The platform attribution is enforced in the rendered output, not only here.
   applicationName: 'Village Headmaster',
+  // PWA: installable on a phone home screen. The manifest and icons live in /public.
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'VHM Orders',
+  },
+  icons: {
+    icon: [
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
