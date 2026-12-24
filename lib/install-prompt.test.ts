@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   INSTALL_PROMPT_SNOOZE_DAYS,
+  detectInstallPlatform,
+  installInstructions,
   isInstallPromptSurface,
   isPromptSnoozed,
   shouldShowInstallPrompt,
@@ -49,19 +51,18 @@ describe('shouldShowInstallPrompt', () => {
     pathname: '/',
     installedDisplay: false,
     snoozed: false,
-    installAvailable: true,
   };
 
-  it('shows on the landing page when install is available and not dismissed', () => {
+  it('shows on the landing page (no native event required)', () => {
     expect(shouldShowInstallPrompt(base)).toBe(true);
+  });
+
+  it('shows on the login page', () => {
+    expect(shouldShowInstallPrompt({ ...base, pathname: '/login' })).toBe(true);
   });
 
   it('never shows when the app is already installed', () => {
     expect(shouldShowInstallPrompt({ ...base, installedDisplay: true })).toBe(false);
-  });
-
-  it('does not show before the browser says install is possible', () => {
-    expect(shouldShowInstallPrompt({ ...base, installAvailable: false })).toBe(false);
   });
 
   it('does not show when snoozed', () => {
@@ -70,5 +71,19 @@ describe('shouldShowInstallPrompt', () => {
 
   it('does not show on the console', () => {
     expect(shouldShowInstallPrompt({ ...base, pathname: '/console/orders' })).toBe(false);
+  });
+});
+
+describe('manual install instructions', () => {
+  it('detects ios, android and desktop from the user agent', () => {
+    expect(detectInstallPlatform('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBe('ios');
+    expect(detectInstallPlatform('Mozilla/5.0 (Linux; Android 14) Chrome/120')).toBe('android');
+    expect(detectInstallPlatform('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('desktop');
+  });
+
+  it('gives platform-appropriate steps', () => {
+    expect(installInstructions('ios')).toContain('Add to Home Screen');
+    expect(installInstructions('android')).toContain('Install app');
+    expect(installInstructions('desktop')).toContain('Install');
   });
 });

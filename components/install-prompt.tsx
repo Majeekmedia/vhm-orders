@@ -3,33 +3,34 @@
 /**
  * PWA install prompt.
  *
- * The manifest, icons and service worker already make the app installable, but nothing
- * asked the visitor to install it. This shows a dismissible prompt on the public
- * surfaces (the marketing landing, the login/signup pages, the customer pages) and asks
- * the browser's own install dialog when the visitor accepts.
+ * The manifest, icons and service worker make the app installable, but nothing asked
+ * the visitor to install it. This shows a small prompt on the public surfaces (the
+ * marketing landing, the login/signup pages, the customer pages) and asks the browser
+ * to install the app.
  *
- * ## Two browsers, two paths
+ * ## Two paths
  *
- *   - **Chromium / Android**: the browser fires `beforeinstallprompt` when the app is
- *     installable. We hold that event and call `prompt()` when the visitor taps Install.
- *   - **iOS Safari**: it never fires that event. There is no install dialog to invoke,
- *     so the prompt shows the manual steps (Share -> Add to Home Screen) instead. That
- *     still satisfies "tell the visitor they can install it".
+ *   - **Native**: when Chromium fires `beforeinstallprompt` we hold it and call
+ *     `prompt()` when the visitor taps Install - the browser shows its own dialog.
+ *   - **Manual steps**: `beforeinstallprompt` is gated by the browser on engagement
+ *     heuristics it can withhold indefinitely, so the prompt is shown regardless and
+ *     the Install button falls back to this platform's manual steps (Share -> Add to
+ *     Home Screen on iOS, menu -> Install on Android/desktop).
  *
  * ## When it appears
  *
- * After a short delay (so it never fights the first paint), only on public pages
- * (`isInstallPromptSurface`), never inside the installed app, and not again for
- * `INSTALL_PROMPT_SNOOZE_DAYS` after the visitor dismisses it. The rules are in
- * `lib/install-prompt.ts` and unit-tested there.
+ * On every public visit after a short delay, unless the app is already installed or
+ * the visitor dismissed it within `INSTALL_PROMPT_SNOOZE_DAYS`. Rules live in
+ * `lib/install-prompt.ts` and are unit-tested.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   INSTALL_PROMPT_DELAY_MS,
   INSTALL_PROMPT_KEY,
-  isInstallPromptSurface,
+  detectInstallPlatform,
+  installInstructions,
   isInstalledDisplay,
   isPromptSnoozed,
   shouldShowInstallPrompt,
@@ -41,21 +42,24 @@ interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
-type Mode = 'hidden' | 'prompt' | 'ios-instructions';
+type Mode = 'hidden' | 'prompt' | 'manual';
 
 export function InstallPrompt() {
   const pathname = usePathname() ?? '/';
   const [mode, setMode] = useState<Mode>('hidden');
   const deferredEvent = useRef<BeforeInstallPromptEvent | null>(null);
-  const surfaceRef = useRef(isInstallPromptSurface(pathname));
+  const pathnameRef = useRef(pathname);
+  const platform = useMemo(
+    () => (typeof navigator === 'undefined' ? 'desktop' : detectInstallPlatform(navigator.userAgent)),
+    [],
+  );
 
   useEffect(() => {
-    surfaceRef.current = isInstallPromptSurface(pathname);
-    if (!surfaceRef.current) setMode('hidden');
+    pathnameRef.current = pathname;
   }, [pathname]);
 
   useEffect(() => {
-    // 1. Register the service worker so the browser considers the app installable.
+    // Register the service worker so the browser treats the app as installable.
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     }
@@ -68,30 +72,30 @@ export function InstallPrompt() {
     } catch {
       // Storage blocked: treat as not dismissed.
     }
-    if (isPromptSnoozed(stored)) return;
 
-    // iOS Safari never fires beforeinstallprompt, so detect it and show instructions.
-    const isIos =
-      /iphone|ipad|ipod/i.test(window.navigator.userAgent) &&
-      !/crios|fxios/i.test(window.navigator.userAgent);
-    const iosStandalone = isInstalledDisplay();
+    const showOnSurface = () =>
+      shouldShowInstallPrompt({
+        pathname: pathnameRef.current,
+        installedDisplay: isInstalledDisplay(),
+        snoozed: isPromptSnoozed(stored),
+      });
 
     let timer: number | undefined;
+
+    // Always show the prompt on a public surface after the delay - no native event
+    // needed. If Chromium has offered its dialog by then, the Install button uses it;
+    // otherwise it shows manual steps.
+    if (showOnSurface()) {
+      timer = window.setTimeout(() => {
+        setMode(deferredEvent.current ? 'prompt' : 'manual');
+      }, INSTALL_PROMPT_DELAY_MS);
+    }
 
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
       deferredEvent.current = event as BeforeInstallPromptEvent;
-      if (
-        shouldShowInstallPrompt({
-          pathname: window.location.pathname,
-          installedDisplay: isInstalledDisplay(),
-          snoozed: false,
-          installAvailable: true,
-        })
-      ) {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => setMode('prompt'), INSTALL_PROMPT_DELAY_MS);
-      }
+      // If the prompt is already visible in manual mode, upgrade it to the native path.
+      setMode((current) => (current === 'manual' ? 'prompt' : current));
     };
 
     const onInstalled = () => {
@@ -105,10 +109,6 @@ export function InstallPrompt() {
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
-
-    if (isIos && !iosStandalone && surfaceRef.current) {
-      timer = window.setTimeout(() => setMode('ios-instructions'), INSTALL_PROMPT_DELAY_MS);
-    }
 
     return () => {
       window.clearTimeout(timer);
@@ -128,7 +128,11 @@ export function InstallPrompt() {
 
   const install = useCallback(async () => {
     const event = deferredEvent.current;
-    if (!event) return;
+    if (!event) {
+      // No native dialog offered: show the manual steps instead.
+      setMode('manual');
+      return;
+    }
     await event.prompt();
     const choice = await event.userChoice;
     if (choice.outcome === 'accepted') {
@@ -176,17 +180,36 @@ export function InstallPrompt() {
             Install Village Headmaster Orders
           </p>
           <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#cfdfe7' }}>
-            {mode === 'ios-instructions'
-              ? 'Add it to your home screen for fast one-tap ordering.'
-              : 'Add it to your home screen - opens like an app.'}
+            Add it to your home screen - opens like an app.
           </p>
         </div>
       </div>
 
-      {mode === 'ios-instructions' ? (
-        <p style={{ margin: 0, fontSize: '0.8125rem', color: '#e8cf7a', lineHeight: 1.5 }}>
-          Tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>.
-        </p>
+      {mode === 'manual' ? (
+        <>
+          <p style={{ margin: 0, fontSize: '0.8125rem', color: '#e8cf7a', lineHeight: 1.5 }}>
+            {installInstructions(platform)}
+          </p>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={dismiss}
+              className="focus-ring"
+              style={{
+                padding: '0.5rem 0.875rem',
+                background: 'transparent',
+                color: '#cfdfe7',
+                border: '1px solid rgba(255,255,255,0.28)',
+                borderRadius: 8,
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Got it
+            </button>
+          </div>
+        </>
       ) : (
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
@@ -224,27 +247,6 @@ export function InstallPrompt() {
             Not now
           </button>
         </div>
-      )}
-
-      {mode === 'ios-instructions' && (
-        <button
-          type="button"
-          onClick={dismiss}
-          className="focus-ring"
-          style={{
-            justifySelf: 'start',
-            padding: '0.5rem 0.875rem',
-            background: 'transparent',
-            color: '#cfdfe7',
-            border: '1px solid rgba(255,255,255,0.28)',
-            borderRadius: 8,
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          Got it
-        </button>
       )}
     </div>
   );
