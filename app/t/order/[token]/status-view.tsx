@@ -194,6 +194,31 @@ export function StatusView({ initial }: { initial: PublicOrderStatus }) {
           )}
         </section>
 
+        {/*
+          Let the guest carry on: back to the same venue menu to add more. The bill is kept
+          per QR token in sessionStorage, so returning to the same /t/<token> URL keeps the
+          order open and a new order can be added to it. The table is carried back too, so
+          the guest does not have to pick it again.
+        */}
+        {order.venueQrToken !== null && (
+          <a
+            href={`/${order.businessSlug}/t/${order.venueQrToken}${order.tableId !== null ? `?table=${order.tableId}` : ''}`}
+            style={{
+              display: 'block',
+              padding: '0.8125rem 1rem',
+              borderRadius: 10,
+              background: '#2f7d4f',
+              color: '#ffffff',
+              textAlign: 'center',
+              textDecoration: 'none',
+              fontSize: '0.9375rem',
+              fontWeight: 700,
+            }}
+          >
+            {presentation.terminal ? 'Order something else' : 'Order more'}
+          </a>
+        )}
+
         <p style={{ margin: 0, fontSize: '0.75rem', color: '#8a7a62', textAlign: 'center' }}>
           This page updates on its own{updatedAt !== null ? ` (last checked ${updatedAt})` : ''}.
           You can leave it open.

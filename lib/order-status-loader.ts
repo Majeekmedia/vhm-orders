@@ -23,6 +23,13 @@ export interface PublicOrderStatus {
   readonly summary: readonly string[];
   readonly primaryColor: string;
   readonly secondaryColor: string;
+  /**
+   * The venue's QR token, so the status page can link the guest back to the same menu
+   * to order more (FR-063 customer keeps ordering). Null when the order has no venue.
+   */
+  readonly venueQrToken: string | null;
+  /** The table the guest named, if any - carried back so ordering more needs no re-pick. */
+  readonly tableId: string | null;
 }
 
 /** Format kobo as naira without importing the UI money formatter. */
@@ -63,7 +70,7 @@ export async function loadPublicOrderStatus(
 
   const { data: order } = await supabase
     .from('orders')
-    .select('id, reference, fulfilment_status, payment_status, total_kobo, created_at')
+    .select('id, reference, fulfilment_status, payment_status, total_kobo, created_at, venue_id, service_point_id')
     .eq('status_token', statusToken)
     .eq('business_id', business.id)
     .maybeSingle<{
@@ -73,9 +80,21 @@ export async function loadPublicOrderStatus(
       payment_status: string;
       total_kobo: number;
       created_at: string;
+      venue_id: string | null;
+      service_point_id: string | null;
     }>();
 
   if (!order) return null;
+
+  // The venue's QR token lets the status page send the guest back to the same menu.
+  const { data: venue } = order.venue_id
+    ? await supabase
+        .from('venues')
+        .select('qr_token')
+        .eq('id', order.venue_id)
+        .eq('business_id', business.id)
+        .maybeSingle<{ qr_token: string }>()
+    : { data: null };
 
   const { data: items } = await supabase
     .from('order_items')
@@ -102,5 +121,7 @@ export async function loadPublicOrderStatus(
     summary: (items ?? []).map((item) => `${item.qty}x ${item.name_snapshot}`),
     primaryColor: colour('primaryColor', '#0f172a'),
     secondaryColor: colour('secondaryColor', '#334155'),
+    venueQrToken: venue?.qr_token ?? null,
+    tableId: order.service_point_id,
   };
 }
