@@ -16,4 +16,5 @@ export const initialProvisionState: ProvisionFormState = {
   createdSlug: null,
   createdBusinessId: null,
   createdOwnerAccount: false,
+  ownerInviteLink: null,
 };

@@ -16,9 +16,9 @@ import Link from 'next/link';
 import { SignupForm } from './signup-form';
 
 export const metadata: Metadata = {
-  title: 'Get your restaurant online — Village Headmaster Orders',
+  title: 'Get your business online - Village Headmaster Orders',
   description:
-    'QR ordering for restaurants, bars and hotels. Tell us about your business and we will set up your customer site.',
+    'QR ordering for restaurants, bars, hotels and courts. Tell us about your business and we will set up your customer site.',
 };
 
 export default function SignupPage() {

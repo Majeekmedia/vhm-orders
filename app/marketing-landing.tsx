@@ -262,7 +262,7 @@ export function MarketingLanding() {
                 fontWeight: 700,
               }}
             >
-              Every table orders.
+              Every guest orders.
               <span style={{ display: 'block', color: GOLD_SOFT }}>One board shows your staff everything.</span>
             </h1>
 
@@ -270,9 +270,9 @@ export function MarketingLanding() {
               className="ml-fade ml-fade-2"
               style={{ margin: 0, fontSize: '1.0625rem', lineHeight: 1.6, color: '#d7e0e6', maxWidth: '34rem' }}
             >
-              Your guest scans the QR at their table, browses your menu and pays online. The order goes
-              straight to the right station - kitchen for food, bar for drinks - and your staff move it
-              along a live board. No app to download.
+              Your guest scans the QR at their table, room or court, browses your menu and pays online. The
+              order goes straight to the right station - kitchen for food, bar for drinks - and your staff
+              move it along a live board. No app to download.
             </p>
 
             <div className="ml-fade ml-fade-3" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
@@ -292,7 +292,7 @@ export function MarketingLanding() {
                   fontWeight: 700,
                 }}
               >
-                Get your restaurant online
+                Get your business online
               </Link>
               <a
                 href="#how-it-works"
@@ -456,7 +456,7 @@ export function MarketingLanding() {
           </div>
           <div style={{ display: 'grid', placeItems: 'center' }}>
             <img
-              src="/brand/mascot-pointRight.webp"
+              src="/brand/mascot-thumbsUp.webp"
               alt=""
               width={507}
               height={760}

@@ -104,6 +104,7 @@ export default async function ScanPage({
         tableId={menu.chosenTable?.id ?? null}
         menu={{
           businessName: menu.businessName,
+          logoUrl: menu.logoUrl,
           tagline: menu.tagline,
           primaryColor: menu.primaryColor,
           secondaryColor: menu.secondaryColor,

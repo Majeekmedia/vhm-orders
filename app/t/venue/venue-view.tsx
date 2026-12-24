@@ -80,6 +80,7 @@ export function VenueView({ page }: { page: VenuePage }) {
       <Hero
         variant="editorial"
         wordmark={page.businessName}
+        logoUrl={page.logoUrl}
         /* An empty string is how `Hero` already means "no eyebrow", and it avoids
            `eyebrow={undefined}` which `exactOptionalPropertyTypes` rejects. */
         eyebrow={eyebrow}

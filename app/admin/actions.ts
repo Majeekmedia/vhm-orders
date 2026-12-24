@@ -35,6 +35,12 @@ import {
 export interface AdminActionState {
   readonly status: 'idle' | 'ok' | 'error';
   readonly message: string | null;
+  /**
+   * Set by `approveSignupAction` when provisioning created a brand-new owner
+   * account. The platform sends no email yet, so this link is the only way the
+   * owner can set a password - the console shows it once with a copy button.
+   */
+  readonly ownerInviteLink?: string | null;
 }
 
 /* `initialAdminState` lives in ./state.ts - a `'use server'` module may only export
@@ -343,9 +349,14 @@ export async function approveSignupAction(
   }
 
   revalidatePath('/admin');
+  const inviteNote =
+    result.ownerInviteLink === null
+      ? ''
+      : ' Send the owner the invitation link below so they can set their password.';
   return {
     status: 'ok',
-    message: `${request.business_name} approved and provisioned as /${result.slug}. The owner still needs to be invited.`,
+    message: `${request.business_name} approved and provisioned as /${result.slug}.${inviteNote}`,
+    ownerInviteLink: result.ownerInviteLink,
   };
 }
 

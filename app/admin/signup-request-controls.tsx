@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 /**
  * Approve / reject controls for a pending signup request (FR-006).
@@ -43,17 +43,21 @@ export function SignupRequestControls({
   const [slug, setSlug] = useState(() => suggestSlug(businessName));
 
   if (approveState.status === 'ok' || rejectState.status === 'ok') {
+    const link = approveState.status === 'ok' ? (approveState.ownerInviteLink ?? null) : null;
     return (
-      <p
-        role="status"
-        style={{
-          margin: 0,
-          fontSize: '0.75rem',
-          color: approveState.status === 'ok' ? '#166534' : '#991b1b',
-        }}
-      >
-        {approveState.status === 'ok' ? approveState.message : rejectState.message}
-      </p>
+      <div style={{ display: 'grid', gap: '0.5rem' }}>
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            fontSize: '0.75rem',
+            color: approveState.status === 'ok' ? '#166534' : '#991b1b',
+          }}
+        >
+          {approveState.status === 'ok' ? approveState.message : rejectState.message}
+        </p>
+        {link !== null && <AdminInviteLink link={link} />}
+      </div>
     );
   }
 
@@ -241,6 +245,76 @@ export function SignupRequestControls({
         }}
       >
         Reject
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Shown once, right after a signup request is approved.
+ *
+ * The platform has no email sender yet, so the owner invitation link is the only
+ * route for the new owner to set a password. Copy button plus the raw link as
+ * selectable text (clipboard can be blocked in some browsers).
+ */
+function AdminInviteLink({ link }: { link: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gap: '0.375rem',
+        padding: '0.5rem',
+        border: '1px solid #86efac',
+        borderRadius: 6,
+        background: '#f0fdf4',
+        maxWidth: '24rem',
+      }}
+    >
+      <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#166534' }}>
+        Owner invitation link
+      </span>
+      <code
+        style={{
+          padding: '0.375rem',
+          background: '#fff',
+          border: '1px solid #cbd5e1',
+          borderRadius: 5,
+          fontSize: '0.6875rem',
+          wordBreak: 'break-all',
+          color: '#0f172a',
+        }}
+      >
+        {link}
+      </code>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        style={{
+          justifySelf: 'start',
+          padding: '0.25rem 0.5rem',
+          border: '1px solid #16a34a',
+          borderRadius: 5,
+          background: copied ? '#16a34a' : '#fff',
+          color: copied ? '#fff' : '#166534',
+          fontSize: '0.6875rem',
+          fontWeight: 600,
+          cursor: 'pointer',
+          fontFamily: 'inherit',
+        }}
+      >
+        {copied ? 'Copied' : 'Copy link'}
       </button>
     </div>
   );

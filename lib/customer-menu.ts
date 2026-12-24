@@ -86,6 +86,8 @@ export interface CustomerMenuCategory {
 export interface CustomerMenu {
   readonly businessName: string;
   readonly businessSlug: string;
+  /** Business logo URL, or null when the owner has not set one. */
+  readonly logoUrl: string | null;
   readonly tagline: string;
   readonly primaryColor: string;
   readonly secondaryColor: string;
@@ -310,6 +312,12 @@ export async function loadQrScanMenu(
    */
   const businessLayout = readBranding(branding).menuLayout;
   const menuLayout = resolveMenuLayout(businessLayout, venue.theme_override ?? null);
+  const rawLogo = typeof branding['logoUrl'] === 'string' ? branding['logoUrl'] : '';
+  // Same rule as hero images: https or a root-relative path only.
+  const logoUrl =
+    rawLogo !== '' && (rawLogo.startsWith('https://') || (rawLogo.startsWith('/') && !rawLogo.startsWith('//')))
+      ? rawLogo
+      : null;
   const readColour = (key: string, fallback: string): string => {
     const value = branding[key];
     return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
@@ -347,6 +355,7 @@ export async function loadQrScanMenu(
   return {
     businessName: business.name,
     businessSlug: business.slug,
+    logoUrl,
     tagline: typeof branding['tagline'] === 'string' ? branding['tagline'] : '',
     primaryColor: readColour('primaryColor', '#0f172a'),
     secondaryColor: readColour('secondaryColor', '#334155'),

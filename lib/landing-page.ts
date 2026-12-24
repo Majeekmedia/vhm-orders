@@ -77,6 +77,8 @@ export interface VenueCard {
 export interface LandingPage {
   readonly businessName: string;
   readonly businessSlug: string;
+  /** Business logo URL, or null when the owner has not set one. */
+  readonly logoUrl: string | null;
   /** False when the business is suspended or pending - the page then explains, not guesses. */
   readonly available: boolean;
   readonly unavailableReason: string | null;
@@ -101,6 +103,8 @@ export interface LandingPage {
 export interface VenuePage {
   readonly businessName: string;
   readonly businessSlug: string;
+  /** Business logo URL, or null when the owner has not set one. */
+  readonly logoUrl: string | null;
   readonly primaryColor: string;
   readonly secondaryColor: string;
   readonly tagline: string;
@@ -188,6 +192,8 @@ interface SharedBranding {
   readonly businessName: string;
   readonly businessSlug: string;
   readonly tagline: string;
+  /** Business logo URL (customer-facing). Null when the owner has not set one. */
+  readonly logoUrl: string | null;
   readonly primaryColor: string;
   readonly secondaryColor: string;
   readonly heroImages: readonly string[];
@@ -224,6 +230,12 @@ async function readBusiness(
 
   const active = business.status === 'active';
   const content = readPublishedTheme(branding);
+  const rawLogo = typeof branding['logoUrl'] === 'string' ? branding['logoUrl'] : '';
+  // Same rule as the hero images: https or a root-relative path only, never raw text.
+  const logoUrl =
+    rawLogo !== '' && (rawLogo.startsWith('https://') || (rawLogo.startsWith('/') && !rawLogo.startsWith('//')))
+      ? rawLogo
+      : null;
 
   return {
     business,
@@ -231,6 +243,7 @@ async function readBusiness(
       businessName: business.name,
       businessSlug: business.slug,
       tagline: typeof branding['tagline'] === 'string' ? branding['tagline'] : '',
+      logoUrl,
       primaryColor: readColour('primaryColor', '#0f172a'),
       secondaryColor: readColour('secondaryColor', '#334155'),
       heroImages: safeHeroImages(business.cover_image_url, business.cover_image_urls),
@@ -432,6 +445,7 @@ export async function loadVenuePage(
   return {
     businessName: shared.businessName,
     businessSlug: shared.businessSlug,
+    logoUrl: shared.logoUrl,
     primaryColor: shared.primaryColor,
     secondaryColor: shared.secondaryColor,
     tagline: shared.tagline,

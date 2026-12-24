@@ -115,6 +115,8 @@ export interface CustomerOrderProps {
   readonly tableId?: string | null;
   readonly menu: {
     readonly businessName: string;
+    /** Business logo URL (client decision 2026-12-24), or null when unset. */
+    readonly logoUrl: string | null;
     readonly tagline: string;
     readonly primaryColor: string;
     readonly secondaryColor: string;
@@ -592,6 +594,8 @@ export function CustomerOrder({ slug, token, tableId = null, menu }: CustomerOrd
       <Hero
         variant="title"
         backHref={`/${slug}`}
+        logoUrl={menu.logoUrl}
+        wordmark={menu.businessName}
         eyebrow={menu.servicePointLabel ?? menu.businessName}
         headline="Our Menu"
         slides={theme.heroImages.map((url) => ({ url, alt: '' }))}

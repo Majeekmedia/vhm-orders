@@ -47,6 +47,7 @@ export function ProvisionForm() {
           {state.createdSlug} is created as <strong>pending</strong> — customers cannot order
           until you activate it and the owner sets up their menu.
         </p>
+        {state.ownerInviteLink !== null && <OwnerInviteCopy link={state.ownerInviteLink} />}
         <p style={{ margin: '0.5rem 0 0', fontSize: '0.875rem' }}>
           <a href={`/${state.createdSlug}`} style={{ color: '#166534', textDecoration: 'underline' }}>
             Preview /{state.createdSlug}
@@ -209,6 +210,86 @@ export function ProvisionForm() {
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * The owner has no password yet, and the platform sends no email. So the invite
+ * link is the ONLY way the owner can get in: show it once, with a copy button,
+ * and say plainly what to do with it.
+ *
+ * The link is rendered as text rather than an anchor so it can be copied from a
+ * screen share or a screenshot; the Copy button covers the normal case.
+ */
+export function OwnerInviteCopy({ link, note }: { link: string; note?: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked (insecure context, or the user declined the prompt).
+      // The link is visible and selectable, so there is a fallback.
+      setCopied(false);
+    }
+  }
+
+  return (
+    <div
+      style={{
+        marginTop: '0.875rem',
+        padding: '0.875rem 1rem',
+        background: '#ffffff',
+        border: '1px solid #86efac',
+        borderRadius: 8,
+        display: 'grid',
+        gap: '0.5rem',
+      }}
+    >
+      <p style={{ margin: 0, fontSize: '0.8125rem', fontWeight: 700, color: '#166534' }}>
+        Send this link to the owner
+      </p>
+      <p style={{ margin: 0, fontSize: '0.8125rem', color: '#166534' }}>
+        {note ??
+          'They open it, set a password, and become the owner of this business. The link works once and expires in 7 days.'}
+      </p>
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <code
+          style={{
+            flex: '1 1 16rem',
+            minWidth: 0,
+            padding: '0.5rem 0.625rem',
+            background: '#f8fafc',
+            border: '1px solid #cbd5e1',
+            borderRadius: 6,
+            fontSize: '0.8125rem',
+            wordBreak: 'break-all',
+            color: '#0f172a',
+          }}
+        >
+          {link}
+        </code>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          style={{
+            padding: '0.5rem 0.875rem',
+            border: '1px solid #16a34a',
+            borderRadius: 6,
+            background: copied ? '#16a34a' : '#ffffff',
+            color: copied ? '#ffffff' : '#166534',
+            fontSize: '0.8125rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+          }}
+        >
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+      </div>
+    </div>
   );
 }
 

@@ -61,6 +61,11 @@ export interface HeroProps {
   readonly body?: string;
   /** The wordmark shown top-left on an `editorial` hero. */
   readonly wordmark?: string;
+  /**
+   * Business logo URL (client decision 2026-12-24). When set, the logo replaces the
+   * text wordmark so a guest sees the business's own mark on its storefront and menu.
+   */
+  readonly logoUrl?: string | null;
   /** The back control on a `title` hero. */
   readonly backHref?: string;
   /** The single pill CTA. */
@@ -76,6 +81,7 @@ export function Hero({
   headline,
   body,
   wordmark,
+  logoUrl,
   backHref,
   action,
   slides,
@@ -224,6 +230,26 @@ export function Hero({
           >
             <IconChevronLeft size={18} />
           </a>
+        ) : logoUrl !== undefined && logoUrl !== null && logoUrl !== '' ? (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.25rem 0.5rem',
+              borderRadius: '0.75rem',
+              background: 'rgba(255,255,255,0.92)',
+            }}
+          >
+            {/* Tenant-supplied URL, so a plain img (not the optimiser). */}
+            <img
+              src={logoUrl}
+              alt={wordmark ?? 'Business logo'}
+              width={120}
+              height={40}
+              style={{ height: '2.25rem', width: 'auto', maxWidth: '9rem', objectFit: 'contain', display: 'block' }}
+            />
+          </span>
         ) : (
           <span
             style={{
@@ -235,6 +261,56 @@ export function Hero({
             }}
           >
             {wordmark ?? ''}
+          </span>
+        )}
+
+        {/*
+          The menu hero's top row is a back control on the left; the business mark sits
+          beside it so the logo (or the name when no logo is set) is still visible on the
+          menu page, not only on the landing page.
+        */}
+        {variant === 'title' && backHref !== undefined && wordmark !== undefined && wordmark !== '' && (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              marginRight: 'auto',
+              paddingLeft: '0.5rem',
+            }}
+          >
+            {logoUrl !== undefined && logoUrl !== null && logoUrl !== '' ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0.25rem 0.5rem',
+                  borderRadius: '0.75rem',
+                  background: 'rgba(255,255,255,0.92)',
+                }}
+              >
+                <img
+                  src={logoUrl}
+                  alt={wordmark}
+                  width={120}
+                  height={40}
+                  style={{ height: '2rem', width: 'auto', maxWidth: '8rem', objectFit: 'contain', display: 'block' }}
+                />
+              </span>
+            ) : (
+              <span
+                style={{
+                  fontFamily: 'var(--font-display), Georgia, serif',
+                  fontSize: '1.125rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.01em',
+                  lineHeight: 1,
+                  textShadow: '0 1px 12px rgba(0,0,0,0.4)',
+                }}
+              >
+                {wordmark}
+              </span>
+            )}
           </span>
         )}
 

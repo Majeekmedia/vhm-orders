@@ -31,6 +31,7 @@ import { getServiceClient } from './supabase';
 import { PRESET_ROLES } from './permissions';
 import { planProvisioning, validateProvisionInput } from './provisioning';
 import { readBranding, type BrandingDraft } from './branding';
+import { buildInvitationUrl, expiresAt, generateInvitationToken } from './invitations';
 
 export interface ProvisionRequest {
   readonly name: string;
@@ -61,6 +62,12 @@ export type ProvisionResult =
       readonly createdOwnerAccount: boolean;
       readonly rolesCreated: number;
       readonly permissionsCreated: number;
+      /**
+       * A copyable invitation link for the owner to set their password (client
+       * decision 2026-12-24). Null when the owner already had an account (they can just
+       * sign in) or when creating the invitation failed.
+       */
+      readonly ownerInviteLink: string | null;
     }
   | {
       readonly ok: false;
@@ -301,6 +308,40 @@ export async function provisionBusiness(request: ProvisionRequest): Promise<Prov
     console.error('[provision] audit write failed', { code: auditError.code });
   }
 
+  /*
+   * Client decision 2026-12-24: hand the owner a REAL way to set their password.
+   *
+   * Before this, a newly created owner account had no password and nothing sent, so the
+   * owner could never sign in without a manual reset. We reuse the staff invitation
+   * flow (a token row, hashed, shown once as a copyable link) but mark it `is_owner`
+   * so accepting it makes the invitee the owner, not plain staff.
+   *
+   * Only when a NEW account was created: an owner who already had an account simply
+   * signs in with their existing password.
+   */
+  let ownerInviteLink: string | null = null;
+  if (ownerAccount.created) {
+    const token = generateInvitationToken();
+    const { error: inviteError } = await supabase.from('invitations').insert({
+      business_id: business.id,
+      email: request.ownerEmail.trim().toLowerCase(),
+      display_name: request.ownerName.trim(),
+      role_id: managerRole.id,
+      token_hash: token.hash,
+      status: 'pending',
+      invited_by: request.actorId,
+      expires_at: expiresAt(),
+      is_owner: true,
+    });
+    if (inviteError) {
+      // Not fatal: the business exists and the owner membership is set. The admin can
+      // re-invite from the staff screen or a super-admin can reset the password.
+      console.error('[provision] owner invitation failed', { code: inviteError.code });
+    } else {
+      ownerInviteLink = buildInvitationUrl(token.raw);
+    }
+  }
+
   return {
     ok: true,
     businessId: business.id,
@@ -308,6 +349,7 @@ export async function provisionBusiness(request: ProvisionRequest): Promise<Prov
     createdOwnerAccount: ownerAccount.created,
     rolesCreated: roles.length,
     permissionsCreated: permissionRows.length,
+    ownerInviteLink,
   };
 }
 

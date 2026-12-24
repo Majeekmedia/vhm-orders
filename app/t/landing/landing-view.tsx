@@ -129,6 +129,7 @@ export function LandingView({ page }: { page: LandingPage }) {
       <Hero
         variant="editorial"
         wordmark={page.businessName}
+        logoUrl={page.logoUrl}
         eyebrow={eyebrowFor(page)}
         headline={headline}
         /* Spread rather than `action={undefined}`: `exactOptionalPropertyTypes` treats an

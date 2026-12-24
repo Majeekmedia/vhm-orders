@@ -24,6 +24,11 @@ export interface ProvisionFormState {
   readonly createdSlug: string | null;
   readonly createdBusinessId: string | null;
   readonly createdOwnerAccount: boolean;
+  /**
+   * Copyable invitation link for the owner to set their password (client decision
+   * 2026-12-24). Null when the owner already had an account or the invite failed.
+   */
+  readonly ownerInviteLink: string | null;
 }
 
 /* `initialProvisionState` lives in ./state.ts - a `'use server'` module may only
@@ -73,6 +78,7 @@ export async function provisionFormAction(
       createdSlug: null,
       createdBusinessId: null,
       createdOwnerAccount: false,
+      ownerInviteLink: null,
     };
   }
 
@@ -82,11 +88,12 @@ export async function provisionFormAction(
   return {
     status: 'created',
     message: result.createdOwnerAccount
-      ? `Created. An invitation has been sent to the owner to set their password.`
+      ? `Created. Send the owner the invitation link below so they can set their password.`
       : `Created. The owner already had an account, so they can sign in now.`,
     fieldErrors: {},
     createdSlug: result.slug,
     createdBusinessId: result.businessId,
     createdOwnerAccount: result.createdOwnerAccount,
+    ownerInviteLink: result.ownerInviteLink,
   };
 }
