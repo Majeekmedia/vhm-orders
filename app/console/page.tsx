@@ -211,6 +211,13 @@ export default async function ConsoleOverviewPage() {
     title: 'Branding',
     body: 'Logo, colours and tagline shown to customers.',
   });
+  if (allows(actor, 'report.sales')) {
+    destinations.push({
+      href: '/console/reports',
+      title: 'Reports',
+      body: 'Sales, commission, top items and staff activity by venue and date.',
+    });
+  }
   if (canViewWallet) {
     destinations.push({
       href: '/console/wallet',

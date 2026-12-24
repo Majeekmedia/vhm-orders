@@ -51,6 +51,7 @@ export const CONSOLE_LINK_REQUIREMENTS: Readonly<Record<string, LinkRequirement>
   '/console/tasks': { anyOf: ['task.complete', 'task.assign'] },
   '/console/wallet': { anyOf: ['wallet.view', 'payout.request'] },
   '/console/branding': { anyOf: ['business.branding.publish'] },
+  '/console/reports': { anyOf: ['report.sales'] },
 };
 
 /**
