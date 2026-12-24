@@ -12,6 +12,23 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
+/*
+ * Installability requires a `fetch` handler on the service worker (Chromium will not
+ * offer `beforeinstallprompt` / the install prompt without one). This one is a pure
+ * pass-through: it never serves a cached shell, so an order board or status page is
+ * always fresh from the server (FR-040) and nothing goes stale offline.
+ *
+ * Calling `event.respondWith(fetch(event.request))` is the minimum that satisfies the
+ * presence check while keeping the "no cache" rule explicit. Cross-origin requests are
+ * left alone (return early) so a third-party request is not intercepted.
+ */
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  if (event.request.method !== 'GET') return;
+  event.respondWith(fetch(event.request));
+});
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
