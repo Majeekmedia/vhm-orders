@@ -9,6 +9,14 @@
  * Being a platform admin requires a row in `platform_admins`. There is no "first
  * user becomes admin" shortcut, because that is a privilege-escalation bug in every
  * codebase that has ever shipped it.
+ *
+ * ## Layout: cards, not tables (client decision 2026-12-24)
+ *
+ * This page used to be two four-column tables of unstyled text. On a phone those
+ * columns collapsed into unreadable slivers, and the whole thing read as an
+ * unfinished internal tool. It is now: a branded admin header, a row of summary
+ * cards, and each business / signup request as its own card. The same cards reflow to
+ * a grid on desktop - no table markup at all.
  */
 
 import type { Metadata } from 'next';
@@ -19,6 +27,15 @@ import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 import { BusinessStatusControl } from './business-status';
 import { SignupRequestControls } from './signup-request-controls';
+import { AdminShell, ADMIN_HEADER_LINK, ADMIN_PRIMARY_LINK } from './admin-shell';
+import {
+  ADMIN_UI,
+  adminCard,
+  adminHeading,
+  adminEyebrow,
+  badgeStyle,
+  statusTone,
+} from './admin-ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +63,13 @@ interface SignupRequestRow {
   venue_types: string[] | null;
   venue_count: number | null;
   created_at: string;
+}
+
+/** A short human date for a card - "24 Dec 2026". */
+function shortDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export default async function PlatformConsolePage() {
@@ -100,185 +124,245 @@ export default async function PlatformConsolePage() {
   }
 
   const signupRequests = requestRows ?? [];
+  const activeCount = businesses.filter((b) => b.status === 'active').length;
+  const pendingCount = businesses.filter((b) => b.status === 'pending').length;
+  const suspendedCount = businesses.filter((b) => b.status === 'suspended').length;
 
   return (
-    <main
-      style={{
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        padding: '2rem',
-        maxWidth: '60rem',
-        margin: '0 auto',
-      }}
+    <AdminShell
+      title="Platform Console"
+      subtitle="Review signup requests, provision businesses and keep every customer site in shape."
+      email={user.email ?? 'unknown'}
+      actions={
+        <>
+          <Link href="/admin/mfa/enrol" style={ADMIN_HEADER_LINK}>
+            {mfaApplies(assurance) ? 'Two-factor: on' : 'Turn on two-factor'}
+          </Link>
+          <Link href="/admin/payouts" style={ADMIN_HEADER_LINK}>
+            Payouts
+          </Link>
+        </>
+      }
     >
-      <header style={{ marginBottom: '2rem' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Platform Console</h1>
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
-              Signed in as {user.email ?? 'unknown'}
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <Link
-              href="/admin/mfa/enrol"
-              style={{
-                padding: '0.5rem 0.875rem',
-                border: '1px solid #cbd5e1',
-                color: '#0f172a',
-                borderRadius: 6,
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}
-            >
-              {mfaApplies(assurance) ? 'Two-factor: on' : 'Turn on two-factor'}
-            </Link>
-            <Link
-              href="/admin/payouts"
-              style={{
-                padding: '0.5rem 0.875rem',
-                border: '1px solid #cbd5e1',
-                color: '#0f172a',
-                borderRadius: 6,
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}
-            >
-              Payouts
-            </Link>
+      {/* -- Summary cards ------------------------------------------------ */}
+      <section aria-label="Summary" style={{ display: 'grid', gap: '0.875rem', gridTemplateColumns: 'repeat(auto-fit, minmax(9.5rem, 1fr))' }}>
+        <StatCard label="Businesses" value={businesses.length} tone="ink" />
+        <StatCard label="Active" value={activeCount} tone="emerald" />
+        <StatCard label="Pending" value={pendingCount} tone="gold" />
+        <StatCard label="Suspended" value={suspendedCount} tone="danger" />
+        <StatCard label="Signup requests" value={signupRequests.length} tone="ink" />
+      </section>
+
+      {/* -- Signup requests ---------------------------------------------- */}
+      <section aria-labelledby="signup-requests-heading" style={{ display: 'grid', gap: '0.875rem' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'grid', gap: '0.25rem' }}>
+            <p style={adminEyebrow}>Waiting for a decision</p>
+            <h2 id="signup-requests-heading" style={adminHeading}>
+              Signup requests{' '}
+              <span style={{ color: ADMIN_UI.inkSoft, fontWeight: 400 }}>({signupRequests.length})</span>
+            </h2>
           </div>
         </div>
-      </header>
-
-      <section style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.125rem', margin: '0 0 0.75rem' }}>
-          Signup requests ({signupRequests.length})
-        </h2>
 
         {signupRequests.length === 0 ? (
-          <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
-            No pending signup requests.
-          </p>
+          <EmptyState
+            title="No pending signup requests"
+            body="When a business asks to join through order.vhm.ng/signup, the request lands here for review."
+          />
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
-                <th style={{ padding: '0.5rem 0.25rem' }}>Business</th>
-                <th style={{ padding: '0.5rem 0.25rem' }}>Contact</th>
-                <th style={{ padding: '0.5rem 0.25rem' }}>Details</th>
-                <th style={{ padding: '0.5rem 0.25rem' }}>Decision</th>
-              </tr>
-            </thead>
-            <tbody>
-              {signupRequests.map((request) => (
-                <tr key={request.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '0.5rem 0.25rem' }}>{request.business_name}</td>
-                  <td style={{ padding: '0.5rem 0.25rem' }}>
-                    {request.contact_name}
-                    <br />
-                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                      {request.email} - {request.phone}
+          <div style={{ display: 'grid', gap: '0.875rem' }}>
+            {signupRequests.map((request) => (
+              <article key={request.id} style={adminCard}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'grid', gap: '0.25rem', minWidth: 0 }}>
+                    <h3 style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 700, color: ADMIN_UI.ink }}>
+                      {request.business_name}
+                    </h3>
+                    <p style={{ margin: 0, fontSize: '0.8125rem', color: ADMIN_UI.inkMuted }}>
+                      {request.contact_name} - {request.email}
+                    </p>
+                    <p style={{ margin: 0, fontSize: '0.8125rem', color: ADMIN_UI.inkMuted }}>{request.phone}</p>
+                  </div>
+                  <span style={badgeStyle('pending')}>
+                    <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: ADMIN_UI.gold }} />
+                    Pending review
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
+                  <Chips
+                    items={
+                      request.venue_types !== null && request.venue_types.length > 0
+                        ? request.venue_types
+                        : [request.business_type ?? 'unknown type']
+                    }
+                  />
+                  {request.venue_count !== null && (
+                    <span style={chipStyle}>
+                      {request.venue_count} venue{request.venue_count === 1 ? '' : 's'}
                     </span>
-                  </td>
-                  <td style={{ padding: '0.5rem 0.25rem', fontSize: '0.75rem', color: '#475569' }}>
-                    {request.venue_types !== null && request.venue_types.length > 0
-                      ? request.venue_types.join(', ')
-                      : (request.business_type ?? 'unknown type')}
-                    {request.venue_count !== null ? ` - ${request.venue_count} venue(s)` : ''}
-                  </td>
-                  <td style={{ padding: '0.5rem 0.25rem' }}>
-                    <SignupRequestControls
-                      requestId={request.id}
-                      businessName={request.business_name}
-                      canApprove
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  )}
+                  <span style={chipStyle}>Received {shortDate(request.created_at)}</span>
+                </div>
+
+                <div style={{ marginTop: '0.9375rem' }}>
+                  <SignupRequestControls
+                    requestId={request.id}
+                    businessName={request.business_name}
+                    canApprove
+                  />
+                </div>
+              </article>
+            ))}
+          </div>
         )}
       </section>
 
-      <section>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            marginBottom: '0.75rem',
-          }}
-        >
-          <h2 style={{ fontSize: '1.125rem', margin: 0 }}>Businesses ({businesses.length})</h2>
-          <Link
-            href="/admin/businesses/new"
-            style={{
-              padding: '0.5rem 0.875rem',
-              background: '#2563eb',
-              color: '#ffffff',
-              borderRadius: 6,
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
+      {/* -- Businesses ---------------------------------------------------- */}
+      <section aria-labelledby="businesses-heading" style={{ display: 'grid', gap: '0.875rem' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'grid', gap: '0.25rem' }}>
+            <p style={adminEyebrow}>Customer sites</p>
+            <h2 id="businesses-heading" style={adminHeading}>
+              Businesses{' '}
+              <span style={{ color: ADMIN_UI.inkSoft, fontWeight: 400 }}>({businesses.length})</span>
+            </h2>
+          </div>
+          <Link href="/admin/businesses/new" style={ADMIN_PRIMARY_LINK}>
             New business
           </Link>
         </div>
 
         {businesses.length === 0 ? (
-          <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
-            No businesses yet. Use <strong>New business</strong> to create the first one.
-          </p>
+          <EmptyState
+            title="No businesses yet"
+            body="Use New business to set up the first one - it creates the roles, the owner and the customer site."
+          />
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
-                <th style={{ padding: '0.5rem 0.25rem' }}>Name</th>
-                <th style={{ padding: '0.5rem 0.25rem' }}>URL</th>
-                <th style={{ padding: '0.5rem 0.25rem' }}>Status</th>
-                <th style={{ padding: '0.5rem 0.25rem' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {businesses.map((business) => (
-                <tr key={business.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '0.5rem 0.25rem' }}>{business.name}</td>
-                  <td style={{ padding: '0.5rem 0.25rem' }}>
-                    <Link href={`/${business.slug}`} style={{ color: '#1d4ed8' }}>
-                      /{business.slug}
-                    </Link>
-                  </td>
-                  <td style={{ padding: '0.5rem 0.25rem' }}>
-                    {/* Text, not colour alone, so the state is readable without
-                        relying on colour perception. */}
-                    {business.status}
-                  </td>
-                  <td style={{ padding: '0.5rem 0.25rem' }}>
-                    {/* FR-003 / FR-001: activate a provisioned business, suspend it, or
-                        reactivate a suspended one. The label depends on the status. */}
+          <div style={{ display: 'grid', gap: '0.875rem', gridTemplateColumns: 'repeat(auto-fill, minmax(17rem, 1fr))' }}>
+            {businesses.map((business) => {
+              const tone = statusTone(business.status);
+              return (
+                <article key={business.id} style={{ ...adminCard, display: 'grid', gap: '0.625rem', alignContent: 'start' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                    <h3 style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 700, color: ADMIN_UI.ink }}>
+                      {business.name}
+                    </h3>
+                    <span style={badgeStyle(business.status)}>
+                      <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: tone.dot }} />
+                      {tone.label}
+                    </span>
+                  </div>
+
+                  <Link
+                    href={`/${business.slug}`}
+                    style={{ color: ADMIN_UI.emeraldDeep, fontSize: '0.8125rem', fontWeight: 600, textDecoration: 'underline', wordBreak: 'break-all' }}
+                  >
+                    /{business.slug}
+                  </Link>
+
+                  <p style={{ margin: 0, fontSize: '0.75rem', color: ADMIN_UI.inkSoft }}>
+                    Created {shortDate(business.created_at)}
+                  </p>
+
+                  <div style={{ marginTop: '0.125rem' }}>
                     <BusinessStatusControl
                       businessId={business.id}
                       businessName={business.name}
                       status={business.status}
                     />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         )}
       </section>
-    </main>
+    </AdminShell>
+  );
+}
+
+/** One summary number card. */
+function StatCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: 'ink' | 'emerald' | 'gold' | 'danger';
+}) {
+  const colour =
+    tone === 'emerald'
+      ? ADMIN_UI.emeraldDeep
+      : tone === 'gold'
+        ? ADMIN_UI.goldTyped
+        : tone === 'danger'
+          ? ADMIN_UI.danger
+          : ADMIN_UI.ink;
+  const dot =
+    tone === 'emerald'
+      ? ADMIN_UI.emerald
+      : tone === 'gold'
+        ? ADMIN_UI.gold
+        : tone === 'danger'
+          ? ADMIN_UI.danger
+          : ADMIN_UI.inkSoft;
+
+  return (
+    <div style={{ ...adminCard, padding: '0.9375rem 1rem', display: 'grid', gap: '0.25rem' }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: ADMIN_UI.inkSoft }}>
+        <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: dot }} />
+        {label}
+      </span>
+      <span style={{ fontFamily: ADMIN_UI.serif, fontSize: '1.75rem', fontWeight: 700, color: colour, lineHeight: 1 }}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+const chipStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '0.1875rem 0.5rem',
+  borderRadius: 999,
+  background: ADMIN_UI.cream,
+  border: `1px solid ${ADMIN_UI.border}`,
+  fontSize: '0.6875rem',
+  fontWeight: 600,
+  color: ADMIN_UI.inkMuted,
+  textTransform: 'capitalize',
+};
+
+function Chips({ items }: { items: readonly string[] }) {
+  return (
+    <>
+      {items.map((item) => (
+        <span key={item} style={chipStyle}>
+          {item}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function EmptyState({ title, body }: { title: string; body: string }) {
+  return (
+    <div
+      style={{
+        ...adminCard,
+        display: 'grid',
+        gap: '0.375rem',
+        justifyItems: 'start',
+        background: ADMIN_UI.surfaceTint,
+        borderStyle: 'dashed',
+        boxShadow: 'none',
+      }}
+    >
+      <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: ADMIN_UI.ink }}>{title}</p>
+      <p style={{ margin: 0, fontSize: '0.8125rem', color: ADMIN_UI.inkMuted }}>{body}</p>
+    </div>
   );
 }

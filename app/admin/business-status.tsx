@@ -24,6 +24,7 @@
  */
 
 import { useActionState, useState } from 'react';
+import { ADMIN_UI } from './admin-ui';
 import { setBusinessStatusAction } from './actions';
 import { initialAdminState } from './state';
 
@@ -83,13 +84,13 @@ export function BusinessStatusControl({
         type="button"
         onClick={() => setOpen(true)}
         style={{
-          padding: '0.25rem 0.5rem',
-          background: '#fff',
-          color: t.tone === 'go' ? '#166534' : '#991b1b',
-          border: `1px solid ${t.tone === 'go' ? '#86efac' : '#fca5a5'}`,
-          borderRadius: 5,
-          fontSize: '0.75rem',
-          fontWeight: 600,
+          padding: '0.5rem 0.875rem',
+          background: t.tone === 'go' ? ADMIN_UI.emerald : '#ffffff',
+          color: t.tone === 'go' ? '#ffffff' : ADMIN_UI.danger,
+          border: `1px solid ${t.tone === 'go' ? ADMIN_UI.emerald : ADMIN_UI.dangerBorder}`,
+          borderRadius: 8,
+          fontSize: '0.8125rem',
+          fontWeight: 700,
           cursor: 'pointer',
           whiteSpace: 'nowrap',
         }}
@@ -104,29 +105,30 @@ export function BusinessStatusControl({
       action={action}
       style={{
         display: 'grid',
-        gap: '0.375rem',
-        padding: '0.5rem',
-        border: '1px solid #e2e8f0',
-        borderRadius: 6,
-        background: '#f8fafc',
-        minWidth: '14rem',
+        gap: '0.5rem',
+        padding: '0.75rem',
+        border: `1px solid ${ADMIN_UI.border}`,
+        borderRadius: 10,
+        background: ADMIN_UI.surfaceTint,
+        minWidth: '15rem',
+        maxWidth: '22rem',
       }}
     >
       <input type="hidden" name="businessId" value={businessId} />
       <input type="hidden" name="status" value={t.next} />
-      <p style={{ margin: 0, fontSize: '0.75rem', color: '#475569' }}>{t.confirm}</p>
+      <p style={{ margin: 0, fontSize: '0.75rem', lineHeight: 1.45, color: ADMIN_UI.inkMuted }}>{t.confirm}</p>
       <div style={{ display: 'flex', gap: '0.375rem' }}>
         <button
           type="submit"
           disabled={pending}
           style={{
-            padding: '0.25rem 0.5rem',
-            background: t.tone === 'go' ? '#166534' : '#fef2f2',
-            color: t.tone === 'go' ? '#fff' : '#991b1b',
-            border: t.tone === 'go' ? 'none' : '1px solid #fca5a5',
-            borderRadius: 5,
+            padding: '0.4375rem 0.75rem',
+            background: t.tone === 'go' ? ADMIN_UI.emerald : ADMIN_UI.dangerTint,
+            color: t.tone === 'go' ? '#ffffff' : ADMIN_UI.danger,
+            border: t.tone === 'go' ? 'none' : `1px solid ${ADMIN_UI.dangerBorder}`,
+            borderRadius: 8,
             fontSize: '0.75rem',
-            fontWeight: 600,
+            fontWeight: 700,
             cursor: pending ? 'not-allowed' : 'pointer',
           }}
         >
@@ -136,11 +138,13 @@ export function BusinessStatusControl({
           type="button"
           onClick={() => setOpen(false)}
           style={{
-            padding: '0.25rem 0.5rem',
-            background: '#fff',
-            border: '1px solid #cbd5e1',
-            borderRadius: 5,
+            padding: '0.4375rem 0.75rem',
+            background: '#ffffff',
+            border: `1px solid ${ADMIN_UI.border}`,
+            borderRadius: 8,
             fontSize: '0.75rem',
+            fontWeight: 600,
+            color: ADMIN_UI.inkMuted,
             cursor: 'pointer',
           }}
         >
@@ -153,7 +157,7 @@ export function BusinessStatusControl({
           style={{
             margin: 0,
             fontSize: '0.75rem',
-            color: state.status === 'error' ? '#991b1b' : '#166534',
+            color: state.status === 'error' ? ADMIN_UI.danger : ADMIN_UI.emeraldDeep,
           }}
         >
           {state.message}

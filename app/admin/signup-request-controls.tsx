@@ -18,6 +18,7 @@
 
 import { useActionState, useState } from 'react';
 import { suggestSlug } from '@/lib/slug';
+import { ADMIN_UI, adminInput } from './admin-ui';
 import { approveSignupAction, rejectSignupAction } from './actions';
 import { initialAdminState } from './state';
 
@@ -67,16 +68,16 @@ export function SignupRequestControls({
         action={approveAction}
         style={{
           display: 'grid',
-          gap: '0.375rem',
-          padding: '0.5rem',
-          border: '1px solid #e2e8f0',
-          borderRadius: 6,
-          background: '#f8fafc',
-          minWidth: '16rem',
+          gap: '0.5rem',
+          padding: '0.75rem',
+          border: `1px solid ${ADMIN_UI.border}`,
+          borderRadius: 10,
+          background: ADMIN_UI.surfaceTint,
+          maxWidth: '24rem',
         }}
       >
         <input type="hidden" name="requestId" value={requestId} />
-        <label htmlFor={`slug-${requestId}`} style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+        <label htmlFor={`slug-${requestId}`} style={{ fontSize: '0.75rem', fontWeight: 700, color: ADMIN_UI.ink }}>
           Web address for {businessName}
         </label>
         <input
@@ -85,14 +86,9 @@ export function SignupRequestControls({
           value={slug}
           onChange={(event) => setSlug(event.target.value)}
           required
-          style={{
-            padding: '0.25rem 0.375rem',
-            border: '1px solid #cbd5e1',
-            borderRadius: 5,
-            fontSize: '0.75rem',
-          }}
+          style={{ ...adminInput }}
         />
-        <p style={{ margin: 0, fontSize: '0.6875rem', color: '#64748b' }}>
+        <p style={{ margin: 0, fontSize: '0.6875rem', color: ADMIN_UI.inkSoft }}>
           Customers will visit order.vhm.ng/{slug || '...'}
         </p>
         <div style={{ display: 'flex', gap: '0.375rem' }}>
@@ -100,13 +96,13 @@ export function SignupRequestControls({
             type="submit"
             disabled={approving || !canApprove}
             style={{
-              padding: '0.25rem 0.5rem',
-              background: '#166534',
+              padding: '0.4375rem 0.75rem',
+              background: approving || !canApprove ? '#94a3b8' : ADMIN_UI.emerald,
               color: '#fff',
               border: 'none',
-              borderRadius: 5,
+              borderRadius: 8,
               fontSize: '0.75rem',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: approving ? 'not-allowed' : 'pointer',
             }}
           >
@@ -116,11 +112,13 @@ export function SignupRequestControls({
             type="button"
             onClick={() => setOpen('none')}
             style={{
-              padding: '0.25rem 0.5rem',
+              padding: '0.4375rem 0.75rem',
               background: '#fff',
-              border: '1px solid #cbd5e1',
-              borderRadius: 5,
+              border: `1px solid ${ADMIN_UI.border}`,
+              borderRadius: 8,
               fontSize: '0.75rem',
+              fontWeight: 600,
+              color: ADMIN_UI.inkMuted,
               cursor: 'pointer',
             }}
           >
@@ -128,7 +126,7 @@ export function SignupRequestControls({
           </button>
         </div>
         {approveState.message !== null && (
-          <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: '#991b1b' }}>
+          <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: ADMIN_UI.danger }}>
             {approveState.message}
           </p>
         )}
@@ -142,16 +140,16 @@ export function SignupRequestControls({
         action={rejectAction}
         style={{
           display: 'grid',
-          gap: '0.375rem',
-          padding: '0.5rem',
-          border: '1px solid #e2e8f0',
-          borderRadius: 6,
-          background: '#f8fafc',
-          minWidth: '16rem',
+          gap: '0.5rem',
+          padding: '0.75rem',
+          border: `1px solid ${ADMIN_UI.border}`,
+          borderRadius: 10,
+          background: ADMIN_UI.surfaceTint,
+          maxWidth: '24rem',
         }}
       >
         <input type="hidden" name="requestId" value={requestId} />
-        <label htmlFor={`reason-${requestId}`} style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+        <label htmlFor={`reason-${requestId}`} style={{ fontSize: '0.75rem', fontWeight: 700, color: ADMIN_UI.ink }}>
           Reason for rejecting {businessName}
         </label>
         <textarea
@@ -160,14 +158,9 @@ export function SignupRequestControls({
           rows={2}
           required
           maxLength={500}
-          style={{
-            padding: '0.25rem 0.375rem',
-            border: '1px solid #cbd5e1',
-            borderRadius: 5,
-            fontSize: '0.75rem',
-          }}
+          style={{ ...adminInput }}
         />
-        <p style={{ margin: 0, fontSize: '0.6875rem', color: '#64748b' }}>
+        <p style={{ margin: 0, fontSize: '0.6875rem', color: ADMIN_UI.inkSoft }}>
           This reason is included in the notice sent to the applicant.
         </p>
         <div style={{ display: 'flex', gap: '0.375rem' }}>
@@ -175,13 +168,13 @@ export function SignupRequestControls({
             type="submit"
             disabled={rejecting}
             style={{
-              padding: '0.25rem 0.5rem',
-              background: '#991b1b',
+              padding: '0.4375rem 0.75rem',
+              background: ADMIN_UI.danger,
               color: '#fff',
               border: 'none',
-              borderRadius: 5,
+              borderRadius: 8,
               fontSize: '0.75rem',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: rejecting ? 'not-allowed' : 'pointer',
             }}
           >
@@ -191,11 +184,13 @@ export function SignupRequestControls({
             type="button"
             onClick={() => setOpen('none')}
             style={{
-              padding: '0.25rem 0.5rem',
+              padding: '0.4375rem 0.75rem',
               background: '#fff',
-              border: '1px solid #cbd5e1',
-              borderRadius: 5,
+              border: `1px solid ${ADMIN_UI.border}`,
+              borderRadius: 8,
               fontSize: '0.75rem',
+              fontWeight: 600,
+              color: ADMIN_UI.inkMuted,
               cursor: 'pointer',
             }}
           >
@@ -203,7 +198,7 @@ export function SignupRequestControls({
           </button>
         </div>
         {rejectState.message !== null && (
-          <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: '#991b1b' }}>
+          <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: ADMIN_UI.danger }}>
             {rejectState.message}
           </p>
         )}
@@ -220,7 +215,7 @@ export function SignupRequestControls({
         style={{
           padding: '0.25rem 0.5rem',
           background: '#fff',
-          color: '#166534',
+          color: ADMIN_UI.emeraldDeep,
           border: '1px solid #86efac',
           borderRadius: 5,
           fontSize: '0.75rem',
@@ -236,7 +231,7 @@ export function SignupRequestControls({
         style={{
           padding: '0.25rem 0.5rem',
           background: '#fff',
-          color: '#991b1b',
+          color: ADMIN_UI.danger,
           border: '1px solid #fca5a5',
           borderRadius: 5,
           fontSize: '0.75rem',
@@ -282,7 +277,7 @@ function AdminInviteLink({ link }: { link: string }) {
         maxWidth: '24rem',
       }}
     >
-      <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#166534' }}>
+      <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: ADMIN_UI.emeraldDeep }}>
         Owner invitation link
       </span>
       <code

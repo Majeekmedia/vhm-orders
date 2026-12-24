@@ -12,6 +12,8 @@ import { notFound, redirect } from 'next/navigation';
 import { getPlatformActor, getSignedInUser } from '@/lib/auth';
 import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { ProvisionForm } from './provision-form';
+import { AdminShell } from '../../admin-shell';
+import { adminCard } from '../../admin-ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,30 +33,33 @@ export default async function NewBusinessPage() {
   if (mfaApplies(assurance) && !isAssuranceSatisfied(assurance)) redirect('/admin/mfa/challenge');
 
   return (
-    <main
-      style={{
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        padding: '2rem',
-        maxWidth: '48rem',
-        margin: '0 auto',
-        color: '#0f172a',
-      }}
-    >
-      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem' }}>
-        <Link href="/admin" style={{ color: '#1d4ed8' }}>
-          ← Back to platform console
+    <AdminShell
+      title="New business"
+      eyebrow="Provision a customer site"
+      subtitle="Creates the business, five preset roles with their permissions, and the owner account - in that order. If any step fails, nothing is kept."
+      width="52rem"
+      actions={
+        <Link
+          href="/admin"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '0.4375rem 0.8125rem',
+            borderRadius: 999,
+            border: '1px solid rgba(255,255,255,0.28)',
+            color: '#ffffff',
+            textDecoration: 'none',
+            fontSize: '0.8125rem',
+            fontWeight: 600,
+          }}
+        >
+          Back to console
         </Link>
-      </nav>
-
-      <header style={{ marginBottom: '1.75rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>New business</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
-          Creates the business, five preset roles with their permissions, and the owner
-          account — in that order. If any step fails, nothing is kept.
-        </p>
-      </header>
-
-      <ProvisionForm />
-    </main>
+      }
+    >
+      <div style={adminCard}>
+        <ProvisionForm />
+      </div>
+    </AdminShell>
   );
 }

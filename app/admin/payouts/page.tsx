@@ -13,6 +13,8 @@ import { getPlatformActor, getSignedInUser } from '@/lib/auth';
 import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 import { formatNaira } from '@/lib/money';
+import { AdminShell } from '../admin-shell';
+import { adminCard } from '../admin-ui';
 import { PayoutRow, type PayoutRowView } from './payout-row';
 
 export const dynamic = 'force-dynamic';
@@ -59,38 +61,43 @@ export default async function PayoutsPage() {
   }));
 
   return (
-    <main
-      style={{
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        padding: '2rem',
-        maxWidth: '60rem',
-        margin: '0 auto',
-        color: '#0f172a',
-      }}
-    >
-      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/admin" style={{ color: '#1d4ed8' }}>
-          ← Back to platform console
+    <AdminShell
+      title="Payouts"
+      eyebrow="Money out"
+      subtitle="Approve a requested payout to send it by Paystack transfer. Approval is recorded against the ledger and cannot be undone - a failure is reversed as a compensating entry."
+      actions={
+        <Link
+          href="/admin"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '0.4375rem 0.8125rem',
+            borderRadius: 999,
+            border: '1px solid rgba(255,255,255,0.28)',
+            color: '#ffffff',
+            textDecoration: 'none',
+            fontSize: '0.8125rem',
+            fontWeight: 600,
+          }}
+        >
+          Back to console
         </Link>
-      </nav>
-
-      <header style={{ marginBottom: '1.5rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Payouts</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: '#475569' }}>
-          Approve a requested payout to send it by Paystack transfer. Approval is recorded
-          against the ledger and cannot be undone — a failure is reversed as a compensating entry.
-        </p>
-      </header>
-
+      }
+    >
       {payouts.length === 0 ? (
-        <p style={{ fontSize: '0.875rem', color: '#64748b' }}>No payouts yet.</p>
+        <div style={{ ...adminCard, background: '#fffdf9', borderStyle: 'dashed' }}>
+          <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700 }}>No payouts yet</p>
+          <p style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: '#5c503d' }}>
+            When a business requests a payout from its wallet, it appears here for approval.
+          </p>
+        </div>
       ) : (
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
+        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.75rem' }}>
           {payouts.map((payout) => (
             <PayoutRow key={payout.id} payout={payout} />
           ))}
         </ul>
       )}
-    </main>
+    </AdminShell>
   );
 }
