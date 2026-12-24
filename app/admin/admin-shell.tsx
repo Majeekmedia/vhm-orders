@@ -35,7 +35,7 @@ export function AdminShell({
   email,
   actions,
   children,
-  width = '68rem',
+  width = '90rem',
 }: AdminShellProps) {
   return (
     <main

@@ -73,15 +73,7 @@ export default async function QrPrintPage() {
   }));
 
   return (
-    <main
-      style={{
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        padding: '1.5rem',
-        maxWidth: '64rem',
-        margin: '0 auto',
-        color: 'var(--color-text)',
-      }}
-    >
+    <main style={{ display: 'grid', gap: 'var(--space-4)' }}>
       <style>{`
         .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
         @media print {

@@ -113,7 +113,12 @@
   --focus-ring: 0 0 0 3px rgba(47, 158, 106, 0.45);
 
   /* -- Layout ------------------------------------------------------------- */
-  --console-max-width: 72rem;
+  /*
+   * Wide enough that a dashboard fills a laptop screen. The customer menu (the spacing
+   * the client liked) is full-bleed with a 1rem gutter, so the dashboards use a 1.25rem
+   * gutter and a much larger cap rather than a narrow centred column.
+   */
+  --console-max-width: 90rem;
   --console-narrow: 32rem;
 }
 

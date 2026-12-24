@@ -198,11 +198,8 @@ export default async function TakeOrderPage() {
 }
 
 const pageStyle: React.CSSProperties = {
-  fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-  padding: '2rem',
-  maxWidth: '72rem',
-  margin: '0 auto',
-  color: 'var(--color-text)',
+  display: 'grid',
+  gap: 'var(--space-4)',
 };
 
 const navStyle: React.CSSProperties = {

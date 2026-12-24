@@ -32,13 +32,7 @@ export default async function BrandingPage() {
 
   return (
     <main
-      style={{
-        fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        padding: '2rem',
-        maxWidth: '56rem',
-        margin: '0 auto',
-        color: 'var(--color-text)',
-      }}
+      style={{ display: 'grid', gap: 'var(--space-4)' }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem' }}>
         <Link href="/console" style={{ color: 'var(--color-accent)' }}>
