@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
 import { StationsManager, type StationView, type StaffOption } from './stations-manager';
 
@@ -98,12 +99,16 @@ export default async function StationsPage() {
         <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/staff" style={{ color: 'var(--color-accent)' }}>
-          Staff
-        </Link>
-        <Link href="/console/roles" style={{ color: 'var(--color-accent)' }}>
-          Roles
-        </Link>
+        {canOpenConsolePage(context.actor, '/console/staff') && (
+  <Link href="/console/staff" style={{ color: 'var(--color-accent)' }}>
+    Staff
+  </Link>
+)}
+        {canOpenConsolePage(context.actor, '/console/roles') && (
+  <Link href="/console/roles" style={{ color: 'var(--color-accent)' }}>
+    Roles
+  </Link>
+)}
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>

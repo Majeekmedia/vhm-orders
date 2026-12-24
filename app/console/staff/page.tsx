@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
 import { checkUsability } from '@/lib/invitations';
 import {
@@ -179,7 +180,7 @@ export default async function StaffPage() {
         <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        {allows(actor, 'role.manage') && (
+        {canOpenConsolePage(context.actor, '/console/roles') && (
           <Link href="/console/roles" style={{ color: 'var(--color-accent)' }}>
             Roles and permissions
           </Link>

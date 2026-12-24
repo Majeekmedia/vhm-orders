@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
 import { ChecklistsManager, type ChecklistView, type VenueOption } from './checklists-manager';
 
@@ -85,7 +86,11 @@ export default async function ChecklistsPage() {
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
         <Link href="/console" style={{ color: 'var(--color-accent)' }}>← Back to console</Link>
-        <Link href="/console/tasks" style={{ color: 'var(--color-accent)' }}>My tasks</Link>
+        {canOpenConsolePage(context.actor, '/console/tasks') && (
+  <Link href="/console/tasks" style={{ color: 'var(--color-accent)' }}>
+    My tasks
+  </Link>
+)}
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>

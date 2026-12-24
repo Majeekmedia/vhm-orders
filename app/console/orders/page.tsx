@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { canOpenConsolePage } from '@/lib/console-links';
 import { loadBoard } from '@/lib/board-loader';
 import { LiveOrderBoard } from './live-order-board';
 
@@ -45,13 +46,19 @@ export default async function OrdersPage() {
     <main
       style={{ display: 'grid', gap: 'var(--space-4)' }}
     >
-      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
-          ← Back to console
-        </Link>
-        <Link href="/console/venues" style={{ color: 'var(--color-accent)' }}>
-          Venues and QR codes
-        </Link>
+      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+        {/* Only links whose page this member may actually open. A waiter has no
+            venue.manage, so "Venues and QR codes" used to be shown and 404ed. */}
+        {canOpenConsolePage(actor, '/console') && (
+          <Link href="/console" style={{ color: 'var(--color-accent)' }}>
+            ← Back to console
+          </Link>
+        )}
+        {canOpenConsolePage(actor, '/console/venues') && (
+          <Link href="/console/venues" style={{ color: 'var(--color-accent)' }}>
+            Venues and QR codes
+          </Link>
+        )}
         {/* FR-023: only offered when the role can actually take an order. */}
         {allows(actor, 'order.create.staff') && (
           <Link href="/console/orders/take" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
 import { isShiftActive } from '@/lib/tasks';
 import { ShiftsManager, type ShiftView, type StaffOption, type VenueOption } from './shifts-manager';
@@ -95,7 +96,11 @@ export default async function ShiftsPage() {
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
         <Link href="/console" style={{ color: 'var(--color-accent)' }}>← Back to console</Link>
-        <Link href="/console/staff" style={{ color: 'var(--color-accent)' }}>Staff</Link>
+        {canOpenConsolePage(context.actor, '/console/staff') && (
+  <Link href="/console/staff" style={{ color: 'var(--color-accent)' }}>
+    Staff
+  </Link>
+)}
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>

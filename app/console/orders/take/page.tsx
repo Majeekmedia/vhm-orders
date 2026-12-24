@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { canOpenConsolePage } from '@/lib/console-links';
 import { orderScopeFor, canSeeOrderInScope } from '@/lib/venue-scope';
 import { getServiceClient } from '@/lib/supabase';
 import { loadMenu } from '@/lib/customer-menu';
@@ -50,7 +51,7 @@ export default async function TakeOrderPage() {
   if (!context) notFound();
   if (!allows(context.actor, 'order.create.staff')) notFound();
 
-  const { business } = context;
+  const { business, actor } = context;
   const supabase = getServiceClient();
   const orderScope = orderScopeFor(context.actor);
 
@@ -90,10 +91,16 @@ export default async function TakeOrderPage() {
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Take an order</h1>
         <p style={{ marginTop: '0.75rem', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           There are no tables to order against yet.{' '}
-          <Link href="/console/venues" style={linkStyle}>
-            Add a venue and its tables
-          </Link>{' '}
-          first.
+          {canOpenConsolePage(actor, '/console/venues') ? (
+            <>
+              <Link href="/console/venues" style={linkStyle}>
+                Add a venue and its tables
+              </Link>{' '}
+              first.
+            </>
+          ) : (
+            'Ask the owner to add a venue and its tables.'
+          )}
         </p>
       </main>
     );
@@ -180,11 +187,16 @@ export default async function TakeOrderPage() {
 
       {categories.length === 0 ? (
         <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-          The menu has no items available right now.{' '}
-          <Link href="/console/menu" style={linkStyle}>
-            Check the menu
-          </Link>
-          .
+          The menu has no items available right now.
+          {canOpenConsolePage(actor, '/console/menu') && (
+            <>
+              {' '}
+              <Link href="/console/menu" style={linkStyle}>
+                Check the menu
+              </Link>
+              .
+            </>
+          )}
         </p>
       ) : (
         <TakeOrder

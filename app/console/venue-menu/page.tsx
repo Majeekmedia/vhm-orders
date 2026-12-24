@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
 import { VenueMenuManager, type VenueMenuDish, type VenueMenuVenue } from './venue-menu-manager';
 
@@ -111,12 +112,16 @@ export default async function VenueMenuPage() {
         <Link href="/console" style={{ color: 'var(--color-accent)' }}>
           ← Back to console
         </Link>
-        <Link href="/console/menu" style={{ color: 'var(--color-accent)' }}>
-          Menu
-        </Link>
-        <Link href="/console/venues" style={{ color: 'var(--color-accent)' }}>
-          Venues
-        </Link>
+        {canOpenConsolePage(context.actor, '/console/menu') && (
+  <Link href="/console/menu" style={{ color: 'var(--color-accent)' }}>
+    Menu
+  </Link>
+)}
+        {canOpenConsolePage(context.actor, '/console/venues') && (
+  <Link href="/console/venues" style={{ color: 'var(--color-accent)' }}>
+    Venues
+  </Link>
+)}
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>
