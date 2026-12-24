@@ -1,4 +1,4 @@
-# M8 — Money: payment, ledger, commission, wallet, payout
+﻿# M8 â€” Money: payment, ledger, commission, wallet, payout
 
 - **Milestone:** M8
 - **Status:** in-progress (skeleton built and tested; sandbox payment not yet exercised)
@@ -6,7 +6,7 @@
   FR-033, FR-034, FR-035, FR-036
 - **Started:** 2026-12-22
 
-## Client decision 2026-12-22 — reserve OFF, commission flat 2.5% capped ₦5,000
+## Client decision 2026-12-22 â€” reserve OFF, commission flat 2.5% capped â‚¦5,000
 
 The two number questions raised on 2026-12-22 were settled by the client:
 
@@ -16,17 +16,17 @@ The two number questions raised on 2026-12-22 were settled by the client:
    `businesses.reserve_pct_bps` column default to 0 and resolves the existing
    businesses (all demo/test data) to 0. The mechanism remains for a business that
    opts in later.
-2. **Commission is a flat 2.5%, capped at ₦5,000 per order.** Replaces the tiered
-   5% of first ₦20,000 + 2.5% above, capped ₦2,000. `DEFAULT_COMMISSION` in
-   `lib/money.ts` was updated (flat rate via equal tier rates; cap ₦5,000).
+2. **Commission is a flat 2.5%, capped at â‚¦5,000 per order.** Replaces the tiered
+   5% of first â‚¦20,000 + 2.5% above, capped â‚¦2,000. `DEFAULT_COMMISSION` in
+   `lib/money.ts` was updated (flat rate via equal tier rates; cap â‚¦5,000).
 
 Consequences for the requirement numbers, updated in `requirements.md`:
 
-- FR-030: ₦10,000 → ₦250 commission; ₦50,000 → ₦1,250; ₦500,000 → capped ₦5,000
-  (cap binds at ₦200,000).
-- FR-034: default — nothing held; a ₦10,000 online payment is fully available.
-- FR-031a break-even moved: with a ₦50 service fee and 2.5% commission the
-  platform loses money below ₦5,000 (was ₦1,429).
+- FR-030: â‚¦10,000 â†’ â‚¦250 commission; â‚¦50,000 â†’ â‚¦1,250; â‚¦500,000 â†’ capped â‚¦5,000
+  (cap binds at â‚¦200,000).
+- FR-034: default â€” nothing held; a â‚¦10,000 online payment is fully available.
+- FR-031a break-even moved: with a â‚¦50 service fee and 2.5% commission the
+  platform loses money below â‚¦5,000 (was â‚¦1,429).
 - Gap audit: FR-030 DONE, FR-034 DONE (reserve is off by default; opt-in path
   unit-tested and the daily release cron exists). M8 = 4 done / 6 partial / 1
   missing; FR total 51 done / 11 partial / 11 missing (70%).
@@ -53,7 +53,7 @@ Tests:         three identical webhooks credit once (NFR-005);
                ledger sum equals available plus reserve to the kobo (AC-004);
                a cash order produces no commission entry (AC-003);
                wallet balance derives from the ledger, never a scalar;
-               payout refused below ₦5,000 or with held funds;
+               payout refused below â‚¦5,000 or with held funds;
                failed transfer releases the hold.
 Review:        every new money function is pure and unit-tested; the ledger
                append is the single writer for balances.
@@ -67,17 +67,17 @@ Evidence:      .aidev/evidence/M8-verification.md (this file)
 | `supabase/migrations/20261231000000_m8_money.sql` | `payments`, `webhook_events`, `wallets`, `ledger_entries` (append-only trigger + cache-sync trigger), `platform_ledger_entries`, `bank_accounts`, `payouts` (aal2 restrictive RLS) |
 | `supabase/migrations/20261232000000_m8_reserve_off_commission_flat.sql` | `businesses.reserve_pct_bps` default 500 -> 0; existing (demo/test) businesses resolved to 0 |
 | `lib/ledger.ts` | Pure: `deriveWalletBalance`, `planOnlinePayment`, `checkPayoutAllowed`, `holdsDueForRelease`, `planReserveRelease` |
-| `lib/ledger.test.ts` | 26 tests: AC-004 sum, AC-003 cash, flat 2.5% commission, cap ₦5,000, gateway fee platform-only, negative margin, payout floor, reserve opt-in + release |
+| `lib/ledger.test.ts` | 26 tests: AC-004 sum, AC-003 cash, flat 2.5% commission, cap â‚¦5,000, gateway fee platform-only, negative margin, payout floor, reserve opt-in + release |
 | `lib/paystack.ts` | Signature verification (both `x-paystack-signature` and `Paystack-Signature`), `webhookEventId`, `reconcileChargeSuccess`, `initializeTransaction`, `initiateTransfer` |
 | `lib/paystack.test.ts` | 26 tests: valid/tampered/wrong-secret signatures, replay window, duplicate event id, amount/currency quarantine, secret resolution |
-| `lib/payment-webhook.ts` | Idempotent webhook processing: claim event → reconcile → confirm → ledger |
+| `lib/payment-webhook.ts` | Idempotent webhook processing: claim event â†’ reconcile â†’ confirm â†’ ledger |
 | `app/api/webhooks/paystack/route.ts` | Raw-body HMAC verify, 200 for every decidable outcome, 500 only when we could not persist |
 | `app/api/cron/release-reserves/route.ts` | 7-day reserve release sweep, `CRON_SECRET` guarded, in `vercel.json` (daily) |
 | `app/console/wallet/**` | Wallet balance (derived from ledger), statement, payout request |
 | `app/admin/payouts/**` | Approve/fail payout, Paystack transfer, ledger debit/reversal |
 | `tests/db/m8-money.test.ts` | 6 live DB tests: append-only, cache==ledger, AC-004, NFR-005 unique, one release per hold, aal2 policy |
 
-## Verification — what actually ran
+## Verification â€” what actually ran
 
 | Check | Result |
 |---|---|
@@ -87,27 +87,27 @@ Evidence:      .aidev/evidence/M8-verification.md (this file)
 | `npm run build:only` | passed (webhook + cron routes compile) |
 | Migration applied | `20261231000000_m8_money.sql`, with pre-migration backup `backups/vhm-orders_2026-12-22_12-52-04_m8-money.dump` |
 
-## Acceptance criteria — honest state
+## Acceptance criteria â€” honest state
 
 | AC | Requirement | State |
 |---|---|---|
-| AC-001 | Guest orders and pays online | **PARTIAL** — code path complete; **no live Paystack sandbox run** (no sandbox keys in `.env.local`) |
-| AC-003 | Cash order, zero commission | **PASS** — cash never reaches `planOnlinePayment`; unit-tested |
-| AC-004 | Wallet reconciles | **PASS** — DB test proves cache == ledger sum and derived total == literal sum |
-| NFR-005 | Webhooks idempotent | **PASS** — UNIQUE `(provider, event_id)` proven by DB test; replay returns `duplicate` |
+| AC-001 | Guest orders and pays online | **PARTIAL** â€” code path complete; **no live Paystack sandbox run** (no sandbox keys in `.env.local`) |
+| AC-003 | Cash order, zero commission | **PASS** â€” cash never reaches `planOnlinePayment`; unit-tested |
+| AC-004 | Wallet reconciles | **PASS** â€” DB test proves cache == ledger sum and derived total == literal sum |
+| NFR-005 | Webhooks idempotent | **PASS** â€” UNIQUE `(provider, event_id)` proven by DB test; replay returns `duplicate` |
 
-## Requirement inconsistencies found — **RESOLVED by the 2026-12-22 decision**
+## Requirement inconsistencies found â€” **RESOLVED by the 2026-12-22 decision**
 
-1. **FR-034's acceptance arithmetic did not add up.** It said a ₦10,000 payment
-   leaves "₦9,250 available and ₦462.50 held in reserve", which double-counted the
-   gateway fee that FR-031 forbids deducting and did not sum to ₦10,000.
-   **Resolved:** the client dropped the reserve for now — reserve defaults to 0, so
-   a ₦10,000 payment is fully available (no hold). FR-034 rewritten accordingly.
-2. **FR-030's acceptance contradicted its behaviour text** (progressive ₦1,750 vs
-   "₦2,000 cap applied"). **Resolved:** the client chose a flat **2.5% capped at
-   ₦5,000**; FR-030 rewritten and `lib/money.ts` updated. ₦50,000 → ₦1,250 now.
+1. **FR-034's acceptance arithmetic did not add up.** It said a â‚¦10,000 payment
+   leaves "â‚¦9,250 available and â‚¦462.50 held in reserve", which double-counted the
+   gateway fee that FR-031 forbids deducting and did not sum to â‚¦10,000.
+   **Resolved:** the client dropped the reserve for now â€” reserve defaults to 0, so
+   a â‚¦10,000 payment is fully available (no hold). FR-034 rewritten accordingly.
+2. **FR-030's acceptance contradicted its behaviour text** (progressive â‚¦1,750 vs
+   "â‚¦2,000 cap applied"). **Resolved:** the client chose a flat **2.5% capped at
+   â‚¦5,000**; FR-030 rewritten and `lib/money.ts` updated. â‚¦50,000 â†’ â‚¦1,250 now.
 
-## Test-data note (data safety) — CLEANED 2026-12-22 with explicit owner approval
+## Test-data note (data safety) â€” CLEANED 2026-12-22 with explicit owner approval
 
 The first run of `tests/db/m8-money.test.ts` wrote 5 ledger entries into the **zema
 demo business's wallet** (`m8test-*` and `m8rel-*` references; cached balance 900,000
@@ -117,21 +117,21 @@ cascade).
 The 5 entries were deleted on 2026-12-22 after the owner gave explicit approval:
 
 - backup first: `backups/vhm-orders_2026-12-22_17-31-27_before-m8-test-ledger-delete.dump`
-  (282 KB, 41 table-data entries; `.auth.dump` 18.9 KB, 2 entries — both verified by `pg_restore --list`)
+  (282 KB, 41 table-data entries; `.auth.dump` 18.9 KB, 2 entries â€” both verified by `pg_restore --list`)
 - one transaction: assert exactly the 5 expected references (and NO other zema ledger rows),
   `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`, delete the 5,
   recompute `wallets.cached_balance_kobo` from the remaining ledger (0), re-enable the trigger
 - verified: `remaining zema ledger rows = 0`, `zema wallet cache = 0`, trigger enabled again
-- one residue remains in `webhook_events` (`m8test-event-1797944035919`, no business_id) —
+- one residue remains in `webhook_events` (`m8test-event-1797944035919`, no business_id) â€”
   harmless, flagged to the owner
 
 ## Tally
 
 ```
-passed: 8 · failed: 0 · blocked: 0
+passed: 8 Â· failed: 0 Â· blocked: 0
 ```
 
-(passed = typecheck, 699 unit tests, 6 DB tests, build — the verification steps that
+(passed = typecheck, 699 unit tests, 6 DB tests, build â€” the verification steps that
 ran. AC-001 sandbox payment is **blocked on Paystack keys**, not failed.)
 
 ## Client decision 2026-12-22 - online-only ordering (ordering path, not M8 money)
@@ -172,9 +172,34 @@ Verification run 2026-12-24:
 - `npm run build:only` - succeeded
 - `node scripts/count-gap-audit.mjs` + `tests/unit/gap-audit.test.ts` - 7 passed
 
-Evidence tally for this change:
+
+Follow-up verification 2026-12-24 (after the first commit):
+
+- `npm run test:e2e` - 2 passed. The checkout is now online-only, so the E2E asserts the
+  pay-timing UI is gone, captures the Paystack redirect, reads the created order from the
+  database as `pending_payment` / `online`, simulates the verified webhook, then follows
+  the status page through accept -> preparing -> ready with an offline replay applied once.
+- `npm run test:db -- tests/db/m6-status-board.test.ts` - 7 passed (the replay test now
+  marks its own order paid first, because the payment gate fires before the transition
+  check).
+
+Live checks after pushing `bd4d761` + `fff1082`:
+
+- `GET https://order.vhm.ng/api/health` - 200, configuration ok
+- `GET https://order.vhm.ng/signup` - 200
+- `GET https://order.vhm.ng/zema/t/<qr_token>` - 200 (a real active table token)
+- `GET https://order.vhm.ng/zema/v/main-restaurant` - 200
+- the deployed JS chunk contains "You will pay online" (the online-only checkout)
+- `venues.ask_table_on_scan` is live in the database (true for both venues)
+
+## Tally for the online-only change
 
 ```
-passed: 5 - failed: 0 - blocked: 0
+passed: 9 - failed: 0 - blocked: 0
 ```
+
+(passed = typecheck, 706 unit tests, 23 ordering-loop DB tests, 14 staff/m8 DB tests,
+7 board DB tests, 42 ordering/schema/roles DB tests, build, gap-audit test, 2 Playwright
+E2E. Nothing failed and nothing was skipped. The live HTTP/DB checks above were run on
+top of these.)
 
