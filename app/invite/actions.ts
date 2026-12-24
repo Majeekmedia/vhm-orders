@@ -36,6 +36,8 @@ const REASON_MESSAGE: Record<string, string> = {
 
 export interface RegisterAndAcceptResult extends AcceptResult {
   readonly email: string | null;
+  /** Where this person should land after joining - a staff member goes to their board. */
+  readonly destination?: string;
 }
 
 /**
@@ -175,7 +177,7 @@ export async function registerAndAcceptAction(
     }
 
     const accepted = await acceptInvitationForUser(rawToken, existingUser.id);
-    return { ...accepted, email: invitation.email };
+    return { ...accepted, email: invitation.email, ...(accepted.ok ? { destination: await destinationFor(existingUser.id) } : {}) };
   }
 
   /*
@@ -199,7 +201,7 @@ export async function registerAndAcceptAction(
   }
 
   const result = await acceptInvitationForUser(rawToken, created.id);
-  return { ...result, email: invitation.email };
+  return { ...result, email: invitation.email, ...(result.ok ? { destination: await destinationFor(created.id) } : {}) };
 }
 
 /**
@@ -271,4 +273,38 @@ export async function acceptInvitationAction(rawToken: string): Promise<AcceptRe
   }
 
   return { ok: true, message: REASON_MESSAGE['accepted']! };
+}
+
+
+/**
+ * Where a newly-joined member should land.
+ *
+ * The owner (report.sales) gets the console overview; a waiter, cook, cashier or front
+ * desk gets the orders board. Without this a staff invitee landed on /console, which
+ * 404s for anyone without report.sales - the whole invite flow then ended on "Page not
+ * found".
+ */
+async function destinationFor(userId: string): Promise<string> {
+  const service = getServiceClient();
+
+  const { data: memberships } = await service
+    .from('business_members')
+    .select('business_id, roles ( role_permissions ( permission ) )')
+    .eq('user_id', userId)
+    .eq('status', 'active')
+    .limit(1);
+
+  const row = memberships?.[0] as
+    | { roles: { role_permissions: { permission: string }[] } | null }
+    | undefined;
+  const permissions = (row?.roles?.role_permissions ?? []).map((p) => p.permission);
+
+  if (permissions.includes('report.sales')) return '/console';
+
+  const canWorkOrders =
+    permissions.includes('order.read.all') ||
+    permissions.includes('order.read.venue') ||
+    permissions.includes('order.read.station');
+
+  return canWorkOrders ? '/console/orders' : '/console';
 }

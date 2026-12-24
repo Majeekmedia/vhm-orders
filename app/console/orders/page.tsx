@@ -26,8 +26,16 @@ export default async function OrdersPage() {
   if (!context) notFound();
 
   const { business, actor } = context;
+  /*
+   * Any of the three ways to see orders: whole business, their venues, or their station
+   * (a cook or bartender is assigned a station and sees only its tickets). A station
+   * worker could not open this board at all before - the Kitchen role holds only
+   * `order.read.station`.
+   */
   const canRead =
-    allows(actor, 'order.read.all') || allows(actor, 'order.read.venue');
+    allows(actor, 'order.read.all') ||
+    allows(actor, 'order.read.venue') ||
+    allows(actor, 'order.read.station');
   if (!canRead) notFound();
 
   const data = await loadBoard(context);

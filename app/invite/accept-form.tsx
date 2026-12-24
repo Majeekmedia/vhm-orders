@@ -79,7 +79,7 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
       return;
     }
 
-    router.push('/console');
+    router.push(result.destination ?? '/console');
     router.refresh();
   }
 

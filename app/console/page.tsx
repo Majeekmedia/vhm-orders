@@ -21,7 +21,7 @@
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { getSignedInUser } from '@/lib/auth';
 import { allows } from '@/lib/policy';
@@ -82,8 +82,23 @@ export default async function ConsoleOverviewPage() {
 
   const { actor, business, memberships } = context;
 
-  // Gate on a permission that any console user must hold, not on a role name.
-  if (!allows(actor, 'report.sales')) notFound();
+  /*
+   * Overview is for people who can see the whole business (report.sales / owners).
+   * A waiter, cook, cashier or front-desk is a SHIFT worker: their work is the orders
+   * board, not a dashboard of destinations. Sending them to the board instead of a 404
+   * is the difference between "you can start work" and "this platform is broken" -
+   * every staff invitee landed on the 404 before this.
+   */
+  const canSeeOverview = allows(actor, 'report.sales');
+  const canWorkOrders =
+    allows(actor, 'order.read.all') ||
+    allows(actor, 'order.read.venue') ||
+    allows(actor, 'order.read.station');
+
+  if (!canSeeOverview) {
+    if (canWorkOrders) redirect('/console/orders');
+    notFound();
+  }
 
   const canEditMenu = allows(actor, 'menu.edit');
   const canAdjustStock = allows(actor, 'stock.adjust');
