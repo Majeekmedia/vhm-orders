@@ -14,10 +14,11 @@
  *   1. The staff board is opened first (FR-038: "a board open on a tablet").
  *   2. A guest scans the table QR, adds a dish, and checks out. The order is created
  *      pending_payment and the guest is sent to Paystack (the redirect is stubbed out).
- *   3. The payment is confirmed (simulated — the Paystack webhook would do this).
+ *      There is no cash choice - online payment is the only path (2026-12-22).
+ *   3. The payment is confirmed (simulated - the Paystack webhook would do this).
  *   4. The board shows the paid order, highlighted NEW, within one poll (<= 5 s); staff
  *      accept it.
- *   5. The guest opens the status page from the confirmation (FR-063).
+ *   5. The guest opens the status page (FR-063).
  *   6. The status page flips to "Accepted" on its own (<= 4 s poll), then "Being prepared".
  *   7. The staff device goes offline; "Mark ready" is queued (FR-065) with a visible banner.
  *   8. The device comes back; the queue drains, the order is ready once, status shows "Ready".
@@ -143,33 +144,70 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
     await page.getByRole('button', { name: `Add ${simpleItemName} to the order` }).first().click();
     await page.getByRole('button', { name: /Review/ }).click();
 
-    // Client decision 2026-12-22: every order is paid online. Stop the browser following
-    // the Paystack redirect so the confirmation screen stays visible to read the reference.
-    await page.route('**/*paystack*', (route) => route.abort());
-
+    /*
+     * Client decision 2026-12-22: every order is paid online. There is no cash choice on
+     * the cart any more - assert the whole payment-timing UI is gone before checking out.
+     */
     const basket = page.getByRole('dialog', { name: 'Your order' });
+    await expect(basket.getByText(/How would you like to pay/i)).toHaveCount(0);
+    await expect(basket.getByText(/cash/i)).toHaveCount(0);
+
+    /*
+     * The order is created on submit and the guest is redirected to Paystack, so the
+     * confirmation screen is never seen in a real run. Record the redirect target instead
+     * of letting the browser leave, so the test can still read the order it created from
+     * the database and open the status page itself.
+     */
+    let paystackRedirect = '';
+    await page.route(/paystack\.com/i, (route) => {
+      paystackRedirect = route.request().url();
+      // Hold the request: the browser stays on our page (no error screen), but the
+      // popup/navigation attempt is still observable and provable.
+      return new Promise<void>(() => {
+        /* never resolves - the navigation is abandoned when the page closes */
+      });
+    });
+
     await basket.locator('#customerName').fill('E2E Guest');
     await basket.getByRole('button', { name: /^Pay / }).click();
 
-    // Confirmation: an order was created as pending_payment with a reference.
-    await expect(page.locator('h1', { hasText: 'Order sent' })).toBeVisible();
-    const confirmationText = await page.locator('body').innerText();
-    const reference = /ORD-\d{6}-\d{5}/.exec(confirmationText)?.[0] ?? '';
-    expect(reference, 'the confirmation must show the order reference').toMatch(/^ORD-\d{6}-\d{5}$/);
+    // The guest was sent to Paystack. Give the client-side effect a moment to fire.
+    await expect
+      .poll(() => paystackRedirect, { timeout: 20_000 })
+      .toContain('paystack.com');
 
-    // ── 3. Payment confirmed (simulates the verified Paystack webhook) ───────
+    /*
+     * Read the order the guest created. The reference is generated server-side, so the
+     * newest order on this run's own service point is the one just placed.
+     */
     const { data: placedOrder } = await admin
       .from('orders')
-      .select('id, payment_status')
-      .eq('reference', reference)
-      .single<{ id: string; payment_status: string }>();
-    expect(placedOrder?.payment_status, 'a new online order starts as pending_payment').toBe(
+      .select('id, reference, payment_status, payment_method, status_token')
+      .eq('service_point_id', pointId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single<{
+        id: string;
+        reference: string;
+        payment_status: string;
+        payment_method: string | null;
+        status_token: string | null;
+      }>();
+    expect(placedOrder, 'the checkout must have created exactly one order').toBeTruthy();
+    const reference = placedOrder!.reference;
+    expect(reference).toMatch(/^ORD-\d{6}-\d{5}$/);
+
+    // A new online order: waiting for payment, method online - never unpaid/cash.
+    expect(placedOrder!.payment_status, 'a new online order starts as pending_payment').toBe(
       'pending_payment',
     );
+    expect(placedOrder!.payment_method, 'the only payment path is online').toBe('online');
+
+    // ── 3. Payment confirmed (simulates the verified Paystack webhook) ───────
     await admin.from('payments').update({ status: 'success' }).eq('order_id', placedOrder!.id);
     await admin
       .from('orders')
-      .update({ payment_status: 'paid', payment_method: 'online' })
+      .update({ payment_status: 'paid' })
       .eq('id', placedOrder!.id);
 
     // ── 4. The board picks the order up and marks it NEW (no interaction) ─────
@@ -181,8 +219,8 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
       'NEW',
     );
 
-    // ── 4. The guest opens the status page from the confirmation (FR-063) ─────
-    await page.getByRole('link', { name: 'Track your order' }).click();
+    // ── 4. The guest opens the status page (FR-063) ───────────────────────────
+    await page.goto(`/${SLUG}/order/${placedOrder!.status_token}`);
     await expect(page).toHaveURL(new RegExp(`/${SLUG}/order/[0-9a-f]{32}`));
     await expect(page.locator('h1')).toHaveText('Order received');
 
