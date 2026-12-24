@@ -14,7 +14,12 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { presentFulfilment, presentPayment, stepIndexFor } from '@/lib/order-status';
+import {
+  isStepComplete,
+  presentFulfilment,
+  presentPayment,
+  stepIndexFor,
+} from '@/lib/order-status';
 import type { PublicOrderStatus } from '@/lib/order-status-loader';
 
 const POLL_MS = 4000;
@@ -118,8 +123,14 @@ export function StatusView({ initial }: { initial: PublicOrderStatus }) {
               }}
             >
               {['Received', 'Accepted', 'Preparing', 'Ready', 'Served'].map((label, index) => {
-                const done = index < step;
-                const current = index === step;
+                /*
+                 * A finished order shows a tick on every step, including the last one.
+                 * `done` alone is index < step, so when the order is served the final step
+                 * is `current` and drew the number 5 instead of a tick - the one step that
+                 * is finished looked unfinished.
+                 */
+                const done = isStepComplete(index, step);
+                const current = index === step && !done;
                 return (
                   <li
                     key={label}

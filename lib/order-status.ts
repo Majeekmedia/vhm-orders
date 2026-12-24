@@ -138,3 +138,18 @@ export function stepIndexFor(status: FulfilmentStatus | string): number {
   if (status === 'completed') return STATUS_STEPS.length - 1;
   return -1;
 }
+
+/**
+ * Is this progress step COMPLETE (shows a tick) given the order's current step?
+ *
+ * The last step is the finished state (served/completed). It must count as complete
+ * itself: with only `index < step`, a finished order drew the number 5 on its final
+ * step - the one step that was actually done looked unfinished. Returns `index < step`,
+ * plus the final index when the order has reached that final step.
+ */
+export function isStepComplete(index: number, step: number): boolean {
+  if (step < 0) return false;
+  if (index < step) return true;
+  const lastIndex = STATUS_STEPS.length - 1;
+  return step === lastIndex && index === lastIndex;
+}

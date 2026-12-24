@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isStepComplete,
   presentFulfilment,
   presentPayment,
   STATUS_STEPS,
@@ -51,5 +52,28 @@ describe('stepIndexFor', () => {
   it('returns -1 for a stop state so no progress bar is shown', () => {
     expect(stepIndexFor('rejected')).toBe(-1);
     expect(stepIndexFor('cancelled')).toBe(-1);
+  });
+});
+
+describe('isStepComplete', () => {
+  const last = STATUS_STEPS.length - 1;
+
+  it('ticks every earlier step', () => {
+    expect(isStepComplete(0, 2)).toBe(true);
+    expect(isStepComplete(1, 2)).toBe(true);
+  });
+
+  it('does not tick the step the order is still on', () => {
+    expect(isStepComplete(2, 2)).toBe(false);
+    expect(isStepComplete(0, 0)).toBe(false);
+  });
+
+  it('ticks the final step once the order has finished (was showing a number)', () => {
+    expect(isStepComplete(last, last)).toBe(true);
+  });
+
+  it('does not tick anything for a stop state', () => {
+    expect(isStepComplete(0, -1)).toBe(false);
+    expect(isStepComplete(last, -1)).toBe(false);
   });
 });
