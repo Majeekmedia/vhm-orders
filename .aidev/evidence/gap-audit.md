@@ -66,8 +66,8 @@ lines, claiming 80 functional requirements when there are 71.
 | M6 Boards & realtime | 9 | 8 | 0 | 1 | **partial** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 4 | 6 | 1 | **in-progress** |
-| M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **77** | **55** | **11** | **11** | **71% of FRs done** |
+| M9 Reports & release | 6 | 3 | 2 | 1 | **partial** |
+| **FR total** | **77** | **58** | **11** | **8** | **75% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -79,7 +79,7 @@ lines, claiming 80 functional requirements when there are 71.
 
 ### Combined
 
-**85 requirement items** (75 FR rows + 10 NFR). **54 DONE (64%), 6 PARTIAL, 25 MISSING.**
+**87 requirement items** (77 FR rows + 10 NFR). **58 of 77 FRs DONE (75%)**; FR: 58 DONE / 11 PARTIAL / 8 MISSING. With NFRs: 64 DONE / 1 PARTIAL / 22 MISSING.
 
 > `scripts/count-requirements.mjs` confirms all 71 FRs defined in `requirements.md` appear
 > in this audit — no requirement is silently untracked.
@@ -252,13 +252,13 @@ no code path sets it. That is scaffolding, not the feature.
 
 ---
 
-## M9 — Reports, platform console, release (0 done · 2 partial · 4 missing)
+## M9 — Reports, platform console, release (3 done · 2 partial · 1 missing)
 
 | FR | Requirement | Status |
 |---|---|---|
-| FR-057 | Owner dashboard across venues | **MISSING** |
-| FR-058 | Reports separate cash from online | **MISSING** |
-| FR-059 | Staff activity report | **MISSING** |
+| FR-057 | Owner dashboard across venues | **DONE** — `/console/reports` (guard `report.sales`): sales, order count, average order value, commission paid, payouts paid/pending, top items and unpaid, filterable by venue and date range in the business timezone, with a by-venue table whose rows sum to the consolidated total (pure `lib/reports.ts`, 19 unit tests; loader `lib/reports-loader.ts`) |
+| FR-058 | Reports separate cash from online | **DONE** — the payment-breakdown cards keep online paid, cash paid, unpaid and refunded as separate totals; they are never merged into one number (FR-058 acceptance) |
+| FR-059 | Staff activity report | **DONE** — per-staff accepted/rejected/cancelled/refunds/tasks-completed table attributed from `order_status_events.actor_id` and `tasks.completed_by` for the range. Refund counts come from the `refund=refund` decision recorded on the cancellation event |
 | FR-060 | Platform dashboard | **PARTIAL** — lists businesses and links to provisioning; no metrics |
 | FR-061 | Commission overrides per business | **MISSING** — column exists, no UI |
 | FR-062 | Audit log immutable | **PARTIAL** — `audit_log` is append-only by trigger and used by some actions, but most actions do not write to it |

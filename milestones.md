@@ -29,11 +29,11 @@ the work) or `done` (which was false completion). Neither was true.
 Per-requirement detail lives in `.aidev/evidence/gap-audit.md`. That file is the authority
 on what is built; this file is the plan. When the two disagree, the audit is right.
 
-Current position: **47 of 73 audit FR rows done (64%)**, structured across 71 client
-requirements. Including NFRs: 52 of 83 (63%). Only M1 is `done`. M6 is parked pending the
-browser test: 6 of 7 requirements done (FR-038, FR-039, FR-040, FR-063, FR-064, FR-065),
-1 missing (FR-053 — blocked on M7 for the bookings tables). M2, M3, M4, M5, M5.5 and M5.6
-are `parked` with named gaps.
+Current position: **58 of 77 audit FR rows done (75%)**. Including NFRs: 64 of 87 (74%).
+Only M1 is `done`. M9 is now `partial`: FR-057/058/059 (owner reports, payment split,
+staff activity) are DONE at `/console/reports`; FR-060/061/062 and the release checklist
+remain. M6 is parked: 8 of 9 done, FR-053 missing (blocked on M7 for the bookings
+tables). M2, M3, M4, M5, M5.5 and M5.6 are `parked` with named gaps.
 
 > The count comes from `.aidev/evidence/gap-audit.md` and is verifiable by running
 > `node scripts/count-gap-audit.mjs`. It has been out of date in this file before.
