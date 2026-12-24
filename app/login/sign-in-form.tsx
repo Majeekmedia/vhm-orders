@@ -7,6 +7,7 @@ import {
   authLabelStyle,
   AUTH_BRAND,
 } from '../auth-shell';
+import { PasswordInput } from '../password-input';
 import { signInAction, type SignInState } from './actions';
 
 const initialState: SignInState = { error: null };
@@ -34,13 +35,11 @@ export function SignInForm() {
         <label htmlFor="password" style={authLabelStyle}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
-          style={authInputStyle}
         />
       </div>
 

@@ -16,6 +16,7 @@
 
 import { getServiceClient } from '@/lib/supabase';
 import { hashInvitationToken, isWellFormedToken } from '@/lib/invitations';
+import { MIN_PASSWORD_LENGTH } from '@/lib/password-reset';
 
 export interface AcceptResult {
   readonly ok: boolean;
@@ -72,8 +73,12 @@ export async function registerAndAcceptAction(
     return { ok: false, message: 'That invitation link is not valid.', email: null };
   }
 
-  if (password.length < 12) {
-    return { ok: false, message: 'Password must be at least 12 characters.', email: null };
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      ok: false,
+      message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+      email: null,
+    };
   }
 
   const service = getServiceClient();
@@ -132,10 +137,18 @@ export async function registerAndAcceptAction(
       (user) => user.email?.toLowerCase() === invitation.email.toLowerCase(),
     );
 
+    /*
+     * "Has never set a password" is judged on absence of a confirmation or a sign-in.
+     *
+     * The admin API OMITS these properties entirely when they are null (they arrive as
+     * `undefined`, not `null`), which made the earlier `=== null` check always false and
+     * every invited owner hit the "account already exists" dead end. A falsy value is
+     * the correct test.
+     */
     const neverSignedIn =
       existingUser !== undefined &&
-      existingUser.last_sign_in_at === null &&
-      existingUser.email_confirmed_at === null;
+      !existingUser.last_sign_in_at &&
+      !existingUser.email_confirmed_at;
 
     if (!existingUser || !neverSignedIn) {
       return {

@@ -86,7 +86,7 @@ export const RESET_USABILITY_MESSAGE: Record<Exclude<ResetUsability, 'usable'>, 
 };
 
 /** Minimum password length, matching the invitation accept form. */
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 8;
 
 /** One message for every request outcome, so the form cannot be used to find accounts. */
 export const RESET_REQUESTED_MESSAGE =

@@ -11,12 +11,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MIN_PASSWORD_LENGTH } from '@/lib/password-reset';
-import {
-  authButtonStyle,
-  authInputStyle,
-  authLabelStyle,
-  AUTH_BRAND,
-} from '../auth-shell';
+import { authButtonStyle, authLabelStyle, AUTH_BRAND } from '../auth-shell';
+import { PasswordInput } from '../password-input';
 import { completePasswordResetAction } from './actions';
 
 export function ResetForm({ token }: { token: string }) {
@@ -68,15 +64,14 @@ export function ResetForm({ token }: { token: string }) {
         <label htmlFor="reset-password" style={authLabelStyle}>
           New password
         </label>
-        <input
+        <PasswordInput
           id="reset-password"
-          type="password"
+          fieldName="new password"
           autoComplete="new-password"
           required
           minLength={MIN_PASSWORD_LENGTH}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          style={authInputStyle}
         />
         <p style={{ margin: 0, fontSize: '0.75rem', color: AUTH_BRAND.inkSoft }}>
           At least {MIN_PASSWORD_LENGTH} characters.
@@ -87,14 +82,13 @@ export function ResetForm({ token }: { token: string }) {
         <label htmlFor="reset-confirm" style={authLabelStyle}>
           Confirm new password
         </label>
-        <input
+        <PasswordInput
           id="reset-confirm"
-          type="password"
+          fieldName="confirm password"
           autoComplete="new-password"
           required
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
-          style={authInputStyle}
         />
       </div>
 
@@ -120,13 +114,3 @@ export function ResetForm({ token }: { token: string }) {
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  padding: '0.6875rem 0.8125rem',
-  border: '1px solid #d8cdbc',
-  borderRadius: 8,
-  fontSize: '1rem',
-  width: '100%',
-  fontFamily: 'inherit',
-  background: '#fffdf9',
-  color: AUTH_BRAND.ink,
-};

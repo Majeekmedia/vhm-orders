@@ -23,9 +23,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerAndAcceptAction } from './actions';
-import { authButtonStyle, authInputStyle, authLabelStyle, AUTH_BRAND } from '../auth-shell';
+import { authButtonStyle, authLabelStyle, AUTH_BRAND } from '../auth-shell';
+import { PasswordInput } from '../password-input';
 
-const MIN_PASSWORD_LENGTH = 12;
+const MIN_PASSWORD_LENGTH = 8;
 
 export function AcceptForm({ token, email }: { token: string; email: string }) {
   const router = useRouter();
@@ -88,16 +89,15 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
         <label htmlFor="invite-password" style={authLabelStyle}>
           Choose a password
         </label>
-        <input
+        <PasswordInput
           id="invite-password"
-          type="password"
+          fieldName="new password"
           autoComplete="new-password"
           required
           minLength={MIN_PASSWORD_LENGTH}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           aria-describedby="invite-password-hint"
-          style={inputStyle}
         />
         <p id="invite-password-hint" style={{ margin: 0, fontSize: '0.75rem', color: AUTH_BRAND.inkSoft }}>
           At least {MIN_PASSWORD_LENGTH} characters.
@@ -105,17 +105,16 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
       </div>
 
       <div style={{ display: 'grid', gap: '0.375rem' }}>
-        <label htmlFor="invite-confirm" style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
+        <label htmlFor="invite-confirm" style={authLabelStyle}>
           Confirm password
         </label>
-        <input
+        <PasswordInput
           id="invite-confirm"
-          type="password"
+          fieldName="confirm password"
           autoComplete="new-password"
           required
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
-          style={inputStyle}
         />
       </div>
 
@@ -152,13 +151,3 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  padding: '0.6875rem 0.8125rem',
-  border: '1px solid #d8cdbc',
-  borderRadius: 8,
-  fontSize: '1rem',
-  width: '100%',
-  fontFamily: 'inherit',
-  background: '#fffdf9',
-  color: AUTH_BRAND.ink,
-};
