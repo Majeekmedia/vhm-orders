@@ -5,7 +5,7 @@ import { getSignedInUser } from '@/lib/auth';
 import { formatNaira } from '@/lib/money';
 import { presentFulfilment } from '@/lib/order-status';
 import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
-import { Badge, Card, EmptyState, SectionHeader } from '@/components/ui';
+import { Badge, Card, EmptyState } from '@/components/ui';
 import { AccountShell } from '../account-shell';
 import { ACCOUNT_PRIMARY_LINK } from '../account-ui';
 
@@ -38,15 +38,16 @@ export default async function AccountOrdersPage() {
       subtitle="Orders you place while signed in are kept here."
       email={user.email ?? undefined}
     >
-      <SectionHeader
-        title="Order history"
-        {...(orders.length > 0 ? { count: orders.length } : {})}
-        {...(records.length > 0
-          ? {
-              description: `Orders across ${records.length} business${records.length === 1 ? '' : 'es'} you have ordered from.`,
-            }
-          : {})}
-      />
+      <h2
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-serif)',
+          fontSize: 'var(--text-lg)',
+          fontWeight: 'var(--weight-bold)',
+        }}
+      >
+        Order history{orders.length > 0 ? ` (${orders.length})` : ''}
+      </h2>
 
       {orders.length === 0 ? (
         <Card style={{ padding: 'var(--space-4)' }}>
@@ -70,10 +71,7 @@ export default async function AccountOrdersPage() {
           <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
             {orders.map((order, index) => {
               const status = presentFulfilment(order.fulfilmentStatus);
-              const statusUrl =
-                order.statusToken !== null && order.businessSlug !== ''
-                  ? `/${order.businessSlug}/order/${order.statusToken}`
-                  : null;
+              const detailUrl = `/account/orders/${order.id}`;
               const row = (
                 <div
                   style={{
@@ -122,17 +120,13 @@ export default async function AccountOrdersPage() {
                       index === orders.length - 1 ? 'none' : '1px solid var(--color-border)',
                   }}
                 >
-                  {statusUrl !== null ? (
-                    <Link
-                      href={statusUrl}
-                      className="focus-ring vh-lift"
-                      style={{ display: 'block', textDecoration: 'none', color: 'inherit', borderRadius: 'var(--radius-md)' }}
-                    >
-                      {row}
-                    </Link>
-                  ) : (
-                    row
-                  )}
+                  <Link
+                    href={detailUrl}
+                    className="focus-ring vh-lift"
+                    style={{ display: 'block', textDecoration: 'none', color: 'inherit', borderRadius: 'var(--radius-md)' }}
+                  >
+                    {row}
+                  </Link>
                 </li>
               );
             })}

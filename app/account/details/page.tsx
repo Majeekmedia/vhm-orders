@@ -4,7 +4,7 @@ import { getSignedInUser } from '@/lib/auth';
 import { verificationStatus, UNVERIFIED_NOTICE } from '@/lib/customer-auth';
 import { formatNaira } from '@/lib/money';
 import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
-import { Badge, Banner, Card, Panel, SectionHeader } from '@/components/ui';
+import { Badge, Banner, Card, Panel } from '@/components/ui';
 import { AccountShell } from '../account-shell';
 import { SendVerifyButton } from '../send-verify-button';
 
@@ -47,7 +47,16 @@ export default async function AccountDetailsPage() {
         </Banner>
       )}
 
-      <SectionHeader title="Your details" />
+      <h2
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-serif)',
+          fontSize: 'var(--text-lg)',
+          fontWeight: 'var(--weight-bold)',
+        }}
+      >
+        Your details
+      </h2>
 
       <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-3)' }}>
         <dl
@@ -59,7 +68,10 @@ export default async function AccountDetailsPage() {
           }}
         >
           <Detail label="Name" value={displayName ?? '\u2014'} />
-          <Detail label="Phone" value={records.find((r) => r.phone !== null)?.phone ?? '\u2014'} />
+          <Detail
+            label="Phone"
+            value={records.find((r) => r.phone !== null)?.phone ?? user.phone ?? '\u2014'}
+          />
           <Detail label="Email" value={user.email ?? '\u2014'} />
           <Detail
             label="Email status"
@@ -76,10 +88,16 @@ export default async function AccountDetailsPage() {
         </p>
       </Card>
 
-      <SectionHeader
-        title="Businesses you have ordered from"
-        {...(records.length > 0 ? { count: records.length } : {})}
-      />
+      <h2
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-serif)',
+          fontSize: 'var(--text-lg)',
+          fontWeight: 'var(--weight-bold)',
+        }}
+      >
+        Businesses you have ordered from{records.length > 0 ? ` (${records.length})` : ''}
+      </h2>
 
       {records.length === 0 ? (
         <Card style={{ padding: 'var(--space-4)' }}>

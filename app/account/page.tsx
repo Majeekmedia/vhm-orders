@@ -6,7 +6,7 @@ import { formatNaira } from '@/lib/money';
 import { presentFulfilment } from '@/lib/order-status';
 import { verificationStatus, UNVERIFIED_NOTICE } from '@/lib/customer-auth';
 import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
-import { Banner, Badge, Card, Panel, SectionHeader } from '@/components/ui';
+import { Banner, Badge, Card, Panel } from '@/components/ui';
 import { AccountShell } from './account-shell';
 import { ACCOUNT_PRIMARY_LINK } from './account-ui';
 import { SendVerifyButton } from './send-verify-button';
@@ -69,7 +69,7 @@ export default async function AccountPage() {
       </section>
 
       <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
-        <SectionHeader title="Recent orders" />
+        <SectionTitle>Recent orders</SectionTitle>
         <Card>
           {recent.length === 0 ? (
             <div
@@ -98,10 +98,7 @@ export default async function AccountPage() {
             <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
               {recent.map((order, index) => {
                 const status = presentFulfilment(order.fulfilmentStatus);
-                const statusUrl =
-                  order.statusToken !== null && order.businessSlug !== ''
-                    ? `/${order.businessSlug}/order/${order.statusToken}`
-                    : null;
+                const detailUrl = `/account/orders/${order.id}`;
                 const inner = (
                   <div
                     style={{
@@ -136,17 +133,13 @@ export default async function AccountPage() {
                         index === recent.length - 1 ? 'none' : '1px solid var(--color-border)',
                     }}
                   >
-                    {statusUrl !== null ? (
-                      <Link
-                        href={statusUrl}
-                        className="focus-ring"
-                        style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}
-                      >
-                        {inner}
-                      </Link>
-                    ) : (
-                      inner
-                    )}
+                    <Link
+                      href={detailUrl}
+                      className="focus-ring"
+                      style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}
+                    >
+                      {inner}
+                    </Link>
                   </li>
                 );
               })}
@@ -163,7 +156,7 @@ export default async function AccountPage() {
       </section>
 
       <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
-        <SectionHeader title="Your details" />
+        <SectionTitle>Your details</SectionTitle>
         <Panel
           title="Saved profile"
           meta="Kept separately at each business you order from"
@@ -190,12 +183,35 @@ export default async function AccountPage() {
             }}
           >
             <Detail label="Name" value={user.name ?? records[0]?.name ?? '\u2014'} />
-            <Detail label="Phone" value={records.find((r) => r.phone !== null)?.phone ?? '\u2014'} />
+            <Detail
+              label="Phone"
+              value={records.find((r) => r.phone !== null)?.phone ?? user.phone ?? '\u2014'}
+            />
             <Detail label="Email" value={user.email ?? '\u2014'} />
           </dl>
         </Panel>
       </section>
     </AccountShell>
+  );
+}
+
+/**
+ * A section heading for the account pages. The page-level H1 lives in the shell's navy
+ * band, so section titles are H2s - two H1s on one page is a heading-order error.
+ */
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h2
+      style={{
+        margin: 0,
+        fontFamily: 'var(--font-serif)',
+        fontSize: 'var(--text-lg)',
+        fontWeight: 'var(--weight-bold)',
+        color: 'var(--color-text)',
+      }}
+    >
+      {children}
+    </h2>
   );
 }
 

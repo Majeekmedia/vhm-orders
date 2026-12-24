@@ -30,6 +30,8 @@ export interface SignedInUser {
    * Only used for display on the customer account dashboard; never for authorisation.
    */
   readonly name: string | null;
+  /** The phone given at signup (`user_metadata.phone`), or null. Display only. */
+  readonly phone: string | null;
   /**
    * Has this customer verified their email through our own link (2026-12-24)?
    *
@@ -54,10 +56,12 @@ export async function getSignedInUser(): Promise<SignedInUser | null> {
   const appMeta = data.user.app_metadata as Record<string, unknown> | undefined;
   const userMeta = data.user.user_metadata as Record<string, unknown> | undefined;
   const rawName = userMeta?.['name'];
+  const rawPhone = userMeta?.['phone'];
   return {
     id: data.user.id,
     email: data.user.email ?? null,
     name: typeof rawName === 'string' && rawName.trim() !== '' ? rawName.trim() : null,
+    phone: typeof rawPhone === 'string' && rawPhone.trim() !== '' ? rawPhone.trim() : null,
     emailVerified: appMeta?.['email_verified'] === true,
   };
 }
