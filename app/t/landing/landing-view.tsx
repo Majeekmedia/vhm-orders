@@ -416,9 +416,16 @@ function VenueFeaturedSection({
             color: 'var(--sf-text-muted)',
           }}
         >
-          {venue.openCount === 0
-            ? 'Not open for ordering right now'
-            : `${venue.openCount} ${venue.openCount === 1 ? 'spot' : 'spots'} open - see the menu`}
+          {/*
+            Client decision 2026-12-24: a venue takes orders by scanning its OWN QR code,
+            so "orderable" is the venue being open - not how many tables it has. A court
+            with no tables is orderable; the line below must not say it is not.
+          */}
+          {venue.orderable
+            ? venue.openCount > 0
+              ? `${venue.openCount} ${venue.openCount === 1 ? 'spot' : 'spots'} open - see the menu`
+              : 'Open for ordering - see the menu'
+            : 'Not open for ordering right now'}
         </p>
       )}
     </section>

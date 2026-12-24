@@ -169,12 +169,15 @@ export async function createServicePointAction(
 }
 
 /**
- * Regenerate a service point's QR token (FR-015).
+ * Regenerate a venue's QR token (FR-015, client decision 2026-12-24).
  *
- * A POST form, not a link. Regenerating **invalidates the old token**, which is the
- * point: a damaged or leaked sticker can be replaced, and a token that was copied off a
- * table stops working. That means the caller loses the ability to scan their own old
- * sticker, so the action is explicit and the board says what happened.
+ * One QR per venue. Regenerating **invalidates the old token**, which is the point: a
+ * written-off or leaked sticker can be replaced, and every copy of the old code stops
+ * working at once. The venue's old table tokens are left alone - they are legacy and
+ * still resolve to the venue until someone reprints.
+ *
+ * A POST form, not a link: regenerating is destructive to printed stickers and must not
+ * be happenable by a prefetch.
  */
 export async function regenerateQrAction(
   _previous: VenueActionState,
@@ -183,29 +186,29 @@ export async function regenerateQrAction(
   const guardResult = await guard();
   if (!guardResult.ok) return guardResult.state;
 
-  const servicePointId = String(formData.get('servicePointId') ?? '');
-  if (!/^[0-9a-f-]{36}$/i.test(servicePointId)) {
-    return { status: 'error', message: 'Unknown point.', fieldErrors: {} };
+  const venueId = String(formData.get('venueId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(venueId)) {
+    return { status: 'error', message: 'Unknown venue.', fieldErrors: {} };
   }
 
   const supabase = getServiceClient();
 
   // Scoped to this business: a forged id from another tenant matches nothing.
-  const { data: point } = await supabase
-    .from('service_points')
-    .select('id, label')
-    .eq('id', servicePointId)
+  const { data: venue } = await supabase
+    .from('venues')
+    .select('id, name')
+    .eq('id', venueId)
     .eq('business_id', guardResult.businessId)
-    .maybeSingle<{ id: string; label: string }>();
+    .maybeSingle<{ id: string; name: string }>();
 
-  if (!point) {
-    return { status: 'error', message: 'That point does not exist.', fieldErrors: {} };
+  if (!venue) {
+    return { status: 'error', message: 'That venue does not exist.', fieldErrors: {} };
   }
 
   const { error } = await supabase
-    .from('service_points')
+    .from('venues')
     .update({ qr_token: generateQrToken() })
-    .eq('id', point.id)
+    .eq('id', venue.id)
     .eq('business_id', guardResult.businessId);
 
   if (error) {
@@ -216,7 +219,60 @@ export async function regenerateQrAction(
   revalidatePath('/console/venues');
   return {
     status: 'saved',
-    message: `${point.label}: new QR code issued. Any previously printed sticker for this table no longer works — print the new one.`,
+    message: `${venue.name}: a new QR code was issued. Every previously printed copy of this venue's code no longer works - print the new one.`,
+    fieldErrors: {},
+  };
+}
+
+/**
+ * Open or close a venue for ordering.
+ *
+ * Client decision 2026-12-24: ordering now hangs off the VENUE, not off a table, so the
+ * owner needs a venue-level switch. Closing a venue makes its QR show the menu but refuse
+ * orders; opening it makes the QR orderable. Per-table Open/Closed still exists for
+ * venues that ask which table the guest is at.
+ */
+export async function setVenueOpenAction(
+  _previous: VenueActionState,
+  formData: FormData,
+): Promise<VenueActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const venueId = String(formData.get('venueId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(venueId)) {
+    return { status: 'error', message: 'Unknown venue.', fieldErrors: {} };
+  }
+
+  const open = String(formData.get('open') ?? '') === 'true';
+  const supabase = getServiceClient();
+
+  const { data: venue } = await supabase
+    .from('venues')
+    .select('id, name')
+    .eq('id', venueId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (!venue) {
+    return { status: 'error', message: 'That venue does not exist.', fieldErrors: {} };
+  }
+
+  const { error } = await supabase
+    .from('venues')
+    .update({ is_active: open })
+    .eq('id', venue.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[venues] open state failed', { code: error.code });
+    return { status: 'error', message: 'Could not save the setting. Please try again.', fieldErrors: {} };
+  }
+
+  revalidatePath('/console/venues');
+  return {
+    status: 'saved',
+    message: open ? `${venue.name} is open for ordering.` : `${venue.name} is closed for ordering.`,
     fieldErrors: {},
   };
 }

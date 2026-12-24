@@ -12,7 +12,7 @@ import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
 import { getServiceClient } from '@/lib/supabase';
 import { readBranding, resolveMenuLayout, type MenuLayout } from '@/lib/branding';
-import { servicePointUrl, type ServicePointKind, type VenueKind } from '@/lib/venues';
+import { venueQrUrl, type ServicePointKind, type VenueKind } from '@/lib/venues';
 import { VenueManager, type ServicePointView, type VenueView } from './venue-manager';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +35,8 @@ interface VenueRow {
   theme_override: Record<string, unknown> | null;
   /** Client decision 2026-12-22: ask "which table?" on the venue page. */
   ask_table_on_scan: boolean;
+  /** Client decision 2026-12-24: one QR token per venue. */
+  qr_token: string;
 }
 
 interface PointRow {
@@ -44,7 +46,6 @@ interface PointRow {
   kind: ServicePointKind;
   status: string;
   capacity: number | null;
-  qr_token: string;
   sort_order: number;
 }
 
@@ -59,13 +60,13 @@ export default async function VenuesPage() {
   const [{ data: venueRows }, { data: pointRows }, { data: brandingRow }] = await Promise.all([
     supabase
       .from('venues')
-      .select('id, name, kind, is_active, sort_order, slug, description, cover_image_url, theme_override, ask_table_on_scan')
+      .select('id, name, kind, is_active, sort_order, slug, description, cover_image_url, theme_override, ask_table_on_scan, qr_token')
       .eq('business_id', business.id)
       .order('sort_order')
       .returns<VenueRow[]>(),
     supabase
       .from('service_points')
-      .select('id, venue_id, label, kind, status, capacity, qr_token, sort_order')
+      .select('id, venue_id, label, kind, status, capacity, sort_order')
       .eq('business_id', business.id)
       .order('sort_order')
       .returns<PointRow[]>(),
@@ -91,10 +92,7 @@ export default async function VenuesPage() {
       kind: row.kind,
       status: row.status,
       capacity: row.capacity,
-      qrToken: row.qr_token,
-      // Built server-side: the base URL is configuration, and a QR printed today must
-      // encode the canonical path form so it survives a future domain change.
-      url: servicePointUrl(business.slug, row.qr_token),
+      sortOrder: row.sort_order,
     });
     pointsByVenue.set(row.venue_id, list);
   }
@@ -112,6 +110,9 @@ export default async function VenuesPage() {
     /** The layout customers actually see for this venue. */
     effectiveLayout: resolveMenuLayout(businessLayout, row.theme_override),
     askTableOnScan: row.ask_table_on_scan !== false,
+    /** Client decision 2026-12-24: the venue's one QR code. */
+    qrToken: row.qr_token,
+    qrUrl: venueQrUrl(business.slug, row.qr_token),
     points: pointsByVenue.get(row.id) ?? [],
   }));
 

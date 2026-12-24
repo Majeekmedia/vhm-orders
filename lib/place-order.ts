@@ -43,7 +43,19 @@ import type { CatalogueItem, CatalogueModifier, CatalogueModifierGroup, Catalogu
 
 export interface PlaceOrderRequest {
   readonly businessSlug: string;
+  /**
+   * The QR token the guest scanned. Since 2026-12-24 this is the VENUE's token; a legacy
+   * per-table sticker token still resolves (to its venue, with that table chosen).
+   */
   readonly qrToken: string;
+  /**
+   * The table the guest named on the venue QR page (`?table=`), if the venue asks.
+   *
+   * Validated against the venue the token resolves to: an id from another venue is
+   * refused, not silently accepted. Absent means a venue-level order - a court, a hotel
+   * desk, or a venue where the prompt is switched off.
+   */
+  readonly servicePointId?: string | null;
   readonly lines: readonly {
     readonly itemId: string;
     readonly variantId?: string | null;
@@ -157,40 +169,110 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlaceOrder
   }
 
   /*
-   * The token must belong to THIS business.
+   * Resolve the scanned token. It is the VENUE's token (client decision 2026-12-24);
+   * a legacy per-table sticker still resolves to its venue, with that table named.
    *
-   * A token is unique across the platform, so a scan of business A's sticker while on
-   * business B's page would otherwise be accepted and scoped to B. Refusing it here
-   * means a mis-scanned or forged token cannot place an order anywhere.
+   * The token must belong to THIS business. A token is unique across the platform, so a
+   * scan of business A's sticker while on business B's page would otherwise be accepted
+   * and scoped to B. Refusing it here means a mis-scanned or forged token cannot place
+   * an order anywhere.
    */
-  const { data: point } = await supabase
-    .from('service_points')
-    .select('id, status, venue_id, venues ( id, is_active )')
+  const { data: venueByToken } = await supabase
+    .from('venues')
+    .select('id, is_active, ask_table_on_scan')
     .eq('qr_token', request.qrToken)
     .eq('business_id', business.id)
-    .maybeSingle<{ id: string; status: string; venue_id: string; venues: { id: string; is_active: boolean } | null }>();
+    .maybeSingle<{ id: string; is_active: boolean; ask_table_on_scan: boolean }>();
 
-  if (!point) {
+  let venue: { id: string; is_active: boolean; ask_table_on_scan: boolean } | null =
+    venueByToken ?? null;
+  /** A legacy per-table sticker names its table; a venue QR names none. */
+  let legacyPointId: string | null = null;
+
+  if (!venue) {
+    const { data: point } = await supabase
+      .from('service_points')
+      .select('id, venue_id, venues ( id, is_active, ask_table_on_scan )')
+      .eq('qr_token', request.qrToken)
+      .eq('business_id', business.id)
+      .maybeSingle<{
+        id: string;
+        venue_id: string;
+        venues: { id: string; is_active: boolean; ask_table_on_scan: boolean } | null;
+      }>();
+
+    if (point?.venues) {
+      venue = point.venues;
+      legacyPointId = point.id;
+    }
+  }
+
+  if (!venue) {
     return { ok: false, errors: ['That QR code does not belong to this business.'] };
   }
 
-  // FR-016: an inactive point cannot take orders, however valid the token.
-  if (point.status !== 'active' || point.venues?.is_active === false) {
+  // FR-016: a closed venue cannot take orders, however valid the token.
+  if (!venue.is_active) {
     return {
       ok: false,
-      errors: ['This table is not open for ordering yet. Please ask a member of staff.'],
+      errors: ['This part of the business is closed right now.'],
     };
   }
 
+  /*
+   * The table the guest named. The venue's own open tables are the only ones accepted:
+   * an id from another venue or another business must never be honoured, or a guest
+   * could direct food to a stranger's table.
+   */
+  const askTableOnScan = venue.ask_table_on_scan !== false;
+  const requestedTableId = legacyPointId ?? request.servicePointId ?? null;
+
+  let servicePointId: string | null = null;
+  if (requestedTableId !== null) {
+    const { data: chosen } = await supabase
+      .from('service_points')
+      .select('id, status')
+      .eq('id', requestedTableId)
+      .eq('business_id', business.id)
+      .eq('venue_id', venue.id)
+      .maybeSingle<{ id: string; status: string }>();
+    if (chosen) {
+      if (chosen.status !== 'active') {
+        return {
+          ok: false,
+          errors: ['This table is not open for ordering yet. Please ask a member of staff.'],
+        };
+      }
+      servicePointId = chosen.id;
+    }
+    // An unknown/other-venue id is ignored: the order falls through to venue level.
+  }
+
+  if (askTableOnScan && servicePointId === null) {
+    /*
+     * The venue asked "which table?" and the guest did not give one. Refusing here keeps
+     * the rule server-side: the dialog is a convenience, not the guard.
+     */
+    const { count } = await supabase
+      .from('service_points')
+      .select('id', { count: 'exact', head: true })
+      .eq('business_id', business.id)
+      .eq('venue_id', venue.id)
+      .eq('status', 'active');
+    if ((count ?? 0) > 0) {
+      return { ok: false, errors: ['Please tell us which table you are at so staff can bring your order.'] };
+    }
+  }
+
   // ── Catalogue ────────────────────────────────────────────────────────────
-  const catalogue = await loadOrderCatalogue(business.id, point.venue_id);
+  const catalogue = await loadOrderCatalogue(business.id, venue.id);
   if (!catalogue) return { ok: false, errors: ['The menu could not be loaded. Please try again.'] };
 
   return writeOrder({
     supabase,
     business,
-    servicePointId: point.id,
-    venueId: point.venue_id,
+    servicePointId,
+    venueId: venue.id,
     catalogue,
     lines: request.lines,
     channel: 'customer_qr',
@@ -351,7 +433,12 @@ async function countOpenOrdersForSession(sessionId: string): Promise<number> {
 interface WriteOrderArgs {
   readonly supabase: ReturnType<typeof getServiceClient>;
   readonly business: { id: string; service_fee_kobo: number };
-  readonly servicePointId: string;
+  /**
+   * The table the guest named, or null for a venue-level order (a court, a hotel desk, or
+   * a venue whose owner turned the table prompt off). A venue-level order has no session
+   * and no shared bill to join.
+   */
+  readonly servicePointId: string | null;
   readonly venueId: string | null;
   readonly catalogue: OrderCatalogue;
   readonly lines: PlaceOrderRequest['lines'];
@@ -383,67 +470,76 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
   } = args;
 
   // ── Find or open the session ─────────────────────────────────────────────
-  // FR-017: a guest either joins the table's open session or the staff open a new one.
-  // The partial unique index guarantees at most one open session per point.
-  const { data: openSession } = await supabase
-    .from('order_sessions')
-    .select('id, last_activity_at')
-    .eq('service_point_id', servicePointId)
-    .eq('status', 'open')
-    .maybeSingle<{ id: string; last_activity_at: string }>();
-
   /*
-   * FR-019, lazily: if the open session is idle past the limit, close it first so the
-   * guest's order opens a fresh session instead of joining an abandoned one. The daily
-   * cron is the backstop; on Hobby a 15-minute cron is not permitted, so this keeps
-   * tables turning over promptly. A session with live work (an open order) is NOT
-   * closed — `shouldCloseSessionOnTouch` applies the same rule as the sweep.
+   * A venue-level order (no table chosen) gets NO session: a session is a table's bill,
+   * and there is no table. The order still carries its venue, which is what staff need to
+   * pick it up. When a table WAS chosen, the session behaviour is unchanged (FR-017).
    */
-  let sessionId = openSession?.id ?? null;
+  let sessionId: string | null = null;
 
-  if (openSession && sessionId !== null) {
-    if (shouldCloseSessionOnTouch(
-      {
-        id: openSession.id,
-        businessId: business.id,
-        servicePointId,
-        lastActivityAt: openSession.last_activity_at,
-        // Reusing a session is only safe when it has no open order: an open order
-        // means the kitchen still has work for this table, so it must not be closed.
-        openOrderCount: await countOpenOrdersForSession(openSession.id),
-      },
-      new Date(),
-    )) {
-      await supabase
-        .from('order_sessions')
-        .update({
-          status: 'closed',
-          closed_at: new Date().toISOString(),
-          closure_reason: 'abandoned',
-        })
-        .eq('id', openSession.id)
-        .eq('status', 'open');
-      sessionId = null;
-    }
-  }
-
-  if (sessionId === null) {
-    const { data: created, error: sessionError } = await supabase
+  if (servicePointId !== null) {
+    // FR-017: a guest either joins the table's open session or the staff open a new one.
+    // The partial unique index guarantees at most one open session per point.
+    const { data: openSession } = await supabase
       .from('order_sessions')
-      .insert({
-        business_id: business.id,
-        venue_id: venueId,
-        service_point_id: servicePointId,
-        status: 'open',
-      })
-      .select('id')
-      .single<{ id: string }>();
+      .select('id, last_activity_at')
+      .eq('service_point_id', servicePointId)
+      .eq('status', 'open')
+      .maybeSingle<{ id: string; last_activity_at: string }>();
 
-    if (sessionError || !created) {
-      console.error('[orders] session create failed', { code: sessionError?.code });
-      return { ok: false, errors: ['Could not start the order. Please ask a member of staff.'] };
+    /*
+     * FR-019, lazily: if the open session is idle past the limit, close it first so the
+     * guest's order opens a fresh session instead of joining an abandoned one. The daily
+     * cron is the backstop; on Hobby a 15-minute cron is not permitted, so this keeps
+     * tables turning over promptly. A session with live work (an open order) is NOT
+     * closed — `shouldCloseSessionOnTouch` applies the same rule as the sweep.
+     */
+    sessionId = openSession?.id ?? null;
+
+    if (openSession && sessionId !== null) {
+      if (shouldCloseSessionOnTouch(
+        {
+          id: openSession.id,
+          businessId: business.id,
+          servicePointId,
+          lastActivityAt: openSession.last_activity_at,
+          // Reusing a session is only safe when it has no open order: an open order
+          // means the kitchen still has work for this table, so it must not be closed.
+          openOrderCount: await countOpenOrdersForSession(openSession.id),
+        },
+        new Date(),
+      )) {
+        await supabase
+          .from('order_sessions')
+          .update({
+            status: 'closed',
+            closed_at: new Date().toISOString(),
+            closure_reason: 'abandoned',
+          })
+          .eq('id', openSession.id)
+          .eq('status', 'open');
+        sessionId = null;
+      }
     }
-    sessionId = created.id;
+
+    if (sessionId === null) {
+      const { data: created, error: sessionError } = await supabase
+        .from('order_sessions')
+        .insert({
+          business_id: business.id,
+          venue_id: venueId,
+          service_point_id: servicePointId,
+          status: 'open',
+        })
+        .select('id')
+        .single<{ id: string }>();
+
+      if (sessionError || !created) {
+        console.error('[orders] session create failed', { code: sessionError?.code });
+        return { ok: false, errors: ['Could not start the order. Please ask a member of staff.'] };
+      }
+      sessionId = created.id;
+    }
   }
 
   // ── Price ────────────────────────────────────────────────────────────────
@@ -529,6 +625,11 @@ async function writeOrder(args: WriteOrderArgs): Promise<PlaceOrderOutcome> {
        * paid is still joinable. `unpaid` is kept for any legacy row. */
       (target.payment_status === 'unpaid' || target.payment_status === 'pending_payment') &&
       ['new', 'accepted', 'preparing'].includes(target.fulfilment_status) &&
+      /*
+       * Joining needs a real table on both sides. A venue-level order has no bill to
+       * share, so two unrelated guests at a court must never end up on one another's tab.
+       */
+      servicePointId !== null &&
       target.service_point_id === servicePointId;
 
     if (!joinable) {

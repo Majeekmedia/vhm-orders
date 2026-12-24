@@ -21,6 +21,7 @@ import {
   regenerateQrAction,
   setAskTableOnScanAction,
   setVenueLayoutAction,
+  setVenueOpenAction,
   toggleServicePointAction,
 } from './actions';
 import { initialVenueState } from './state';
@@ -31,8 +32,7 @@ export interface ServicePointView {
   readonly kind: ServicePointKind;
   readonly status: string;
   readonly capacity: number | null;
-  readonly qrToken: string;
-  readonly url: string;
+  readonly sortOrder: number;
 }
 
 export interface VenueView {
@@ -50,6 +50,10 @@ export interface VenueView {
   readonly effectiveLayout: MenuLayout;
   /** Client decision 2026-12-22: ask guests which table they are at before ordering. */
   readonly askTableOnScan: boolean;
+  /** Client decision 2026-12-24: one QR per venue. */
+  readonly qrToken: string;
+  /** The URL the venue's QR code encodes. */
+  readonly qrUrl: string;
   readonly points: readonly ServicePointView[];
 }
 
@@ -205,16 +209,16 @@ function AskTableControl({ venue }: { venue: VenueView }) {
  * Its own form and action state because the surrounding toggle form is a different
  * action; sharing one would make the status message ambiguous between the two.
  */
-function RegenerateQrForm({ servicePointId }: { servicePointId: string }) {
+function RegenerateQrForm({ venueId }: { venueId: string }) {
   const [state, action, pending] = useActionState(regenerateQrAction, initialVenueState);
 
   return (
     <form action={action} style={{ marginTop: '0.5rem' }}>
-      <input type="hidden" name="servicePointId" value={servicePointId} />
+      <input type="hidden" name="venueId" value={venueId} />
       <button
         type="submit"
         disabled={pending}
-        title="Issues a new QR. Any previously printed sticker for this table stops working."
+        title="Issues a new venue QR. Every previously printed copy of this venue's code stops working."
         style={{
           padding: '0.25rem 0.5rem',
           background: '#fff',
@@ -226,7 +230,7 @@ function RegenerateQrForm({ servicePointId }: { servicePointId: string }) {
           cursor: pending ? 'not-allowed' : 'pointer',
         }}
       >
-        {pending ? '…' : 'Regenerate QR'}
+        {pending ? '…' : 'Regenerate venue QR'}
       </button>
       {state.message !== null && (
         <p
@@ -277,8 +281,13 @@ function VenueCard({ venue }: { venue: VenueView }) {
             </span>
           </h3>
           <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-            {venue.points.length} {venue.points.length === 1 ? 'point' : 'points'}
-            {venue.points.length > 0 && ` · ${openCount} open for ordering`}
+            {venue.isActive ? 'Open for ordering' : 'Closed for ordering'}
+            {venue.points.length > 0 && (
+              <>
+                {' · '}
+                {venue.points.length} {venue.points.length === 1 ? 'table' : 'tables'} ({openCount} open)
+              </>
+            )}
           </p>
           {venue.slug !== null && (
             <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
@@ -288,6 +297,7 @@ function VenueCard({ venue }: { venue: VenueView }) {
           )}
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <VenueOpenControl venue={venue} />
           <VenueLayoutControl venue={venue} />
           <AskTableControl venue={venue} />
           <button type="button" onClick={() => setAdding((value) => !value)} style={secondaryButtonStyle}>
@@ -296,11 +306,20 @@ function VenueCard({ venue }: { venue: VenueView }) {
         </div>
       </header>
 
+      {/*
+        Client decision 2026-12-24: the QR belongs to the VENUE. One code, printed as many
+        times as the owner likes and placed wherever guests are - tables, a court wall, a
+        hotel reception desk. Scanning it opens this venue's menu; if the venue has tables
+        and "Ask table" is ON the guest is asked which table they are at.
+      */}
+      <VenueQrBlock venue={venue} />
+
       {adding && <NewServicePointForm venueId={venue.id} onDone={() => setAdding(false)} />}
 
       {venue.points.length === 0 ? (
         <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: '#64748b' }}>
-          No tables, rooms or courts yet. Add one to get its QR code.
+          No tables, rooms or courts yet. A venue does not need any to take orders - add them
+          only when you want guests to tell you where they are sitting.
         </p>
       ) : (
         <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
@@ -313,9 +332,135 @@ function VenueCard({ venue }: { venue: VenueView }) {
   );
 }
 
+/**
+ * The venue's one QR code: the link, Copy, Test, Regenerate, and a note that the same
+ * code can be printed repeatedly.
+ */
+function VenueQrBlock({ venue }: { venue: VenueView }) {
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <div
+      style={{
+        padding: '0.875rem 1rem',
+        borderBottom: '1px solid #f1f5f9',
+        background: '#ffffff',
+      }}
+    >
+      <p style={{ margin: 0, fontSize: '0.8125rem', fontWeight: 700 }}>
+        Venue QR code
+        <span style={{ marginLeft: '0.5rem', fontWeight: 400, color: '#64748b', fontSize: '0.75rem' }}>
+          one code for the whole venue - print it as many times as you need
+        </span>
+      </p>
+      <p style={{ margin: '0.125rem 0 0.5rem', fontSize: '0.75rem', color: '#64748b' }}>
+        {venue.askTableOnScan && venue.points.length > 0
+          ? 'Guests who scan it are asked which table they are at.'
+          : 'Guests who scan it go straight to the menu.'}
+      </p>
+
+      <div
+        style={{
+          display: 'flex',
+          gap: '0.375rem',
+          alignItems: 'stretch',
+          flexWrap: 'wrap',
+        }}
+      >
+        <input
+          readOnly
+          value={venue.qrUrl}
+          aria-label={`QR link for ${venue.name}`}
+          onFocus={(event) => event.currentTarget.select()}
+          style={{
+            flex: '1 1 16rem',
+            minWidth: 0,
+            padding: '0.3125rem 0.4375rem',
+            border: '1px solid #cbd5e1',
+            borderRadius: 5,
+            fontSize: '0.6875rem',
+            fontFamily: 'ui-monospace, monospace',
+            background: '#f8fafc',
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText(venue.qrUrl).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            });
+          }}
+          style={smallButtonStyle}
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+        <a
+          href={venue.qrUrl}
+          target="_blank"
+          rel="noreferrer"
+          style={{ ...smallButtonStyle, textDecoration: 'none', display: 'inline-block' }}
+        >
+          Test
+        </a>
+        <a
+          href={`/console/venues/print#venue-${venue.id}`}
+          style={{ ...smallButtonStyle, textDecoration: 'none', display: 'inline-block' }}
+        >
+          Print
+        </a>
+      </div>
+
+      {/* FR-015: replace a written-off or leaked code. Invalidates every printed copy. */}
+      <RegenerateQrForm venueId={venue.id} />
+    </div>
+  );
+}
+
+/** Open or close the whole venue for ordering (client decision 2026-12-24). */
+function VenueOpenControl({ venue }: { venue: VenueView }) {
+  const [state, action, pending] = useActionState(setVenueOpenAction, initialVenueState);
+
+  return (
+    <form action={action}>
+      <input type="hidden" name="venueId" value={venue.id} />
+      <input type="hidden" name="open" value={venue.isActive ? 'false' : 'true'} />
+      <button
+        type="submit"
+        disabled={pending}
+        title="Open or close this venue for ordering."
+        style={{
+          padding: '0.25rem 0.5rem',
+          border: '1px solid #cbd5e1',
+          borderRadius: 5,
+          fontSize: '0.6875rem',
+          fontWeight: 600,
+          background: venue.isActive ? '#166534' : '#fff',
+          color: venue.isActive ? '#fff' : '#0f172a',
+          cursor: pending ? 'not-allowed' : 'pointer',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {pending ? '…' : venue.isActive ? 'Open for ordering' : 'Closed'}
+      </button>
+      {state.message !== null && (
+        <span
+          role="status"
+          style={{
+            marginLeft: '0.375rem',
+            fontSize: '0.6875rem',
+            color: state.status === 'error' ? '#991b1b' : '#166534',
+          }}
+        >
+          {state.message}
+        </span>
+      )}
+    </form>
+  );
+}
+
 function ServicePointRow({ point }: { point: ServicePointView }) {
   const [state, action, pending] = useActionState(toggleServicePointAction, initialVenueState);
-  const [copied, setCopied] = useState(false);
 
   const isOpen = point.status === 'active';
 
@@ -344,50 +489,8 @@ function ServicePointRow({ point }: { point: ServicePointView }) {
           )}
         </p>
         <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-          {KIND_LABELS[point.kind]} · QR code below
+          {KIND_LABELS[point.kind]} - a table a guest can name on this venue's QR page
         </p>
-
-        <div
-          style={{
-            marginTop: '0.5rem',
-            display: 'flex',
-            gap: '0.375rem',
-            alignItems: 'stretch',
-            flexWrap: 'wrap',
-          }}
-        >
-          <input
-            readOnly
-            value={point.url}
-            aria-label={`QR link for ${point.label}`}
-            onFocus={(event) => event.currentTarget.select()}
-            style={{
-              flex: '1 1 16rem',
-              minWidth: 0,
-              padding: '0.3125rem 0.4375rem',
-              border: '1px solid #cbd5e1',
-              borderRadius: 5,
-              fontSize: '0.6875rem',
-              fontFamily: 'ui-monospace, monospace',
-              background: '#f8fafc',
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard.writeText(point.url).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              });
-            }}
-            style={smallButtonStyle}
-          >
-            {copied ? 'Copied' : 'Copy'}
-          </button>
-          <a href={point.url} target="_blank" rel="noreferrer" style={{ ...smallButtonStyle, textDecoration: 'none', display: 'inline-block' }}>
-            Test
-          </a>
-        </div>
 
         {state.message !== null && (
           <p
@@ -401,9 +504,6 @@ function ServicePointRow({ point }: { point: ServicePointView }) {
             {state.message}
           </p>
         )}
-
-        {/* FR-015: replace a damaged or leaked sticker. Invalidates the old token. */}
-        <RegenerateQrForm servicePointId={point.id} />
       </div>
 
       <form action={action}>

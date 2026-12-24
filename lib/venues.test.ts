@@ -11,6 +11,7 @@ import {
   validateServicePoint,
   validateVenue,
   venuePageUrl,
+  venueQrUrl,
   venueSlugFromName,
 } from './venues';
 
@@ -115,7 +116,33 @@ describe('QR tokens', () => {
   });
 });
 
-describe('service point URL', () => {
+describe('venue QR URL (client decision 2026-12-24)', () => {
+  it('encodes the canonical path form with the venue token as the last segment', () => {
+    const url = venueQrUrl('zema', 'abc123', 'https://order.vhm.ng');
+    expect(url).toBe('https://order.vhm.ng/zema/t/abc123');
+  });
+
+  it('never encodes a subdomain, because a printed QR must survive a domain change', () => {
+    const url = venueQrUrl('zema', 'abc123', 'https://order.vhm.ng');
+    expect(url).not.toContain('zema.order.vhm.ng');
+  });
+
+  it('does not double a trailing slash on the base URL', () => {
+    expect(venueQrUrl('zema', 'tok', 'https://order.vhm.ng/')).toBe(
+      'https://order.vhm.ng/zema/t/tok',
+    );
+  });
+
+  it('matches the legacy per-table shape so no new URL form is invented', () => {
+    // One route, one shape: the venue QR uses the same `/<slug>/t/<token>` path the
+    // scanner already serves, so a sticker printed before this change keeps working.
+    expect(venueQrUrl('zema', 'abc123', 'https://order.vhm.ng')).toBe(
+      servicePointUrl('zema', 'abc123', 'https://order.vhm.ng'),
+    );
+  });
+});
+
+describe('service point URL (legacy per-table sticker)', () => {
   it('uses the canonical path form with the token as the last segment', () => {
     const url = servicePointUrl('zema', 'abc123', 'https://order.vhm.ng');
     expect(url).toBe('https://order.vhm.ng/zema/t/abc123');

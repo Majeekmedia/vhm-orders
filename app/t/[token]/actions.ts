@@ -65,6 +65,12 @@ export async function placeOrderAction(
 ): Promise<CheckoutState> {
   const slug = String(formData.get('slug') ?? '');
   const token = String(formData.get('token') ?? '');
+  /*
+   * The table the guest named on the venue QR page (FR-020d). Optional: a venue with no
+   * tables, or one that does not ask, places a venue-level order. The server validates
+   * that any id given actually belongs to the venue the token resolves to.
+   */
+  const servicePointId = String(formData.get('servicePointId') ?? '').trim();
   const cartJson = String(formData.get('cart') ?? '[]');
   const customerName = String(formData.get('customerName') ?? '').trim();
   const customerPhone = String(formData.get('customerPhone') ?? '').trim();
@@ -126,6 +132,7 @@ export async function placeOrderAction(
     businessSlug: slug,
     qrToken: token,
     lines,
+    ...(servicePointId !== '' ? { servicePointId } : {}),
     ...(customerName !== '' ? { customerName } : {}),
     ...(customerPhone !== '' ? { customerPhone } : {}),
     ...(notes !== '' ? { notes } : {}),

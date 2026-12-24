@@ -12,9 +12,11 @@
  * ## The journey
  *
  *   1. The staff board is opened first (FR-038: "a board open on a tablet").
- *   2. A guest scans the table QR, adds a dish, and checks out. The order is created
- *      pending_payment and the guest is sent to Paystack (the redirect is stubbed out).
- *      There is no cash choice - online payment is the only path (2026-12-22).
+ *   2. A guest scans the VENUE QR (client decision 2026-12-24: one QR per venue).
+ *      The venue asks which table they are at (venues.ask_table_on_scan), the guest
+ *      answers, then adds a dish and checks out. The order is created pending_payment
+ *      and the guest is sent to Paystack (the redirect is stubbed out). There is no
+ *      cash choice - online payment is the only path (2026-12-22).
  *   3. The payment is confirmed (simulated - the Paystack webhook would do this).
  *   4. The board shows the paid order, highlighted NEW, within one poll (<= 5 s); staff
  *      accept it.
@@ -44,6 +46,7 @@ let businessId = '';
 let venueId = '';
 let pointId = '';
 let qrToken = '';
+let venueQrToken = '';
 let simpleItemName = '';
 
 test.describe('M5+M6 — guest orders, board, status page, offline queue', () => {
@@ -61,11 +64,12 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
 
     const { data: venue } = await admin
       .from('venues')
-      .select('id')
+      .select('id, qr_token')
       .eq('business_id', businessId)
       .eq('slug', 'main-restaurant')
-      .maybeSingle<{ id: string }>();
+      .maybeSingle<{ id: string; qr_token: string }>();
     venueId = venue?.id ?? '';
+    venueQrToken = venue?.qr_token ?? '';
 
     /*
      * A fresh table for this run. A unique label avoids the (venue_id, label) unique
@@ -138,8 +142,22 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
     // The board reports itself live (the poll loop is running, not just a static render).
     await expect(board.getByRole('status').filter({ hasText: 'Live' }).first()).toBeVisible();
 
-    // ── 2. A guest scans the table QR, picks a dish, and checks out (pay online) ──
-    await page.goto(`/${SLUG}/t/${qrToken}`);
+    // ── 2. A guest scans the VENUE QR, answers "which table?", picks a dish ─────
+    //
+    // Client decision 2026-12-24: one QR per venue. Scanning it opens the venue menu and,
+    // because this venue asks, a dialog for the table number. The guest picks the fresh
+    // table this test created.
+    expect(venueQrToken, 'the venue must have its own QR token').toBeTruthy();
+    await page.goto(`/${SLUG}/t/${venueQrToken}`);
+
+    const askDialog = page.getByRole('dialog', { name: /which table/i });
+    await expect(askDialog, 'the venue QR asks which table the guest is at').toBeVisible({
+      timeout: 20_000,
+    });
+    await askDialog.locator('#ask-table-choice').selectOption(pointId);
+    await askDialog.getByRole('button', { name: /Continue to the menu/i }).click();
+
+    await expect(page).toHaveURL(new RegExp(`table=${pointId}`));
     await expect(page.locator('h1')).toHaveText('Our Menu');
     await page.getByRole('button', { name: `Add ${simpleItemName} to the order` }).first().click();
     await page.getByRole('button', { name: /Review/ }).click();
@@ -178,11 +196,13 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
 
     /*
      * Read the order the guest created. The reference is generated server-side, so the
-     * newest order on this run's own service point is the one just placed.
+     * newest order on this run's own service point is the one just placed. The table the
+     * guest answered in the dialog is what lands on the order, so this is also the proof
+     * that the ask-table answer was recorded.
      */
     const { data: placedOrder } = await admin
       .from('orders')
-      .select('id, reference, payment_status, payment_method, status_token')
+      .select('id, reference, payment_status, payment_method, status_token, service_point_id')
       .eq('service_point_id', pointId)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -192,6 +212,7 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
         payment_status: string;
         payment_method: string | null;
         status_token: string | null;
+        service_point_id: string | null;
       }>();
     expect(placedOrder, 'the checkout must have created exactly one order').toBeTruthy();
     const reference = placedOrder!.reference;
@@ -202,6 +223,9 @@ test.describe('M5+M6 — guest orders, board, status page, offline queue', () =>
       'pending_payment',
     );
     expect(placedOrder!.payment_method, 'the only payment path is online').toBe('online');
+    expect(placedOrder!.service_point_id, 'the table answered in the dialog is on the order').toBe(
+      pointId,
+    );
 
     // ── 3. Payment confirmed (simulates the verified Paystack webhook) ───────
     await admin.from('payments').update({ status: 'success' }).eq('order_id', placedOrder!.id);

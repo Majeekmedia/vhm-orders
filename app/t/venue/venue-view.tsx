@@ -27,7 +27,6 @@ import { flattenCategoryItems } from '@/lib/menu-tree';
 import type { CustomerMenuItem } from '@/lib/customer-menu';
 import { Hero } from '../[token]/hero';
 import { BusinessInfo } from '../parts/business-info';
-import { TablePicker } from '../landing/table-picker';
 import type { VenuePage } from '@/lib/landing-page';
 
 const VENUE_KIND_LABEL: Record<string, string> = {
@@ -119,14 +118,64 @@ export function VenueView({ page }: { page: VenuePage }) {
       {page.orderable ? (
         <div style={{ paddingTop: '1rem' }}>
           {/*
-            Client decision 2026-12-22: when the venue has tables and the owner has turned
-            "ask for table number" on, the guest is asked which table they are at (the
-            popup). When it is off — or the venue has no tables — the menu is shown and
-            the guest can browse. The prompt is the table picker kept as a popup.
+            Client decision 2026-12-24: one QR per venue. This page is the shop window;
+            the ordering door is the venue's QR route, which opens the same menu and asks
+            "which table?" when the owner has turned that on. The old per-table picker
+            that sent guests to each table's own QR URL is gone with the per-table QR.
           */}
-          {page.askTableOnScan && page.tables.length > 0 && (
-            <TablePicker slug={page.businessSlug} tables={page.tables} />
-          )}
+          {page.qrToken !== '' ? (
+            <section
+              aria-label="Order from this venue"
+              style={{
+                margin: '0 var(--sf-gutter)',
+                padding: '1.25rem',
+                borderRadius: '1rem',
+                background: 'var(--sf-surface)',
+                border: '1px solid var(--sf-border)',
+                boxShadow: '0 1px 3px rgba(26,20,16,0.06)',
+              }}
+            >
+              <h2
+                style={{
+                  margin: 0,
+                  fontFamily: 'var(--font-display), Georgia, serif',
+                  fontSize: '1.25rem',
+                  fontWeight: 700,
+                  color: 'var(--sf-text)',
+                }}
+              >
+                Order from {page.venue.name}
+              </h2>
+              <p
+                style={{
+                  margin: '0.375rem 0 0.875rem',
+                  fontSize: '0.875rem',
+                  color: 'var(--sf-text-muted)',
+                }}
+              >
+                {page.askTableOnScan && page.tables.length > 0
+                  ? 'You will be asked which table you are at so staff know where to bring your order.'
+                  : 'Order right from this page.'}
+              </p>
+              <a
+                href={`/${page.businessSlug}/t/${page.qrToken}`}
+                className="sf-focus"
+                style={{
+                  display: 'block',
+                  padding: '0.875rem 1rem',
+                  borderRadius: '0.75rem',
+                  background: 'var(--sf-primary)',
+                  color: 'var(--sf-on-primary)',
+                  fontSize: '1rem',
+                  fontWeight: 700,
+                  textAlign: 'center',
+                  textDecoration: 'none',
+                }}
+              >
+                Start an order
+              </a>
+            </section>
+          ) : null}
         </div>
       ) : (
         <div

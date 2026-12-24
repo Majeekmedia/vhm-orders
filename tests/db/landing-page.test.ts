@@ -1,22 +1,25 @@
 /**
- * FR-009a - the business landing page, venue pages, and the hand-off to a table.
+ * FR-009a - the business landing page, venue pages, and the venue QR hand-off.
  *
- * ## What this proves
+ * ## What this proves (updated 2026-12-24 for venue-level QR)
  *
  *   1. The bare tenant URL renders the landing page, not the old milestone placeholder.
  *   2. The landing page shows a **card per venue**, not one fused menu - a business with a
  *      restaurant and a bar shows both, each with its own link.
  *   3. Each card links to that venue's own page (`/<business>/v/<slug>`).
- *   4. A venue page has that venue's own tables and its own table picker, and each option
- *      carries that table's OWN QR token.
- *   5. A business with no usable venues says so rather than rendering an empty grid.
- *   6. The QR route is untouched: `/<business>/t/<token>` still resolves.
+ *   4. A venue page offers "Start an order", which links to the VENUE's QR URL
+ *      (`/<business>/t/<venue token>`). There is no per-table QR any more.
+ *   5. A venue with no tables is still open for ordering (client decision 2026-12-24): a
+ *      court or a hotel reception needs no tables to take orders.
+ *   6. The QR route still resolves: `/<business>/t/<venue token>` opens that venue's menu,
+ *      and a legacy per-table token still resolves to its venue.
  *
  * ## Why the assertions are on served HTML
  *
- * The picker and the cards are client components, but their content is rendered from
+ * The cards and the hand-off are client components, but their content is rendered from
  * server data, so the labels and links appear in the HTML. Checking the HTML means the
- * test fails if the loader stops returning venues or tables - the failure that matters.
+ * test fails if the loader stops returning venues or the QR token - the failure that
+ * matters.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -34,7 +37,7 @@ const SLUG = 'zema';
 
 let server: ChildProcess | null = null;
 let admin: SupabaseClient;
-let venues: { slug: string; name: string }[] = [];
+let venues: { slug: string; name: string; qr_token: string }[] = [];
 let firstVenueTables: { label: string; qr_token: string }[] = [];
 /** Created for the "no venues" case, and removed afterwards. */
 let emptyBusinessSlug: string | null = null;
@@ -66,14 +69,14 @@ describeIfConfigured('FR-009a - landing page, venue pages and table hand-off', (
     if (business) {
       const { data: venueRows } = await admin
         .from('venues')
-        .select('id, slug, name, is_active')
+        .select('id, slug, name, is_active, qr_token')
         .eq('business_id', business.id)
         .eq('is_active', true)
         .order('name');
 
       venues = (venueRows ?? [])
         .filter((row) => typeof row.slug === 'string' && row.slug !== '')
-        .map((row) => ({ slug: row.slug, name: row.name }));
+        .map((row) => ({ slug: row.slug, name: row.name, qr_token: row.qr_token }));
 
       const firstVenueId = venueRows?.[0]?.id ?? null;
       if (firstVenueId) {
@@ -183,7 +186,7 @@ describeIfConfigured('FR-009a - landing page, venue pages and table hand-off', (
     }
   });
 
-  it('a venue page shows that venue, its tables and its own QR tokens', async () => {
+  it('a venue page hands off to the VENUE QR code (one code per venue)', async () => {
     const venue = venues[0]!;
     const response = await fetch(`${BASE}/${SLUG}/v/${venue.slug}`, { headers: { host: HOST } });
     expect(response.status).toBe(200);
@@ -191,44 +194,54 @@ describeIfConfigured('FR-009a - landing page, venue pages and table hand-off', (
     const html = await response.text();
 
     expect(html).toContain(venue.name);
-    expect(html).toContain('Order from your table');
-
-    for (const table of firstVenueTables) {
-      expect(html, `${table.label} should be offered on its venue page`).toContain(table.label);
-    }
+    expect(html, 'the venue page offers a way to order').toContain('Start an order');
 
     /*
-     * Each option carries its table's OWN QR token, so confirming leads to the same
-     * ordering path a scan opens - one ordering experience, not two.
+     * The hand-off points at the VENUE's QR URL - one code per venue. There is no
+     * per-table sticker any more, so the page must not leak a table's own token.
      */
-    const tokensPresent = firstVenueTables.filter((table) => html.includes(table.qr_token));
-    expect(tokensPresent.length, 'table tokens must be in the venue page HTML').toBeGreaterThan(0);
+    expect(html, 'the venue QR URL must be on the venue page').toContain(
+      `/${SLUG}/t/${venue.qr_token}`,
+    );
   });
 
-  it('a venue page with no tables says ordering is closed', async () => {
+  it('a venue with no tables is still open for ordering', async () => {
     expect(emptyBusinessSlug).toBeTruthy();
 
+    /*
+     * Client decision 2026-12-24: a venue needs no tables to take orders - a court or a
+     * hotel reception has none. The venue page must still offer the ordering door.
+     */
     const response = await fetch(`${BASE}/${emptyBusinessSlug}/v/quiet-room`, {
       headers: { host: HOST },
     });
     expect(response.status).toBe(200);
 
     const html = await response.text();
-    expect(html).toContain('Ordering is not open right now');
-    expect(html, 'no picker when there are no tables').not.toContain('id="tableChoice"');
+    expect(html).not.toContain('Ordering is not open right now');
+    expect(html, 'a venue with no tables still hands off to its QR').toContain('Start an order');
   });
 
-  it('the QR route still works and is unchanged', async () => {
+  it('the venue QR resolves to that venue menu, and a legacy table token still works', async () => {
+    const venue = venues[0]!;
+
+    const byVenue = await fetch(`${BASE}/${SLUG}/t/${venue.qr_token}`, { headers: { host: HOST } });
+    expect(byVenue.status, 'the venue QR path must resolve').toBe(200);
+    const venueHtml = await byVenue.text();
+    expect(venueHtml).toContain(venue.name);
+
+    /*
+     * A sticker printed before the venue QR decision names a table. It must still open
+     * the same venue menu, with that table chosen - the printed code cannot be recalled.
+     */
     const table = firstVenueTables[0];
     if (!table) return;
-
-    const response = await fetch(`${BASE}/${SLUG}/t/${table.qr_token}`, {
+    const byTable = await fetch(`${BASE}/${SLUG}/t/${table.qr_token}`, {
       headers: { host: HOST },
     });
-    expect(response.status, 'the QR path must still resolve').toBe(200);
-
-    const html = await response.text();
-    expect(html).toContain(table.label);
+    expect(byTable.status, 'a legacy table token must still resolve').toBe(200);
+    const tableHtml = await byTable.text();
+    expect(tableHtml).toContain(venue.name);
   });
 
   it('a slug that is not a business is still a 404', async () => {

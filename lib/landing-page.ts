@@ -65,6 +65,11 @@ export interface VenueCard {
   readonly coverImageUrl: string | null;
   /** How many tables/rooms/courts are open for ordering right now. */
   readonly openCount: number;
+  /**
+   * True when this venue accepts orders at all (client decision 2026-12-24: a venue
+   * needs no table to take orders - the venue QR opens its menu).
+   */
+  readonly orderable: boolean;
   /** Dishes the owner starred for THIS venue's menu. */
   readonly featured: readonly LandingFeaturedItem[];
 }
@@ -115,13 +120,19 @@ export interface VenuePage {
     readonly description: string;
     readonly coverImageUrl: string | null;
   };
-  /** False when the venue is closed or has no open tables. */
+  /** False when the venue is closed for ordering. */
   readonly orderable: boolean;
   readonly closedReason: string | null;
   readonly tables: readonly SelectableTable[];
   readonly categories: readonly CustomerMenuCategory[];
   /** Client decision 2026-12-22: ask "which table?" on the venue page when the venue has tables. */
   readonly askTableOnScan: boolean;
+  /**
+   * The venue's own QR token (client decision 2026-12-24). The venue page hands ordering
+   * off to the venue QR flow: `/<business>/t/<venueToken>`, which asks for a table when
+   * this venue asks for one.
+   */
+  readonly qrToken: string;
 }
 
 interface BusinessRow {
@@ -148,6 +159,8 @@ interface VenueRow {
   theme_override?: Record<string, unknown> | null;
   /** Client decision 2026-12-22: ask "which table?" on the venue page. */
   ask_table_on_scan?: boolean | null;
+  /** Client decision 2026-12-24: one QR token per venue. */
+  qr_token?: string | null;
 }
 
 interface PointRow {
@@ -356,6 +369,7 @@ export async function loadLandingPage(slug: string): Promise<LandingPage | null>
       description: venue.description ?? '',
       coverImageUrl: venue.cover_image_url,
       openCount: usable.filter((row) => row.venue_id === venue.id).length,
+      orderable: venue.is_active !== false,
       featured,
     });
   }
@@ -388,7 +402,7 @@ export async function loadVenuePage(
 
   const { data: venue } = await supabase
     .from('venues')
-    .select('id, slug, name, kind, description, cover_image_url, is_active, theme_override, ask_table_on_scan')
+    .select('id, slug, name, kind, description, cover_image_url, is_active, theme_override, ask_table_on_scan, qr_token')
     .eq('business_id', business.id)
     .eq('slug', venueSlug)
     .maybeSingle<VenueRow>();
@@ -438,14 +452,18 @@ export async function loadVenuePage(
       description: venue.description ?? '',
       coverImageUrl: venue.cover_image_url,
     },
-    orderable: venueActive && usable.length > 0,
+    /*
+     * Client decision 2026-12-24: a venue no longer needs a table to be orderable. One
+     * QR opens the venue's menu; a venue with tables asks which one. `orderable` is
+     * therefore just "the venue is open" - the ask-table rules live on the QR page.
+     */
+    orderable: venueActive,
     closedReason: !venueActive
       ? 'This part of the business is closed right now.'
-      : usable.length === 0
-        ? 'This venue has no tables open for ordering yet.'
-        : null,
+      : null,
     tables: toTables(usable, open),
     categories,
     askTableOnScan: venue.ask_table_on_scan !== false,
+    qrToken: venue.qr_token ?? '',
   };
 }

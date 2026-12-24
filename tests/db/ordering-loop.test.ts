@@ -37,6 +37,7 @@ let server: ChildProcess | null = null;
 let admin: SupabaseClient;
 let businessId: string | null = null;
 let openToken: string | null = null;
+let openPointId: string | null = null;
 let openPointLabel: string | null = null;
 let closedPointId: string | null = null;
 let closedToken: string | null = null;
@@ -78,6 +79,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
 
     const openPoint = (points ?? []).find((point) => point.status === 'active');
     openToken = openPoint?.qr_token ?? null;
+    openPointId = openPoint?.id ?? null;
     /*
      * The label of the point this test actually picked, so the page assertion does not
      * assume every point is called "Table N". A business can have a "Bar Counter 1" too,
@@ -198,6 +200,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const outcome = await placeOrder({
       businessSlug: 'not-zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: jollofId!, quantity: 1 }],
     });
 
@@ -211,6 +214,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const outcome = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [
         { itemId: jollofId!, quantity: 2 },
         { itemId: chapmanId!, quantity: 1 },
@@ -331,6 +335,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const first = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       idempotencyKey: key,
     });
@@ -341,6 +346,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const second = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       idempotencyKey: key,
     });
@@ -375,6 +381,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const outcome = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: '00000000-0000-0000-0000-000000000999', quantity: 1 }],
     });
 
@@ -456,6 +463,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const outcome = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       customerName: 'Gate Test',
     });
@@ -492,6 +500,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const outcome = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       customerName: 'Paid Test',
     });
@@ -524,6 +533,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const outcome = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       customerName: 'Pay Later Test',
     });
@@ -581,6 +591,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const first = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: jollofId!, quantity: 1 }],
       customerName: 'Ada Lovelace',
     });
@@ -595,6 +606,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const second = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       customerName: 'Grace Hopper',
       joinGuestToken: first.guestToken,
@@ -634,6 +646,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const first = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       customerName: 'Token Test',
     });
@@ -644,6 +657,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const attempt = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       joinGuestToken: 'b'.repeat(32),
     });
@@ -662,6 +676,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const first = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       customerName: 'Settled Test',
     });
@@ -677,6 +692,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const attempt = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       joinGuestToken: first.guestToken,
     });
@@ -691,6 +707,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const first = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       customerName: 'Cross Tenant',
     });
@@ -703,6 +720,7 @@ describeIfConfigured('M5 — a guest scans, orders, and staff handle it', () => 
     const attempt = await placeOrder({
       businessSlug: 'not-zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: chapmanId!, quantity: 1 }],
       joinGuestToken: first.guestToken,
     });

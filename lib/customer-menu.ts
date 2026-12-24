@@ -127,12 +127,54 @@ export interface CustomerMenu {
     readonly itemCount: number;
     readonly totalFormatted: string;
     readonly openedBy: string;
-  } | null;  /** Hero photos in order: the cover first, then any extra slides (FR-007). */
+  } | null;
+  /** Hero photos in order: the cover first, then any extra slides (FR-007). */
   readonly heroImages: readonly string[];
   /** Whether the menu shows a chef's-picks row (businesses.show_featured). */
   readonly showFeatured: boolean;
   /** Whether the menu shows popular/new tabs (businesses.show_menu_tabs). */
-  readonly showMenuTabs: boolean;}
+  readonly showMenuTabs: boolean;
+}
+
+/** One table/room a guest can name on a venue QR page. */
+export interface ScanTable {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: string;
+}
+
+/**
+ * The menu for a scanned venue QR (client decision 2026-12-24).
+ *
+ * One venue QR opens the venue's menu. If the venue has tables and the owner has left
+ * `ask_table_on_scan` on, the guest is asked which table they are at - the answer is
+ * recorded on the order, so staff know where to carry the food. A venue with no tables
+ * (a court, a hotel reception) simply never asks.
+ */
+export interface QrScanMenu extends CustomerMenu {
+  /** The token the page was loaded with - posted back so the server can re-resolve it. */
+  readonly qrToken: string;
+  readonly venueId: string;
+  readonly venueName: string;
+  readonly venueSlug: string;
+  /** The tables the guest may name. Empty when the venue has none. */
+  readonly tables: readonly ScanTable[];
+  /** The table already established (?table= or a legacy per-table sticker), else null. */
+  readonly chosenTable: ScanTable | null;
+  /** True when the guest still has to answer "which table?" before ordering. */
+  readonly needsTable: boolean;
+  /** True when the owner has asked for the table prompt on this venue. */
+  readonly askTableOnScan: boolean;
+}
+
+interface VenueScanRow {
+  id: string;
+  slug: string;
+  name: string;
+  is_active: boolean;
+  ask_table_on_scan: boolean;
+  theme_override: Record<string, unknown> | null;
+}
 
 interface ServicePointRow {
   id: string;
@@ -142,24 +184,35 @@ interface ServicePointRow {
   venue_id: string;
   venues: {
     id: string;
+    slug: string;
     name: string;
     is_active: boolean;
+    ask_table_on_scan: boolean;
     /** FR-008: optional per-venue theme override (may carry menuLayout). */
     theme_override: Record<string, unknown> | null;
   } | null;
 }
 
 /**
- * Resolve a scanned token to a service point, then build the menu for it.
+ * Resolve a scanned QR token to its venue, then build the menu for that venue.
  *
- * Returns null when the token does not match any point — the caller renders "this QR is
- * not valid" rather than an empty menu, because an empty menu looks like the business
- * has nothing to sell.
+ * The token may be a **venue** token (the one printed today) or a legacy **service
+ * point** token (a sticker printed before 2026-12-24). A legacy token resolves to its
+ * venue with that table already chosen, so an old sticker keeps working.
+ *
+ * Returns null when the token matches nothing in this business — the caller renders
+ * "this QR is not valid" rather than an empty menu, because an empty menu looks like the
+ * business has nothing to sell.
+ *
+ * `tableId` is the guest's answer to "which table?" (`?table=<servicePointId>`). It is
+ * validated against this venue: a table from another venue is ignored rather than
+ * honoured.
  */
-export async function loadMenuForServicePoint(
+export async function loadQrScanMenu(
   slug: string,
   qrToken: string,
-): Promise<CustomerMenu | null> {
+  tableId: string | null = null,
+): Promise<QrScanMenu | null> {
   const supabase = getServiceClient();
 
   const { data: business } = await supabase
@@ -183,16 +236,70 @@ export async function loadMenuForServicePoint(
   // A suspended or pending business must not serve a menu at all.
   if (!business || business.status !== 'active') return null;
 
-  const { data: point } = await supabase
-    .from('service_points')
-    .select('id, label, kind, status, venue_id, venues ( id, name, is_active, theme_override )')
+  /*
+   * 1. Venue token (the printed QR).
+   */
+  const { data: venueByToken } = await supabase
+    .from('venues')
+    .select('id, slug, name, is_active, ask_table_on_scan, theme_override')
     .eq('qr_token', qrToken)
     .eq('business_id', business.id)
-    .maybeSingle<ServicePointRow>();
+    .maybeSingle<VenueScanRow>();
 
-  if (!point) return null;
+  let venue: VenueScanRow | null = venueByToken ?? null;
+  /** A legacy per-table sticker names its table; a venue QR names none. */
+  let legacyPointId: string | null = null;
 
-  const menu = await loadMenu(business.id, point.venue_id);
+  /*
+   * 2. Legacy service point token. Kept so a sticker printed before the venue QR
+   *    decision keeps working - it opens the same venue page, with that table chosen.
+   */
+  if (!venue) {
+    const { data: point } = await supabase
+      .from('service_points')
+      .select('id, venue_id, venues ( id, slug, name, is_active, ask_table_on_scan, theme_override )')
+      .eq('qr_token', qrToken)
+      .eq('business_id', business.id)
+      .maybeSingle<ServicePointRow>();
+
+    if (point?.venues) {
+      venue = { ...point.venues };
+      legacyPointId = point.id;
+    }
+  }
+
+  if (!venue) return null;
+
+  /*
+   * The tables a guest may name: active points of this venue, in the owner's order.
+   * A venue with none (a court, a hotel desk) skips the prompt entirely.
+   */
+  const { data: pointRows } = await supabase
+    .from('service_points')
+    .select('id, label, kind, status')
+    .eq('business_id', business.id)
+    .eq('venue_id', venue.id)
+    .eq('status', 'active')
+    .order('label')
+    .returns<{ id: string; label: string; kind: string; status: string }[]>();
+
+  const tables: ScanTable[] = (pointRows ?? []).map((row) => ({
+    id: row.id,
+    label: row.label,
+    kind: row.kind,
+  }));
+
+  /*
+   * Which table is established: the legacy sticker's own, else a valid ?table= answer.
+   * A table id from another venue is ignored rather than honoured.
+   */
+  const requested = legacyPointId ?? tableId;
+  const chosenTable = requested === null ? null : tables.find((table) => table.id === requested) ?? null;
+
+  const askTableOnScan = venue.ask_table_on_scan !== false;
+  const needsTable = askTableOnScan && tables.length > 0 && chosenTable === null;
+
+  const menu = await loadMenu(business.id, venue.id);
 
   const branding = business.published_branding ?? business.branding ?? {};
   const content = readPublishedTheme(branding);
@@ -202,7 +309,7 @@ export async function loadMenuForServicePoint(
    * not change the customer site.
    */
   const businessLayout = readBranding(branding).menuLayout;
-  const menuLayout = resolveMenuLayout(businessLayout, point.venues?.theme_override ?? null);
+  const menuLayout = resolveMenuLayout(businessLayout, venue.theme_override ?? null);
   const readColour = (key: string, fallback: string): string => {
     const value = branding[key];
     return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
@@ -216,13 +323,13 @@ export async function loadMenuForServicePoint(
   const readFlag = (key: string): boolean => branding[key] !== false;
 
   /*
-   * FR-016: a QR is not orderable until staff activate the point for a shift. The menu
-   * is still shown — a guest deserves to see what exists — but adding to a cart is
-   * blocked, with the reason stated.
+   * FR-016: the venue must be open for ordering, and - when a table has been named - that
+   * table must be open too. The menu is still shown either way; adding to a cart is
+   * blocked with the reason stated.
    */
-  const venueActive = point.venues?.is_active ?? false;
-  const pointActive = point.status === 'active';
-  const orderable = venueActive && pointActive;
+  const venueActive = venue.is_active;
+  const tableOpen = chosenTable !== null;
+  const orderable = venueActive && (!askTableOnScan || tables.length === 0 || tableOpen);
 
   const closedReason = orderable
     ? null
@@ -231,12 +338,11 @@ export async function loadMenuForServicePoint(
       : 'This table is not open for ordering yet. Please ask a member of staff.';
 
   /*
-   * FR-017: is there another party's bill open at this table?
-   *
-   * Only looked up when the point is actually orderable — a closed table has nothing to
-   * join, so the query would be wasted work on every scan of a closed QR.
+   * FR-017: is there another party's bill open at this table? Only meaningful when a
+   * table has been named - a venue-level order has no shared bill to join.
    */
-  const existingBill = orderable ? await findJoinableBill(business.id, point.id) : null;
+  const existingBill =
+    orderable && chosenTable !== null ? await findJoinableBill(business.id, chosenTable.id) : null;
 
   return {
     businessName: business.name,
@@ -249,8 +355,8 @@ export async function loadMenuForServicePoint(
     openingHours: content.openingHours,
     contactPhone: content.contactPhone,
     socialLinks: content.socialLinks,
-    servicePointLabel: point.label,
-    servicePointKind: point.kind,
+    servicePointLabel: chosenTable?.label ?? null,
+    servicePointKind: chosenTable?.kind ?? null,
     categories: menu,
     orderable,
     closedReason,
@@ -289,6 +395,14 @@ export async function loadMenuForServicePoint(
      */
     showFeatured: readFlag('showFeatured'),
     showMenuTabs: readFlag('showMenuTabs'),
+    qrToken,
+    venueId: venue.id,
+    venueName: venue.name,
+    venueSlug: venue.slug,
+    tables,
+    chosenTable,
+    needsTable,
+    askTableOnScan,
   };
 }
 

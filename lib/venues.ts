@@ -2,15 +2,21 @@
  * Venues and service points (FR-013, FR-015, FR-016).
  *
  * A **venue** is an operating unit — a restaurant, a bar, a hotel, a court. A **service
- * point** is a place inside it that a QR code sticks to — table 4, room 12, court 2.
+ * point** is a place inside it a guest can name — table 4, room 12, court 2.
  *
- * ## The design decision that matters
+ * ## The QR belongs to the venue (client decision 2026-12-24)
  *
- * `service_points` is one table with a `kind` discriminator, not three tables
- * (`tables`, `rooms`, `courts`). All three behave identically — they take orders, they
- * have a QR, they are activated for a shift — and three tables would mean three copies
- * of every query, three policies and three bugs. The kind exists so the UI can say
- * "Table 4" instead of "service point 4", and nothing else.
+ * One QR per venue. The owner prints the same code many times and places it wherever
+ * guests are — on tables in a bar or restaurant, on the wall of a basketball court, at
+ * the reception desk of a hotel. Scanning it opens THAT VENUE's menu. If the venue has
+ * tables and `ask_table_on_scan` is on, the guest is then asked which table they are at;
+ * the answer is recorded on the order so staff know where to carry the food. A venue
+ * with no tables (a court, a hotel reception) simply never asks.
+ *
+ * A service point therefore no longer has its own QR. `servicePoints.qr_token` still
+ * exists in the database and is still accepted by the resolver, so a sticker printed
+ * before this decision keeps working and resolves to its venue (with the table it names
+ * pre-selected). Nothing new ever prints a per-table code.
  *
  * ## Why a QR token is separate from the id
  *
@@ -181,11 +187,28 @@ export function generateQrToken(): string {
 }
 
 /**
- * The URL a QR code encodes.
+ * The URL a venue's QR code encodes.
  *
  * Always the canonical path form (`order.vhm.ng/<slug>/t/<token>`), never a subdomain:
  * the path is canonical at launch (FR-002a), and a QR printed today must still work if
  * the business later moves to a custom domain. The token is the only part that changes.
+ */
+export function venueQrUrl(
+  slug: string,
+  qrToken: string,
+  baseUrl = process.env.PLATFORM_BASE_URL ?? 'https://order.vhm.ng',
+): string {
+  const root = baseUrl.replace(/\/+$/, '');
+  return `${root}/${slug}/t/${qrToken}`;
+}
+
+/**
+ * The URL a QR code encodes for a service point.
+ *
+ * @deprecated Per-table QR codes were replaced by one code per venue on 2026-12-24.
+ * Kept because a sticker printed before that date still resolves: the scan route
+ * accepts a service point token as a legacy entry point into its venue. Do not print
+ * new per-table codes — use `venueQrUrl`.
  */
 export function servicePointUrl(
   slug: string,

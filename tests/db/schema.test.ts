@@ -104,6 +104,14 @@ describeIfConfigured('live schema — tenancy', () => {
 
     expect(pointErr).toBeNull();
     expect(point!.qr_token).toMatch(/^[0-9a-f]{32}$/);
+
+    /*
+     * Client decision 2026-12-24: the QR code belongs to the VENUE. A venue created with
+     * no service points must still get its own unguessable token, because that is the
+     * one the owner prints.
+     */
+    expect(venue!.qr_token).toMatch(/^[0-9a-f]{32}$/);
+    expect(venue!.qr_token).not.toBe(point!.qr_token);
   });
 
   it('syncs service_points.business_id from its venue, ignoring a wrong value', async () => {

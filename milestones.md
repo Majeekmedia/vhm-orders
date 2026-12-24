@@ -263,19 +263,21 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
   parity that keeps both channels charging the same money.
 - **Requirements:** FR-015, FR-016, FR-017, FR-018, FR-019, FR-020, FR-021,
   FR-022, FR-023, FR-024, FR-025, FR-026, FR-037, FR-009a
-- **Deliverable:** QR entry binding a service point; staff activation; sessions
+- **Deliverable:** QR entry opening a venue's menu (one QR per venue, client decision
+  2026-12-24; a venue may ask which table the guest is at); venue open/close; sessions
   with join or separate ordering and idle auto-close; guest and staff-side order
   creation with price snapshots; guarded state machine on two tracks; station
   ticket split; idempotent submission; full total breakdown; the business landing
-  page and its table hand-off (FR-009a).
+  page and its venue hand-off (FR-009a).
 - **Tests:** ordering on an inactive point is refused (AC-005); duplicate submit
   creates one order; illegal transition rejected; total recomputed server-side when
   the client tampers with a price; a mixed order splits into bar and kitchen
   tickets (AC-006).
 - **Review:** human reviews the state machine table and the snapshot fields.
 - **Evidence:** .aidev/evidence/M5-verification.md
-- **Acceptance:** a guest scans a table QR, orders, and the order lands with
-  correct totals and correct station tickets, on both a phone and a desktop.
+- **Acceptance:** a guest scans a venue QR, answers the table prompt where the venue
+  asks, orders, and the order lands with correct totals and correct station tickets,
+  on both a phone and a desktop.
 - **Risk:** high — the core of the product.
 
 ### M5.5 — Design system and interface polish

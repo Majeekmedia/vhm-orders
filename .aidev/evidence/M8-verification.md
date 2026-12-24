@@ -203,3 +203,63 @@ passed: 9 - failed: 0 - blocked: 0
 E2E. Nothing failed and nothing was skipped. The live HTTP/DB checks above were run on
 top of these.)
 
+
+## Client decision 2026-12-24 - one QR code per VENUE (correcting the per-table QR)
+
+The client corrected the QR model:
+
+> "for the qrcodes, it shouldnt be per table, it should be per venue. That was the reason
+> why i said upon scanning a venues qrcode (that has been printed and showing visible to
+> users either on the tables or anywhere visible), it takes the user to the menu of that
+> venue, then if ask table is enabled for a venue then it pops up the table number to the
+> user. because not all venues uses tables and also i want each one venue to have its own
+> qr code and not per table please, the qrcodes should be venue-level, so the owner just
+> prints same qr code multiple times and places them on strategic areas of the venue like
+> tables for bar and restaurants, walls for basketball courts, reception desk for hotels."
+
+The agreed flow (client chose option A2): the table answer is just recorded on the order.
+The order is placed against the venue + the chosen table label; staff see the table on the
+ticket. No per-table QR, no per-table session requirement.
+
+What changed:
+
+- Migration `20261235000000_venue_qr.sql` (applied with a backup taken first):
+  `venues.qr_token` (32 hex, unique, default), backfilled from each venue's lowest-sorted
+  service point token so a sticker already printed keeps working; a venue with no points
+  gets a fresh token. `service_points.qr_token` is kept as a legacy token.
+- `lib/venues.ts`: `venueQrUrl()` (same `/<slug>/t/<token>` shape); `servicePointUrl()`
+  marked deprecated.
+- `lib/customer-menu.ts`: `loadQrScanMenu()` resolves a venue token (or a legacy table
+  token -> its venue + that table), returns the venue's tables, the chosen table, and
+  `needsTable`.
+- `app/t/[token]/page.tsx` + `ask-table-dialog.tsx`: the venue menu renders behind a
+  "Which table are you at?" dialog when the venue asks; choosing navigates to `?table=`.
+- `lib/place-order.ts`: `servicePointId?` on the request; the venue is resolved from the
+  token; the chosen table is validated against the venue; when the venue asks and no table
+  is given the server refuses; a venue-level order creates no session.
+- Console `/console/venues`: ONE QR per venue (URL, Copy, Test, Print, Regenerate) plus a
+  venue Open/Closed toggle; the per-table QR UI is removed. Print sheet: one sticker per
+  venue. `regenerateQrAction` now regenerates the venue token; `setVenueOpenAction` added.
+- Venue page `/<slug>/v/<venue-slug>`: the table picker is replaced by a "Start an order"
+  button to the venue QR URL. A venue with no tables is orderable.
+- Docs: requirements.md FR-015, FR-016, FR-009a, FR-020d, FR-022 rewritten; D13 added;
+  design.md, gap-audit.md, milestones.md updated.
+
+Verification run 2026-12-24:
+
+- `npm run typecheck` - clean
+- `npm run test` - 41 files, 706 unit tests passed (incl. 4 new venueQrUrl tests)
+- `npm run test:db -- tests/db/landing-page.test.ts` - 7 passed
+- `npm run test:db -- tests/db/ordering-loop.test.ts` - 23 passed
+- `npm run test:db -- tests/db/m6-status-board.test.ts tests/db/m6-order-events-cascade.test.ts tests/db/m6-push-delivery.test.ts` - 14 passed
+- `npm run test:db -- tests/db/schema.test.ts tests/db/staff-order.test.ts` - 17 passed
+- `npm run build:only` - succeeded
+- `npm run test:e2e` - 2 passed (scan venue QR -> ask-table dialog -> cart -> Paystack stub
+  -> board -> status page -> offline replay)
+
+Evidence tally for the venue QR change:
+
+```
+passed: 8 - failed: 0 - blocked: 0
+```
+

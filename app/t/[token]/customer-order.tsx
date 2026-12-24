@@ -108,6 +108,11 @@ interface MenuCategory {
 export interface CustomerOrderProps {
   readonly slug: string;
   readonly token: string;
+  /**
+   * The table the guest named on the venue QR page (`?table=`), or null when the venue
+   * has none / the prompt is off. Sent with the order so staff know where to carry it.
+   */
+  readonly tableId?: string | null;
   readonly menu: {
     readonly businessName: string;
     readonly tagline: string;
@@ -196,7 +201,7 @@ function unavailableLabel(item: MenuItem): string {
   return UNAVAILABLE_COPY[item.unavailableReason ?? ''] ?? 'Unavailable';
 }
 
-export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
+export function CustomerOrder({ slug, token, tableId = null, menu }: CustomerOrderProps) {
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [configuring, setConfiguring] = useState<MenuItem | null>(null);
   /** The dish whose detail sheet is open, if any. */
@@ -1053,6 +1058,7 @@ export function CustomerOrder({ slug, token, menu }: CustomerOrderProps) {
           action={formAction}
           slug={slug}
           token={token}
+          tableId={tableId}
           idempotencyKey={idempotencyKey}
           ownGuestToken={ownGuestToken}
           addToBill={addToBill}
@@ -2290,6 +2296,7 @@ function BasketSheet({
   action,
   slug,
   token,
+  tableId,
   idempotencyKey,
   ownGuestToken,
   addToBill,
@@ -2305,6 +2312,8 @@ function BasketSheet({
   action: (formData: FormData) => void;
   slug: string;
   token: string;
+  /** The table the guest named on the venue QR page, or null when there is none. */
+  tableId: string | null;
   idempotencyKey: string;
   /** Present when this browser already holds the bill for this table (FR-017). */
   ownGuestToken: string | null;
@@ -2439,6 +2448,8 @@ function BasketSheet({
         <form action={action} style={{ display: 'grid', gap: '0.75rem' }}>
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="token" value={token} />
+          {/* The table the guest named on the venue QR page (FR-020d). */}
+          {tableId !== null && <input type="hidden" name="servicePointId" value={tableId} />}
           <input type="hidden" name="cart" value={cartPayload} />
           <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
           {/* Sent only when the guest chose to add to their own bill (FR-017). */}

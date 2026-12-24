@@ -28,11 +28,11 @@ products are single-venue, single-brand and expensive.
 **What we are building.** A **multi-tenant, white-label ordering platform**
 operated by Village Headmaster (VHM). Each business gets a branded
 customer-facing ordering site on its own subdomain. Customers order by scanning
-a QR code at a table, room or court, or by opening the link directly. Staff
-process orders on a live board. Managers configure the business, delegate shift
-tasks and monitor sales, stock and bookings across venues. VHM operates as super
-administrator, provisions every business, and earns commission on
-platform-processed payments.
+a venue's QR code (one code per venue, printed as many times as the owner likes)
+or by opening the link directly. Staff process orders on a live board. Managers
+configure the business, delegate shift tasks and monitor sales, stock and
+bookings across venues. VHM operates as super administrator, provisions every
+business, and earns commission on platform-processed payments.
 
 The commercial shape is Shopify-like: the platform provides the machinery and
 the payment rail; the business owns its brand and its customers.
@@ -55,7 +55,9 @@ the payment rail; the business owns its brand and its customers.
 - Public VHM marketing landing page with a business signup request form.
 - Branded customer ordering site per business: theme controls + 3 menu layouts.
 - Service points: **table** (restaurant/bar), **room** (hotel), **court** (leisure).
-- Staff-activated service points; QR code generated per point.
+- One QR code per **venue** (client decision 2026-12-24); a venue may optionally ask
+  the guest which table they are at. Venues are opened and closed for ordering by the
+owner.
 - Menu: categories, items, required variants, optional modifier groups, per-venue
   availability and per-venue pricing.
 - Guest checkout: name + phone required, email optional. Optional account for
@@ -299,38 +301,28 @@ Platform (VHM)
   present in the served HTML and no setting disables it.
 - **Priority:** must-have
 
-### FR-009a — The business landing page is a shop window that can hand off to a table
+### FR-009a — The business landing page is a shop window that can hand off to a venue
 
 - **Role:** Customer (guest), arriving without a QR code
 - **Behaviour:** A business's clean URL (`order.vhm.ng/<business>`) is its
   landing page, not a menu. It shows the business's brand, hero photographs,
-  tagline, featured dishes and the menu, so a guest who found the business from
-  Instagram or a Google search sees a real restaurant rather than a dead end.
-  From the landing page a guest can **choose their table number**, confirm it,
-  and be taken to that table's ordering session — the same menu and cart that a
-  QR scan opens.
-- **Why the table must be chosen rather than assumed.** An order belongs to a
-  service point, and the food is carried to it. A landing page has no table in
-  its URL, so the guest must supply one. Guessing "the first open table" would
-  send food to a table nobody is sitting at.
-- **Confirmation is required.** Choosing a table is a deliberate two-step act:
-  pick, then confirm the table number back to the guest before the session opens.
-  A single tap that silently opens an order on the wrong table is the failure
-  this rule exists to prevent.
-- **Only tables that can actually take an order are offered**: active service
-  points in an active venue, belonging to this business. A closed table is not
-  listed, because offering it produces a form that always fails.
-- **The guest may still browse without choosing.** The menu, photographs and
-  prices are visible before any table is chosen; ordering requires the table.
-- **Acceptance:** Given a business with at least one active table, when a guest
-  opens `order.vhm.ng/<business>` and chooses Table 4 and confirms, they see
-  Table 4's menu and placing an order files it against Table 4. Given a business
-  with no active tables, the landing page shows the menu and states that ordering
-  is not open, and offers no table picker.
+  tagline, featured dishes and one card per venue, so a guest who found the business
+  from Instagram or a Google search sees a real restaurant rather than a dead end.
+  Choosing a venue opens that venue's own page (`/<business>/v/<venue-slug>`), which
+  shows that venue's menu and an **"Start an order"** button. That button leads to the
+  venue's QR URL (`/<business>/t/<venue token>`) - the same page its printed code
+  opens - so the landing page and the QR share one ordering experience.
+- **Updated 2026-12-24:** the old per-table picker on the venue page is retired. The
+  venue QR is the single ordering door, and the table prompt (FR-020d) lives there. A
+  venue needs no tables at all to take orders - a court or a hotel reception has none
+  and its venue page still offers the ordering button.
+- **Acceptance:** Given a business with at least one venue, when a guest opens
+  `order.vhm.ng/<business>`, they see a card per venue; choosing one opens that venue's
+  page with a "Start an order" button that points at the venue QR URL. Given a business
+  with no active venues, the landing page states that ordering is closed and offers no
+  venue cards.
 - **Priority:** must-have
-- **Recorded:** 2026-12-14. Previously the landing page rendered a milestone
-  placeholder; this requirement replaces that behaviour and was agreed with the
-  client, who asked for the table hand-off explicitly.
+- **Recorded:** 2026-12-14; rewritten 2026-12-24 when the QR moved to the venue.
 
 **Menu and catalogue (MEN)**
 
@@ -386,24 +378,42 @@ Platform (VHM)
 
 **Service points, QR and sessions (SES)**
 
-### FR-015 — QR code per service point
+### FR-015 — One QR code per venue (rewritten 2026-12-24)
 
 - **Role:** Manager
-- **Behaviour:** Each service point has a printable QR code pointing at its
-  ordering URL. Codes can be regenerated (invalidating the old token) and
-  downloaded as a print sheet.
-- **Acceptance:** Given a regenerated QR, when the old printed code is scanned it
-  does not open a working ordering flow.
+- **Decided by:** client, 2026-12-24: *"the qrcodes should be venue-level, so the owner just
+  prints same qr code multiple times and places them on strategic areas of the venue - tables
+  for bar and restaurants, walls for basketball courts, reception desk for hotels."*
+- **Behaviour:** The QR belongs to the **venue**, not to a table. Each venue has one
+  printable QR code pointing at its ordering URL. The owner prints the same code as many
+  times as they need and places it wherever guests are - on tables, on a court wall, at a
+  reception desk. Scanning it opens that venue's menu; if the venue has tables and
+  `ask_table_on_scan` is on (FR-020d) the guest is asked which table they are at.
+  - A venue does **not** need any tables to take orders. A court or a hotel desk has none.
+  - Codes can be regenerated (invalidating every printed copy of the old one) and printed
+    from a print sheet - **one sticker per venue**.
+  - **Retired:** the per-service-point QR (one sticker per table). `service_points.qr_token`
+    still exists and a sticker printed before this decision still resolves to its venue, so
+    nothing already printed stops working.
+- **Acceptance:** Given a venue, when the owner opens the console, its one QR code is shown
+  and can be copied, tested, regenerated and printed. Given a regenerated QR, when the old
+  printed code is scanned it does not open a working ordering flow. Given a scan of the
+  venue QR, the menu for that venue opens, and - when the venue asks - a table-number prompt
+  appears before ordering.
 - **Priority:** must-have
 
-### FR-016 — Service points are inactive until staff activate them
+### FR-016 — A venue is inactive until the owner opens it for ordering (rewritten 2026-12-24)
 
 - **Role:** Waiter / Manager
-- **Behaviour:** Scanning an inactive service point shows the branded menu but
-  offers no way to order. Staff activate the point to open it for ordering.
-- **Acceptance:** Given an inactive table, when a customer scans and attempts to
-  add an item, the platform shows "ask staff to open this table" and the server
-  rejects any order submitted for that point.
+- **Behaviour:** A venue takes orders only while it is open for ordering. Scanning the venue
+  QR of a closed venue shows the branded menu but offers no way to order; the owner (or a
+  manager with `venue.manage`) opens and closes the venue from the console. Where a venue
+  asks for a table (FR-020d), an individual table can also be opened or closed: a closed
+  table cannot be chosen or ordered against.
+- **Acceptance:** Given a closed venue, when a customer scans its QR and attempts to add an
+  item, the platform shows that the venue is closed and the server rejects any order
+  submitted against it. Given an open venue whose table is closed, the guest is told that
+  table is not open and the server rejects the order.
 - **Priority:** must-have
 
 ### FR-017 — Guest chooses to join or order separately
@@ -519,23 +529,30 @@ Platform (VHM)
   payment rule that makes separate orders independently payable, and the token that makes
   joining safe.
 
-### FR-020d — A venue chooses whether scanning asks for a table number (decided 2026-12-22)
+### FR-020d — A venue chooses whether scanning asks for a table number (decided 2026-12-22, updated 2026-12-24)
 
 - **Role:** Business owner
 - **Decided by:** client, 2026-12-22: *"a popup asking table number if table numbers exist
   for the venue, this should be an option to enable or disable for venues in the owners
   admin dashboard in venue settings."*
-- **Behaviour:** Each venue carries `ask_table_on_scan` (boolean, default **true**). When
-  it is on and the venue has tables, a guest arriving on the venue's ordering page is asked
-  to pick a table before they can order. When it is off, the guest is not asked — the page
-  goes straight to the menu. The owner toggles it in the console under Venue settings.
-  - If the venue has **no** tables, no picker is shown whatever the setting says: there is
-    nothing to pick.
+- **Behaviour:** Each venue carries `ask_table_on_scan` (boolean, default **true**). When it
+  is on and the venue has tables, a guest scanning the **venue QR code** sees the venue's
+  menu behind a **table-number popup** and must answer before they can order; the answer is
+  recorded on the order (`orders.service_point_id`) so staff know where to carry the food.
+  When the setting is off, the guest goes straight to the menu and the order is placed
+  against the venue with no table.
+  - If the venue has **no** tables, no popup is shown whatever the setting says: a court or
+    a hotel reception desk has nothing to pick.
   - The setting is per **venue**, not per business, because one business may run a
     counter-service bar (no table numbers) beside a table-service restaurant.
-- **Acceptance:** Given a venue with tables and `ask_table_on_scan` on, when a guest opens
-  the venue page, the table picker is shown. Given the same venue with the toggle off, the
-  picker is not shown and the menu is presented directly.
+  - The popup is a convenience, not the guard: the server refuses a venue order with no
+    table when the venue asks for one, so the rule cannot be bypassed by a hand-made
+    request.
+- **Acceptance:** Given a venue with tables and `ask_table_on_scan` on, when a guest scans
+  the venue QR, the table popup is shown and the order cannot be placed until it is
+  answered; the chosen table is stored on the order. Given the same venue with the toggle
+  off, the menu is shown directly and the order is placed against the venue. Given a venue
+  with no tables, no popup is shown.
 - **Priority:** should-have
 
 ### FR-021 — Only legal transitions are accepted
@@ -550,10 +567,11 @@ Platform (VHM)
 ### FR-022 — Guest places an order
 
 - **Role:** Customer (guest)
-- **Behaviour:** On an active service point the customer builds a cart, gives name
-  and phone (email optional), optionally applies a discount code, chooses
-  pay-online or pay-at-counter where the venue allows it, and submits. They
-  receive a reference and a status page.
+- **Behaviour:** On an open venue the customer scans the venue QR, answers the table
+  prompt where the venue asks for one, builds a cart, gives name and phone (email
+  optional), optionally applies a discount code, and submits. They receive a reference
+  and a status page. Online payment is the only payment path (client decision
+  2026-12-22).
 - **Acceptance:** Given a valid cart on an active table with name and phone, when
   submitted, exactly one order is created as `new` (payment `unpaid`, or
   `pending_payment` if online) and the status page opens by reference without an
@@ -1105,8 +1123,8 @@ pending_payment ──▶ paid
 | Entity / service | Purpose | Owner | Sensitive data |
 |---|---|---|---|
 | businesses | tenant, branding, commission override | VHM | no |
-| venues | operating unit | business | no |
-| service_points | table / room / court, QR token | business | no |
+| venues | operating unit, QR token | business | no |
+| service_points | table / room / court a guest can name | business | no |
 | menu_categories, menu_items, variants, modifier_groups | catalogue | business | no |
 | orders, order_items, order_sessions | purchase record | business | yes — customer name/phone |
 | order_tickets | per-station split | business | no |
@@ -1265,6 +1283,7 @@ written down.
 | D10 | **The platform must look finished, and this is now a tracked milestone.** No FR or NFR asked for interface quality; that omission is why the console is still prototype-styled. Appearance is owned by `milestones.md` **M5.5** (design system + console polish) and **M5.6** (customer experience). Decisions recorded in `design.md` → Visual design. | 2026-12-14 | M5.5, M5.6 |
 | D11 | **Online-only ordering. The platform processes paid orders only.** Every order is created `pending_payment`, paid by Paystack, and only reaches the kitchen after the verified webhook marks it paid. Cash-at-table and `payment_timing` are retired. | 2026-12-22 | FR-020b |
 | D12 | **Each venue chooses whether a QR scan asks for a table number** (`venues.ask_table_on_scan`, default true). Owner toggles it in Venue settings; when on, the venue page asks the guest to pick a table before ordering. | 2026-12-22 | FR-020d |
+| D13 | **The QR code belongs to the VENUE, not the table.** One code per venue; the owner prints the same code many times and places it wherever guests are (tables, a court wall, a hotel reception desk). Scanning it opens that venue's menu; if the venue asks, a table-number popup appears and the answer is recorded on the order. A venue needs no tables to take orders. The old per-table QR is retired; a sticker printed before this decision still resolves to its venue. | 2026-12-24 | FR-015, FR-016, FR-020d |
 
 ## Risks
 

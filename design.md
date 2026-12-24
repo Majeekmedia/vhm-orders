@@ -63,12 +63,12 @@ sequenceDiagram
     participant WH as Webhook handler
     participant L as Ledger service
 
-    C->>M: GET zema.order.vhm.ng/t/<qrToken>
+    C->>M: GET zema.order.vhm.ng/t/<venueQrToken>
     M->>M: host → slug "joes" → business_id
     M->>P: rewrite with tenant context
-    P->>DB: service point active? venue open?
-    P-->>C: menu with venue prices applied
-    C->>P: submit cart ids + qty + name + phone + idempotencyKey
+    P->>DB: venue open? (and, if it asks, which table?)
+    P-->>C: menu with venue prices applied (+ table prompt when the venue asks)
+    C->>P: submit cart ids + qty + name + phone + table + idempotencyKey
     P->>P: recompute every price from the database
     P->>DB: INSERT order(pending_payment) + item snapshots + tickets
     P->>PS: initialise transaction
@@ -156,7 +156,8 @@ first-level namespace stays free.
 | `app…/payouts` | GET/POST | session | Super Admin | Review and execute payouts (FR-033) |
 | `app…/audit` | GET | session | Super Admin | Audit log (FR-062) |
 | `<slug>…/` | GET | public | — | Storefront and menu (FR-007, FR-008) |
-| `<slug>…/t/[qrToken]` | GET | public | — | QR entry: bind service point, open or join session (FR-015, FR-017) |
+| `<slug>…/t/[qrToken]` | GET | public | — | Venue QR entry: open the venue menu, ask which table when the venue asks (FR-015, FR-020d) |
+| `<slug>…/v/[venueSlug]` | GET | public | — | Venue page: shop window + "Start an order" hand-off to the venue QR (FR-009a) |
 | `<slug>…/cart` | GET/POST | public | — | Server-validated cart |
 | `<slug>…/checkout` | POST | public | — | Create order, redirect to Paystack (FR-022) |
 | `<slug>…/order/[reference]` | GET | public by unguessable reference | — | Live order status (FR-063) |
@@ -218,12 +219,14 @@ roles(id, business_id, name, is_preset BOOL, created_at,
 role_permissions(role_id→roles, permission TEXT, PRIMARY KEY(role_id, permission))
 
 -- Venues and service points ----------------------------------------------
+-- Client decision 2026-12-24: the QR belongs to the VENUE, not the table.
 venues(id, business_id, name, kind ENUM(restaurant,bar,hotel,court),
-       timezone, opening_hours JSONB, status, theme_override JSONB, sort_order)
+       timezone, opening_hours JSONB, is_active, theme_override JSONB,
+       ask_table_on_scan BOOL, qr_token UNIQUE, sort_order)
 
 service_points(id, venue_id→venues, kind ENUM(table,room,court,counter),
-               label, qr_token UNIQUE, status ENUM(inactive,active),
-               capacity INT, sort_order)
+               label, qr_token UNIQUE /* legacy: a sticker printed before 2026-12-24 */,
+               status ENUM(inactive,active), capacity INT, sort_order)
 
 -- Catalogue --------------------------------------------------------------
 menu_categories(id, business_id, name, sort_order, default_station, status)
@@ -341,7 +344,8 @@ push_subscriptions(id, user_id, endpoint UNIQUE, keys JSONB, station NULL,
   guards** (FR-026, FR-028), enforced by the database rather than by application
   logic.
 - **One open session per service point**, enforced by a partial unique index, so
-  two staff cannot open the same table twice.
+  two staff cannot open the same table twice. A venue-level order (no table chosen)
+  has no session at all - a session is a table's bill, and there is no table.
 - **Double booking is impossible** via `EXCLUDE USING gist` on the time range
   (FR-052) — a database constraint, not a check-then-insert race.
 - **Deletion behaviour is deliberate.** Menu items are archived via `status`,
@@ -367,8 +371,8 @@ push_subscriptions(id, user_id, endpoint UNIQUE, keys JSONB, station NULL,
   Paystack redirect back to the site carries the session.
 - **MFA:** available to owners, **required** for platform super admin — a
   compromised super admin is a platform-wide breach.
-- **Guest ordering requires no auth at all.** The QR token plus an active service
-  point is the authorisation to place an order. Forcing sign-in at a table kills
+- **Guest ordering requires no auth at all.** The venue QR token plus an open venue
+  is the authorisation to place an order. Forcing sign-in at a table kills
   conversion, and the requirements chose guest-first explicitly.
 - **Rate limits:** sign-in 10 per 15 min per IP+email; password reset 3 per hour
   per email; order creation 10 per 10 min per service point; the webhook route is

@@ -39,6 +39,7 @@ let admin: SupabaseClient;
 let cookieHeader: string | null = null;
 let businessId: string | null = null;
 let openToken: string | null = null;
+let openPointId: string | null = null;
 let jollofId: string | null = null;
 
 /** Orders created by this run, removed afterwards so the demo tenant stays tidy. */
@@ -78,11 +79,12 @@ describeIfConfigured('M6 — status page, live board, offline replay', () => {
 
     const { data: points } = await admin
       .from('service_points')
-      .select('qr_token, status')
+      .select('id, qr_token, status')
       .eq('business_id', businessId!)
       .eq('status', 'active')
       .limit(1);
     openToken = points?.[0]?.qr_token ?? null;
+    openPointId = points?.[0]?.id ?? null;
 
     const { data: jollof } = await admin
       .from('menu_items')
@@ -145,6 +147,7 @@ describeIfConfigured('M6 — status page, live board, offline replay', () => {
     const outcome = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: jollofId!, quantity: 1 }],
       customerName: 'Status Test',
     });

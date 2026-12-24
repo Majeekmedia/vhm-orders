@@ -51,6 +51,7 @@ let admin: SupabaseClient;
 let businessId: string | null = null;
 let businessSlug = 'zema';
 let openToken: string | null = null;
+let openPointId: string | null = null;
 let menuItemId: string | null = null;
 let userId: string | null = null;
 
@@ -96,11 +97,12 @@ describeIfConfigured('M6 push delivery — station targeting and the customer re
 
     const { data: points } = await admin
       .from('service_points')
-      .select('qr_token')
+      .select('id, qr_token')
       .eq('business_id', businessId!)
       .eq('status', 'active')
       .limit(1);
     openToken = points?.[0]?.qr_token ?? null;
+    openPointId = points?.[0]?.id ?? null;
 
     // Pick a menu item that routes to a station (Suya Skewers -> Kitchen) and is not
     // stock-tracked, so the order is accepted and the station filter has a real id to
@@ -144,6 +146,7 @@ describeIfConfigured('M6 push delivery — station targeting and the customer re
     const outcome = await placeOrder({
       businessSlug,
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: menuItemId!, quantity: 1 }],
       customerName: 'Push Test',
     });
@@ -213,6 +216,7 @@ describeIfConfigured('M6 push delivery — station targeting and the customer re
     const outcome = await placeOrder({
       businessSlug,
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: menuItemId!, quantity: 1 }],
       customerName: 'Push Customer',
     });
@@ -248,6 +252,7 @@ describeIfConfigured('M6 push delivery — station targeting and the customer re
     const outcome = await placeOrder({
       businessSlug,
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: menuItemId!, quantity: 1 }],
       customerName: 'Push Gone',
     });

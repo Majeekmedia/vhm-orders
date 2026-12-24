@@ -258,6 +258,8 @@ describeIfConfigured('M5 remainder — staff take an order (FR-023)', () => {
     const asGuest = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      // Client decision 2026-12-24: the venue QR asks which table; the guest names one.
+      servicePointId: openPointId!,
       lines: [{ itemId: jollofId!, quantity: 2 }],
     });
     expect(asGuest.ok, asGuest.ok ? '' : asGuest.errors.join(' ')).toBe(true);

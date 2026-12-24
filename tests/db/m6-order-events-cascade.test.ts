@@ -26,6 +26,7 @@ const describeIfConfigured = url && serviceKey ? describe : describe.skip;
 let admin: SupabaseClient;
 let businessId: string | null = null;
 let openToken: string | null = null;
+let openPointId: string | null = null;
 let itemId: string | null = null;
 const createdOrderIds: string[] = [];
 
@@ -42,11 +43,12 @@ describeIfConfigured('M6 — order status events cascade with their order', () =
 
     const { data: points } = await admin
       .from('service_points')
-      .select('qr_token')
+      .select('id, qr_token')
       .eq('business_id', businessId!)
       .eq('status', 'active')
       .limit(1);
     openToken = points?.[0]?.qr_token ?? null;
+    openPointId = points?.[0]?.id ?? null;
 
     const { data: items } = await admin
       .from('menu_items')
@@ -68,6 +70,7 @@ describeIfConfigured('M6 — order status events cascade with their order', () =
     const outcome = await placeOrder({
       businessSlug: 'zema',
       qrToken: openToken!,
+      servicePointId: openPointId!,
       lines: [{ itemId: itemId!, quantity: 1 }],
       customerName: 'Cascade Guard',
     });
