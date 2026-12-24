@@ -25,6 +25,12 @@ export interface SignedInUser {
   readonly id: string;
   readonly email: string | null;
   /**
+   * The name the person gave at signup (`user_metadata.name`), or null.
+   *
+   * Only used for display on the customer account dashboard; never for authorisation.
+   */
+  readonly name: string | null;
+  /**
    * Has this customer verified their email through our own link (2026-12-24)?
    *
    * Deliberately NOT Supabase's `email_confirmed_at`: the owner chose that an account
@@ -46,9 +52,12 @@ export async function getSignedInUser(): Promise<SignedInUser | null> {
   if (error || !data.user) return null;
 
   const appMeta = data.user.app_metadata as Record<string, unknown> | undefined;
+  const userMeta = data.user.user_metadata as Record<string, unknown> | undefined;
+  const rawName = userMeta?.['name'];
   return {
     id: data.user.id,
     email: data.user.email ?? null,
+    name: typeof rawName === 'string' && rawName.trim() !== '' ? rawName.trim() : null,
     emailVerified: appMeta?.['email_verified'] === true,
   };
 }

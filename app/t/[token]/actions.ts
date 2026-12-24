@@ -16,7 +16,7 @@ import { revalidatePath } from 'next/cache';
 import { placeOrder, type PlaceOrderOutcome } from '@/lib/place-order';
 import { getSignedInUser } from '@/lib/auth';
 import { getServiceClient } from '@/lib/supabase';
-import { upsertCustomerForBusiness } from '@/lib/customer-accounts';
+import { upsertCustomerForBusiness, listCustomerRecords } from '@/lib/customer-accounts';
 import { initialCheckoutState } from './state';
 
 export interface CheckoutState {
@@ -145,15 +145,23 @@ export async function placeOrderAction(
       .eq('slug', slug)
       .maybeSingle<{ id: string }>();
     if (business) {
-      const name = customerName || signedIn.email || '';
-      const record = await upsertCustomerForBusiness({
+      /*
+       * The checkout name/phone are optional; keep the ones they already saved at
+       * signup when the checkout left them blank, so the account does not overwrite a
+       * real name with the email address.
+       */
+      const existing = await listCustomerRecords(signedIn.id);
+      const record = existing.find((r) => r.businessId === business.id);
+      const name = customerName || record?.name || signedIn.email || '';
+      const phone = customerPhone || record?.phone || '';
+      const saved = await upsertCustomerForBusiness({
         userId: signedIn.id,
         businessId: business.id,
         name,
-        phone: customerPhone,
+        phone,
         email: signedIn.email ?? '',
       });
-      if (record) customerId = record.id;
+      if (saved) customerId = saved.id;
     }
   }
 

@@ -1,8 +1,8 @@
 # Gap audit — every requirement, honest status
 
 - **Date:** 2026-12-24 (venue-level QR: FR-015, FR-016, FR-020d, FR-009a rewritten for one QR per venue; online-only ordering + per-venue ask-table-on-scan)
-- **Requirement source:** `requirements.md` — **74 functional requirements** plus 10 NFRs,
-  and **75 rows in this audit** because FR-007a is ours rather than the client's. Counted
+- **Requirement source:** `requirements.md` — **76 functional requirements** plus 10 NFRs,
+  and **77 rows in this audit** because FR-007a is ours rather than the client's. Counted
   by `node scripts/count-gap-audit.mjs`; do not hand-count, which is how an earlier version
   came to claim 80 FRs when there were 71.
   `node scripts/count-gap-audit.mjs`. Two figures were wrong before 2026-12-14: the header
@@ -54,7 +54,7 @@ Re-run it after editing any row. **Do not hand-edit these numbers** — the prev
 of this table was hand-maintained and disagreed with its own detail rows in six of ten
 lines, claiming 80 functional requirements when there are 71.
 
-### Functional requirements (74)
+### Functional requirements (77)
 
 | Milestone | FRs | Done | Partial | Missing | Honest status |
 |---|---|---|---|---|---|
@@ -63,11 +63,11 @@ lines, claiming 80 functional requirements when there are 71.
 | M3 Catalogue | 8 | 7 | 1 | 0 | **partial** |
 | M4 Staff & access | 8 | 8 | 0 | 0 | **done** |
 | M5 Ordering | 18 | 16 | 2 | 0 | **partial** |
-| M6 Boards & realtime | 7 | 6 | 0 | 1 | **partial** |
+| M6 Boards & realtime | 9 | 8 | 0 | 1 | **partial** |
 | M7 Bookings & loyalty | 5 | 0 | 0 | 5 | **not started** |
 | M8 Money | 11 | 4 | 6 | 1 | **in-progress** |
 | M9 Reports & release | 6 | 0 | 2 | 4 | **not started** |
-| **FR total** | **75** | **53** | **11** | **11** | **71% of FRs done** |
+| **FR total** | **77** | **55** | **11** | **11** | **71% of FRs done** |
 
 ### Non-functional requirements (10)
 
@@ -195,9 +195,10 @@ category from the menu screen (hide exists for items only).
 
 ---
 
-## M6 — Boards and realtime (6 done · 0 partial · 1 missing) — **partial (FR-053 blocked on M7)**
+## M6 — Boards and realtime (8 done · 0 partial · 1 missing) — **partial (FR-053 blocked on M7)**
 
-Built 2026-12-20, push sender completed 2026-12-21. FR-038/039/040/063/064/065 are DONE;
+Built 2026-12-20, push sender completed 2026-12-21; customer accounts (FR-066, FR-067)
+added 2026-12-24. FR-038/039/040/063/064/065/066/067 are DONE;
 FR-053 needs the M7 bookings tables. Proven by `tests/db/m6-status-board.test.ts` (status
 token, status page render and poll, tenant isolation, board JSON auth, replay
 auth/legal/illegal/applied-once, push subscribe validation),
@@ -214,6 +215,8 @@ auth/legal/illegal/applied-once, push subscribe validation),
 | FR-063 | Customer order status page | **DONE** | Public `/[slug]/order/<token>` (proxy-rewritten to `/t/order/[token]`) keyed by a 128-bit `orders.status_token` (migration `20261228000000`), not the sequential reference. Polls `.../status` every 4s and stops when terminal. Tenant-scoped: a wrong slug or unknown token 404s. `lib/order-status.ts` holds the guest-facing labels (unit tested). Unblocks the status-page half of FR-022. **Proven in a real browser (2026-12-21, `npm run test:e2e`):** the confirmation link opens the page, which then follows Accepted / Being prepared / Ready with no refresh. |
 | FR-064 | Customer web push best-effort | **DONE** | Opt-in on the status page via `/api/push/subscribe` (audience `customer_ready`, authorised by the status token, `push_subscriptions`), with honest "notifications not available on this browser (on iPhone add to home screen)" copy and the status page kept authoritative. **Sender wired 2026-12-21:** moving an order to `ready` calls `notifyCustomerOrderReady` after the response with the canonical status URL (`tenantPathUrl`), payload carries no price (`lib/push.ts` unit tested). Inert when VAPID keys are absent; iOS home-screen requirement documented in `docs/deploy-runbook.md`. |
 | FR-065 | Staff actions queue when offline | **DONE** | `lib/offline-queue.ts` (pure, unit tested) queues board actions in `localStorage` preserving order; `live-order-board.tsx` intercepts a submit while offline and replays them in order on `online` via `POST /api/board/replay`, which calls the same `advanceOrderAction` (one state machine). Server wins: a 409 is removed from the queue and shown as a visible report; a 401/5xx keeps the entry. Applied-once is proven in the DB test (a replayed legal move succeeds then the repeat is refused) and in the browser E2E (offline "Mark ready" shows the queued banner, then replays once when back online, leaving one `ready` status event). |
+| FR-066 | Customer account keeps order history and saved details | **DONE** | `customers.user_id` + partial unique index (migration `20261240000000_customer_accounts.sql`, backup taken), one auth user per email and one `customers` row per business ordered from; a customer sees only businesses they ordered at (no directory). `/account`, `/account/orders`, `/account/details` under a shared shell (navy header, section tabs, mobile bottom nav); orders link to `orders.customer_id` server-side in the customer order action; a guest order is claimed at sign-up by its status token. Name + phone required at `/account/signup`. `lib/customer-auth.ts` + tests (11). Proven in the production browser: signup, sign-in landing on `/account` (not `/console`), a paid order appearing in history, and the data persisting. |
+| FR-067 | Customer email verification is a soft notice, not a gate | **DONE** | New account usable immediately, `app_metadata.email_verified = false` (server-only) drives the "Email not verified" banner on `/account`; `sendVerifyEmailAction` creates a digest-only single-use 24h token (`email_verifications` table) and emails `/account/verify?token=`; `completeVerifyEmailAction` claims it then sets `email_verified = true`. Nothing is blocked while unverified. `lib/email-verification.ts` + tests. Proven in the production browser: notice shown, link verified, notice gone, reuse refused ("already been used"). |
 
 ---
 

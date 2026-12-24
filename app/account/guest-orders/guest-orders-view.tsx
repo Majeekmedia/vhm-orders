@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Card, EmptyState } from '@/components/ui';
 import {
   GUEST_HISTORY_KEY,
   guestHistoryExpiryText,
@@ -49,55 +50,71 @@ export function GuestOrdersView() {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <p style={{ margin: 0, fontSize: '0.8125rem', color: '#5c503d' }}>
+      <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
         {guestHistoryExpiryText()}
       </p>
 
-      {entries.length === 0 ? (
-        <p style={{ margin: 0, fontSize: '0.875rem', color: '#5c503d' }}>
-          No orders saved on this device. Orders you place here appear on this list for 6
-          hours.
-        </p>
-      ) : (
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
-          {entries.map((entry) => (
-            <li
-              key={entry.statusToken}
-              style={{
-                border: '1px solid #e9e0d2',
-                borderRadius: 10,
-                padding: '0.625rem 0.75rem',
-                background: '#ffffff',
-              }}
-            >
-              <Link
-                href={`/${entry.businessSlug}/order/${entry.statusToken}`}
-                style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: '0.125rem' }}
+      <Card>
+        {entries.length === 0 ? (
+          <EmptyState>
+            <p style={{ margin: 0, fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)' }}>
+              No orders saved on this device
+            </p>
+            <p style={{ margin: 'var(--space-1) 0 0', fontSize: 'var(--text-base)' }}>
+              Orders you place here appear on this list for 6 hours.
+            </p>
+          </EmptyState>
+        ) : (
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+            {entries.map((entry, index) => (
+              <li
+                key={entry.statusToken}
+                style={{
+                  borderBottom:
+                    index === entries.length - 1 ? 'none' : '1px solid var(--color-border)',
+                }}
               >
-                <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>{entry.reference}</span>
-                <span style={{ fontSize: '0.8125rem', color: '#5c503d' }}>{entry.businessName}</span>
-                <span style={{ fontSize: '0.75rem', color: '#8a7a62' }}>
-                  Placed {new Date(entry.placedAt).toLocaleString()}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                <Link
+                  href={`/${entry.businessSlug}/order/${entry.statusToken}`}
+                  className="focus-ring"
+                  style={{
+                    display: 'grid',
+                    gap: '0.125rem',
+                    padding: 'var(--space-3) var(--space-4)',
+                    textDecoration: 'none',
+                    color: 'inherit',
+                  }}
+                >
+                  <span style={{ fontWeight: 'var(--weight-semibold)', fontSize: 'var(--text-md)' }}>
+                    {entry.reference}
+                  </span>
+                  <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                    {entry.businessName}
+                  </span>
+                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-subtle)' }}>
+                    Placed {new Date(entry.placedAt).toLocaleString()}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       {entries.length > 0 && (
         <button
           type="button"
           onClick={clear}
+          className="focus-ring"
           style={{
             justifySelf: 'start',
-            padding: '0.5rem 0.875rem',
-            background: 'none',
-            border: '1px solid #d8cdbc',
-            borderRadius: 8,
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            color: '#1e160c',
+            padding: 'var(--space-2) var(--space-4)',
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border-strong)',
+            borderRadius: 'var(--radius-md)',
+            fontSize: 'var(--text-sm)',
+            fontWeight: 'var(--weight-semibold)',
+            color: 'var(--color-text)',
             cursor: 'pointer',
           }}
         >

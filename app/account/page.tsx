@@ -6,7 +6,9 @@ import { formatNaira } from '@/lib/money';
 import { presentFulfilment } from '@/lib/order-status';
 import { verificationStatus, UNVERIFIED_NOTICE } from '@/lib/customer-auth';
 import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
-import { AUTH_BRAND } from '@/app/auth-shell';
+import { Banner, Badge, Card, Panel, SectionHeader } from '@/components/ui';
+import { AccountShell } from './account-shell';
+import { ACCOUNT_PRIMARY_LINK } from './account-ui';
 import { SendVerifyButton } from './send-verify-button';
 
 export const dynamic = 'force-dynamic';
@@ -16,154 +18,243 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+function toneFor(tone: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' {
+  if (tone === 'success') return 'success';
+  if (tone === 'stop') return 'danger';
+  if (tone === 'progress') return 'info';
+  return 'neutral';
+}
+
 export default async function AccountPage() {
   const user = await getSignedInUser();
   if (!user) redirect('/account/signin');
 
   const verified = verificationStatus(user.emailVerified) === 'verified';
-  const records = await listCustomerRecords(user.id);
-  const orders = await listCustomerOrders(user.id);
+  const [records, orders] = await Promise.all([
+    listCustomerRecords(user.id),
+    listCustomerOrders(user.id),
+  ]);
+
+  const spent = orders.reduce((sum, order) => sum + order.totalKobo, 0);
+  const recent = orders.slice(0, 5);
+  const displayName = user.name ?? records[0]?.name ?? user.email ?? 'there';
 
   return (
-    <main
-      style={{
-        minHeight: '100svh',
-        background: AUTH_BRAND.cream,
-        color: AUTH_BRAND.ink,
-        padding: '1.5rem 1.25rem 3rem',
-      }}
+    <AccountShell
+      title={`Welcome back, ${displayName.split(' ')[0]}`}
+      subtitle="Your orders, your details and the businesses you order from."
+      email={user.email ?? undefined}
     >
-      <div style={{ maxWidth: '46rem', margin: '0 auto', display: 'grid', gap: '1.25rem' }}>
-        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'grid', gap: '0.25rem' }}>
-            <span style={{ fontSize: '0.6875rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: AUTH_BRAND.inkSoft }}>
-              Village Headmaster Orders
-            </span>
-            <h1 style={{ margin: 0, fontFamily: AUTH_BRAND.serif, fontSize: '1.75rem', lineHeight: 1.1 }}>
-              Your account
-            </h1>
+      {!verified && (
+        <Banner tone="warning" title="Email not verified">
+          <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
+            <p style={{ margin: 0 }}>{UNVERIFIED_NOTICE}</p>
+            <SendVerifyButton email={user.email ?? ''} />
           </div>
-          <form action="/logout" method="post">
-            <button
-              type="submit"
+        </Banner>
+      )}
+
+      <section
+        aria-label="Account summary"
+        style={{
+          display: 'grid',
+          gap: 'var(--space-3)',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
+        }}
+      >
+        <StatCard label="Orders placed" value={String(orders.length)} />
+        <StatCard label="Total spent" value={formatNaira(spent)} />
+        <StatCard label="Businesses" value={String(records.length)} />
+        <StatCard label="Email" value={verified ? 'Verified' : 'Not verified'} />
+      </section>
+
+      <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+        <SectionHeader title="Recent orders" />
+        <Card>
+          {recent.length === 0 ? (
+            <div
               style={{
-                background: 'none',
-                border: `1px solid ${AUTH_BRAND.border}`,
-                borderRadius: 999,
-                padding: '0.375rem 0.875rem',
-                fontFamily: 'inherit',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                color: AUTH_BRAND.ink,
-                cursor: 'pointer',
+                padding: 'var(--space-8) var(--space-4)',
+                display: 'grid',
+                gap: 'var(--space-3)',
+                justifyItems: 'center',
+                textAlign: 'center',
+                color: 'var(--color-text-muted)',
               }}
             >
-              Sign out
-            </button>
-          </form>
-        </header>
-
-        {!verified && (
-          <section
-            role="status"
-            style={{
-              display: 'grid',
-              gap: '0.5rem',
-              padding: '0.875rem 1rem',
-              background: '#fff8e1',
-              border: '1px solid #e6cf8a',
-              borderRadius: 12,
-            }}
-          >
-            <p style={{ margin: 0, fontWeight: 700, color: AUTH_BRAND.ink }}>Email not verified</p>
-            <p style={{ margin: 0, fontSize: '0.875rem', color: AUTH_BRAND.inkMuted }}>{UNVERIFIED_NOTICE}</p>
-            <SendVerifyButton email={user.email ?? ''} />
-          </section>
-        )}
-
-        <section
-          style={{
-            background: AUTH_BRAND.surface,
-            border: `1px solid ${AUTH_BRAND.border}`,
-            borderRadius: 16,
-            padding: '1rem 1.125rem',
-            display: 'grid',
-            gap: '0.5rem',
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: '1rem' }}>Your details</h2>
-          <p style={{ margin: 0, fontSize: '0.875rem', color: AUTH_BRAND.inkMuted }}>
-            {records.length > 0
-              ? `${records[0]!.name}${records[0]!.phone ? ` · ${records[0]!.phone}` : ''} · ${user.email ?? ''}`
-              : `${user.email ?? ''}`}
-          </p>
-          {records.length > 0 && (
-            <p style={{ margin: 0, fontSize: '0.75rem', color: AUTH_BRAND.inkSoft }}>
-              Saved separately at each business you have ordered from ({records.length}).
-            </p>
-          )}
-        </section>
-
-        <section
-          style={{
-            background: AUTH_BRAND.surface,
-            border: `1px solid ${AUTH_BRAND.border}`,
-            borderRadius: 16,
-            padding: '1rem 1.125rem',
-            display: 'grid',
-            gap: '0.75rem',
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: '1rem' }}>Your orders</h2>
-          {orders.length === 0 ? (
-            <p style={{ margin: 0, fontSize: '0.875rem', color: AUTH_BRAND.inkMuted }}>
-              No orders yet. Orders you place while signed in appear here, and stay here.
-            </p>
+              <div style={{ maxWidth: '26rem' }}>
+                <p style={{ margin: 0, fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)' }}>
+                  No orders yet
+                </p>
+                <p style={{ margin: 'var(--space-1) 0 0', fontSize: 'var(--text-base)' }}>
+                  Scan a table QR or open a menu while signed in and your orders will show here.
+                </p>
+              </div>
+              <Link href="/" style={ACCOUNT_PRIMARY_LINK}>
+                Find a menu
+              </Link>
+            </div>
           ) : (
-            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
-              {orders.map((order) => {
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+              {recent.map((order, index) => {
                 const status = presentFulfilment(order.fulfilmentStatus);
                 const statusUrl =
                   order.statusToken !== null && order.businessSlug !== ''
                     ? `/${order.businessSlug}/order/${order.statusToken}`
                     : null;
-                const body = (
-                  <span style={{ display: 'grid', gap: '0.125rem' }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>
-                      {order.reference} · {formatNaira(order.totalKobo)}
-                    </span>
-                    <span style={{ fontSize: '0.8125rem', color: AUTH_BRAND.inkMuted }}>
-                      {order.businessName}
-                      {order.venueName ? ` · ${order.venueName}` : ''} · {status.label}
-                    </span>
-                    <span style={{ fontSize: '0.75rem', color: AUTH_BRAND.inkSoft }}>
-                      {new Date(order.createdAt).toLocaleString()}
-                    </span>
-                  </span>
+                const inner = (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 'var(--space-4)',
+                      flexWrap: 'wrap',
+                      padding: 'var(--space-3) var(--space-4)',
+                    }}
+                  >
+                    <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
+                      <span style={{ fontWeight: 'var(--weight-semibold)' }}>{order.reference}</span>
+                      <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                        {order.businessName}
+                        {order.venueName ? ` \u00b7 ${order.venueName}` : ''}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+                      <Badge tone={toneFor(status.tone)}>{status.label}</Badge>
+                      <span className="tabular-nums" style={{ fontWeight: 'var(--weight-semibold)' }}>
+                        {formatNaira(order.totalKobo)}
+                      </span>
+                    </div>
+                  </div>
                 );
                 return (
                   <li
                     key={order.id}
                     style={{
-                      border: `1px solid ${AUTH_BRAND.border}`,
-                      borderRadius: 10,
-                      padding: '0.625rem 0.75rem',
+                      borderBottom:
+                        index === recent.length - 1 ? 'none' : '1px solid var(--color-border)',
                     }}
                   >
                     {statusUrl !== null ? (
-                      <Link href={statusUrl} style={{ textDecoration: 'none', color: 'inherit' }}>
-                        {body}
+                      <Link
+                        href={statusUrl}
+                        className="focus-ring"
+                        style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}
+                      >
+                        {inner}
                       </Link>
                     ) : (
-                      body
+                      inner
                     )}
                   </li>
                 );
               })}
             </ul>
           )}
-        </section>
-      </div>
-    </main>
+        </Card>
+        {orders.length > recent.length && (
+          <p style={{ margin: 0, fontSize: 'var(--text-sm)' }}>
+            <Link href="/account/orders" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+              See all {orders.length} orders
+            </Link>
+          </p>
+        )}
+      </section>
+
+      <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+        <SectionHeader title="Your details" />
+        <Panel
+          title="Saved profile"
+          meta="Kept separately at each business you order from"
+          actions={
+            <Link
+              href="/account/details"
+              style={{
+                color: 'var(--color-accent)',
+                fontWeight: 600,
+                fontSize: 'var(--text-sm)',
+                textDecoration: 'none',
+              }}
+            >
+              View details
+            </Link>
+          }
+        >
+          <dl
+            style={{
+              margin: 0,
+              display: 'grid',
+              gap: 'var(--space-3)',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(10rem, 1fr))',
+            }}
+          >
+            <Detail label="Name" value={user.name ?? records[0]?.name ?? '\u2014'} />
+            <Detail label="Phone" value={records.find((r) => r.phone !== null)?.phone ?? '\u2014'} />
+            <Detail label="Email" value={user.email ?? '\u2014'} />
+          </dl>
+        </Panel>
+      </section>
+    </AccountShell>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: '0.25rem' }}>
+      <p
+        style={{
+          margin: 0,
+          fontSize: 'var(--text-xs)',
+          fontWeight: 'var(--weight-semibold)',
+          textTransform: 'uppercase',
+          letterSpacing: '0.08em',
+          color: 'var(--color-text-subtle)',
+        }}
+      >
+        {label}
+      </p>
+      <p
+        className="tabular-nums"
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-serif)',
+          fontSize: 'var(--text-xl)',
+          fontWeight: 'var(--weight-bold)',
+          lineHeight: 1.1,
+        }}
+      >
+        {value}
+      </p>
+    </Card>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
+      <dt
+        style={{
+          margin: 0,
+          fontSize: 'var(--text-xs)',
+          fontWeight: 'var(--weight-semibold)',
+          textTransform: 'uppercase',
+          letterSpacing: '0.08em',
+          color: 'var(--color-text-subtle)',
+        }}
+      >
+        {label}
+      </dt>
+      <dd
+        style={{
+          margin: 0,
+          fontSize: 'var(--text-md)',
+          fontWeight: 'var(--weight-semibold)',
+          overflowWrap: 'anywhere',
+        }}
+      >
+        {value}
+      </dd>
+    </div>
   );
 }

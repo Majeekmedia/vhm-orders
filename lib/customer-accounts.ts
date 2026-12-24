@@ -151,6 +151,7 @@ export async function listCustomerRecords(userId: string): Promise<CustomerRecor
 export interface CustomerOrderRow {
   readonly id: string;
   readonly reference: string;
+  readonly businessId: string;
   readonly businessName: string;
   readonly businessSlug: string;
   readonly venueName: string | null;
@@ -209,6 +210,7 @@ export async function listCustomerOrders(userId: string): Promise<CustomerOrderR
     return {
       id: row.id,
       reference: row.reference,
+      businessId: row.business_id,
       businessName: record?.businessName ?? '',
       businessSlug: record?.businessSlug ?? '',
       venueName: row.venues?.name ?? null,
