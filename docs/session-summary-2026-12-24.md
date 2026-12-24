@@ -1,4 +1,4 @@
-# Session summary - 2026-12-24 (email delivery + password reset + onboarding readiness)
+﻿# Session summary - 2026-12-24 (email delivery + password reset + onboarding readiness)
 
 Short version of everything in this session, so the chat does not have to be scrolled.
 
@@ -95,3 +95,23 @@ prerequisites are environmental, not code:
    `https://order.vhm.ng/api/webhooks/paystack` (already in Vercel per the last note,
    test mode).
 3. A browser test of the whole flow (next step).
+
+## Plate of the day: list view is now text-only and the DEFAULT (commit 7f0ef9b)
+
+Client decision, same day: many restaurants and bars never upload dish photos.
+
+- **Before**: the default was `grid`; every layout showed a photo, and a dish without
+  one showed a single-letter monogram tile. Menu without photos looked broken-ish.
+- **Now**: `list` is the default layout and has **no photo at all** - name and price on
+  the same line (price right-aligned, tabular), then tags and description underneath.
+  Reads like the printed menu.
+- `grid` (two-column photo tiles) and `gallery` (large 4:3 photo cards) are unchanged
+  and still photo-forward; a dish's own photo, if present, is still shown in the dish
+  detail sheet.
+- Places changed: `lib/branding.ts` (default + labels), `customer-order.tsx` (DishRow),
+  `venue-view.tsx` (VenueDish), `branding-editor.tsx` (preview), `customer-menu.ts`
+  (layout type), `branding.test.ts` (asserts list default).
+- Verified in the browser on zema's bar QR menu: **list = 0 images across 12 rows**;
+  grid = 11 images, gallery = 11 images; `/zema`, `/zema/v/bar` and `/` all 200.
+- Note: existing businesses keep whatever layout they stored (zema has "grid" saved),
+  so only a business that has not chosen a layout falls back to the new list default.
