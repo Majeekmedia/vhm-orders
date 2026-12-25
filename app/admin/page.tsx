@@ -26,6 +26,7 @@ import { getPlatformActor, getSignedInUser } from '@/lib/auth';
 import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 import { BusinessStatusControl } from './business-status';
+import { DeleteBusinessControl } from './delete-business';
 import { SignupRequestControls } from './signup-request-controls';
 import { AdminShell, ADMIN_HEADER_LINK, ADMIN_PRIMARY_LINK } from './admin-shell';
 import {
@@ -266,10 +267,16 @@ export default async function PlatformConsolePage() {
                     Created {shortDate(business.created_at)}
                   </p>
 
-                  <div style={{ marginTop: '0.125rem' }}>
+                  <div style={{ marginTop: '0.125rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
                     <BusinessStatusControl
                       businessId={business.id}
                       businessName={business.name}
+                      status={business.status}
+                    />
+                    <DeleteBusinessControl
+                      businessId={business.id}
+                      businessName={business.name}
+                      slug={business.slug}
                       status={business.status}
                     />
                   </div>

@@ -25,6 +25,7 @@
 
 import { useActionState, useState } from 'react';
 import {
+  deleteInvitationAction,
   inviteStaffAction,
   revokeInvitationAction,
   setMemberPermissionsAction,
@@ -32,6 +33,7 @@ import {
   setMemberVenuesAction,
 } from './actions';
 import { initialStaffState } from './state';
+import { DELETE_CONFIRM_WORD, isDeleteConfirmed } from '@/lib/destructive';
 import { PERMISSION_GROUPS } from '@/lib/roles';
 import type { Permission } from '@/lib/permissions';
 
@@ -661,6 +663,12 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
 
 function InvitationRow({ invitation }: { invitation: InvitationView }) {
   const [state, action, pending] = useActionState(revokeInvitationAction, initialStaffState);
+  const [deleteState, deleteAction, deleting] = useActionState(
+    deleteInvitationAction,
+    initialStaffState,
+  );
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [typed, setTyped] = useState('');
 
   const label = invitation.isExpired
     ? 'Expired'
@@ -679,72 +687,196 @@ function InvitationRow({ invitation }: { invitation: InvitationView }) {
           ? { background: 'var(--color-danger-bg)', border: 'var(--color-danger-border)', color: 'var(--color-danger)' }
           : { background: 'var(--color-warning-bg)', border: 'var(--color-warning-border)', color: 'var(--color-warning)' };
 
+  // Only an outstanding, unexpired invitation can be revoked. The Delete control is
+  // shown for every row that is not accepted: deleting a mistyped or revoked entry is
+  // the whole point, and an accepted one is history (see the action).
+  const canRevoke = invitation.status === 'pending' && !invitation.isExpired;
+  const canDelete = invitation.status !== 'accepted';
+
   return (
     <li
       style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '1rem',
+        display: 'grid',
+        gap: '0.5rem',
         padding: '0.75rem 1rem',
         borderTop: '1px solid var(--color-border)',
-        flexWrap: 'wrap',
       }}
     >
-      <div style={{ minWidth: 0 }}>
-        <p style={{ margin: 0, fontSize: '0.9375rem' }}>
-          {invitation.displayName === '' ? invitation.email : invitation.displayName}
-          <span
-            style={{
-              marginLeft: '0.5rem',
-              padding: '0.0625rem 0.375rem',
-              fontSize: '0.6875rem',
-              fontWeight: 600,
-              borderRadius: 4,
-              border: `1px solid ${tone.border}`,
-              background: tone.background,
-              color: tone.color,
-            }}
-          >
-            {label}
-          </span>
-        </p>
-        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
-          {invitation.email} · {invitation.roleName} · expires {formatDate(invitation.expiresAt)}
-        </p>
-        {state.message !== null && (
-          <p
-            role="status"
-            style={{
-              margin: '0.25rem 0 0',
-              fontSize: '0.75rem',
-              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
-            }}
-          >
-            {state.message}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: '0.9375rem' }}>
+            {invitation.displayName === '' ? invitation.email : invitation.displayName}
+            <span
+              style={{
+                marginLeft: '0.5rem',
+                padding: '0.0625rem 0.375rem',
+                fontSize: '0.6875rem',
+                fontWeight: 600,
+                borderRadius: 4,
+                border: `1px solid ${tone.border}`,
+                background: tone.background,
+                color: tone.color,
+              }}
+            >
+              {label}
+            </span>
           </p>
-        )}
+          <p style={{ margin: '0.0625rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
+            {invitation.email} · {invitation.roleName} · expires {formatDate(invitation.expiresAt)}
+          </p>
+          {state.message !== null && (
+            <p
+              role="status"
+              style={{
+                margin: '0.25rem 0 0',
+                fontSize: '0.75rem',
+                color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
+              }}
+            >
+              {state.message}
+            </p>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>
+          {canRevoke && (
+            <form action={action}>
+              <input type="hidden" name="invitationId" value={invitation.id} />
+              <button
+                type="submit"
+                disabled={pending}
+                style={{
+                  padding: '0.25rem 0.5rem',
+                  background: '#fff',
+                  border: '1px solid var(--color-border-strong)',
+                  borderRadius: 5,
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  cursor: pending ? 'not-allowed' : 'pointer',
+                  color: 'var(--color-danger)',
+                }}
+              >
+                {pending ? 'Revoking…' : 'Revoke'}
+              </button>
+            </form>
+          )}
+          {canDelete && !confirmOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setTyped('');
+                setConfirmOpen(true);
+              }}
+              aria-expanded={confirmOpen}
+              style={{
+                padding: '0.25rem 0.5rem',
+                background: '#fff',
+                border: '1px solid var(--color-border-strong)',
+                borderRadius: 5,
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                color: 'var(--color-danger)',
+              }}
+            >
+              Delete
+            </button>
+          )}
+        </div>
       </div>
 
-      {invitation.status === 'pending' && !invitation.isExpired && (
-        <form action={action}>
+      {confirmOpen && canDelete && (
+        <form
+          action={deleteAction}
+          aria-label={`Confirm deleting the invitation for ${invitation.email}`}
+          style={{
+            display: 'grid',
+            gap: '0.5rem',
+            padding: '0.75rem',
+            border: '1px solid var(--color-danger-border)',
+            borderRadius: 8,
+            background: 'var(--color-danger-bg)',
+            maxWidth: '28rem',
+          }}
+        >
           <input type="hidden" name="invitationId" value={invitation.id} />
-          <button
-            type="submit"
-            disabled={pending}
-            style={{
-              padding: '0.25rem 0.5rem',
-              background: '#fff',
-              border: '1px solid var(--color-border-strong)',
-              borderRadius: 5,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              cursor: pending ? 'not-allowed' : 'pointer',
-              color: 'var(--color-danger)',
-            }}
+          <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text)', lineHeight: 1.45 }}>
+            Delete the invitation for <strong>{invitation.email}</strong>? It is removed from the
+            list permanently. This cannot be undone.
+            {invitation.status === 'pending' &&
+              ' Its link stops working immediately — if you only want to cancel it, Revoke keeps the record.'}
+          </p>
+          <label
+            htmlFor={`confirm-delete-${invitation.id}`}
+            style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text)' }}
           >
-            {pending ? 'Revoking…' : 'Revoke'}
-          </button>
+            Type {DELETE_CONFIRM_WORD} to confirm
+          </label>
+          <input
+            id={`confirm-delete-${invitation.id}`}
+            name="confirmDelete"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-invalid={deleteState.fieldErrors['confirmDelete'] !== undefined ? true : undefined}
+            style={inputStyle(deleteState.fieldErrors['confirmDelete'] !== undefined)}
+          />
+          <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>
+            <button
+              type="submit"
+              disabled={deleting || !isDeleteConfirmed(typed)}
+              style={{
+                padding: '0.375rem 0.625rem',
+                background: deleting || !isDeleteConfirmed(typed) ? '#e5c4c0' : 'var(--color-danger)',
+                border: '1px solid var(--color-danger)',
+                borderRadius: 5,
+                color: '#fff',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                cursor: deleting || !isDeleteConfirmed(typed) ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {deleting ? 'Deleting…' : 'Delete invitation'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(false)}
+              style={{
+                padding: '0.375rem 0.625rem',
+                background: '#fff',
+                border: '1px solid var(--color-border-strong)',
+                borderRadius: 5,
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: 'var(--color-text)',
+                cursor: 'pointer',
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+          {deleteState.message !== null && (
+            <p
+              role="status"
+              style={{
+                margin: 0,
+                fontSize: '0.75rem',
+                color: deleteState.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
+              }}
+            >
+              {deleteState.message}
+            </p>
+          )}
         </form>
       )}
     </li>

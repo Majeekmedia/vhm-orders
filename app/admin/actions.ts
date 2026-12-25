@@ -26,6 +26,7 @@ import { provisionBusiness } from '@/lib/provision-business';
 import { suggestSlug } from '@/lib/slug';
 import { checkSignupDecidable, validateRejectionReason } from '@/lib/signup';
 import { notifySignupApproved, notifySignupRejected } from '@/lib/email-notify';
+import { DELETE_CONFIRM_WORD, isDeleteConfirmed } from '@/lib/destructive';
 import {
   isAllowedStatusTransition,
   statusTransitionAction,
@@ -503,4 +504,149 @@ export async function rejectSignupAction(
 
   revalidatePath('/admin');
   return { status: 'ok', message: `${request.business_name} rejected. The applicant has been queued a notice.` };
+}
+
+/* ============================================================================
+ * Delete a business and everything it owns (client request 2026-12-25)
+ * ============================================================================
+ *
+ * ## What "delete" means here
+ *
+ * Deleting the `businesses` row cascades to every tenant-owned table: venues,
+ * service points, menu, orders, payments, wallets, ledger entries, payouts,
+ * staff memberships, invitations, checklists, tasks, push subscriptions and
+ * short links. That is the whole point - "delete a business and all its data".
+ *
+ * Three things are deliberately NOT deleted, and the confirm dialog says so:
+ *
+ *   - **Staff / owner sign-in accounts** (`auth.users`). The same person may be an
+ *     admin, a customer, or a member of another business; deleting identities from
+ *     here would be a privilege mistake. After the delete, their membership is gone
+ *     and `/console` explains "no business linked".
+ *   - **The platform's audit log.** FR-062: the record of what was done survives the
+ *     tenant. Its `business_id` link becomes null (the FK's `on delete set null`),
+ *     which our migration makes reachable despite the append-only trigger.
+ *   - **Paystack customers / transfers** already sent. Nothing can recall a transfer.
+ *
+ * ## Refused when money is in flight
+ *
+ * A payout in `requested`, `approved` or `processing` may still move money. Deleting
+ * the business would erase the payout row while a transfer is on its way, so the
+ * action refuses until that payout is resolved on the Payouts screen.
+ *
+ * ## Why the audit row is written FIRST
+ *
+ * The audit row is inserted before the delete, with `business_id` set. The cascade
+ * then clears that link (leaving the row), so a successful delete is always backed
+ * by a surviving record of who deleted what, with the row counts that were erased.
+ * If the audit write fails, the delete is refused - no audit, no erasure.
+ */
+
+export async function deleteBusinessAction(
+  _previous: AdminActionState,
+  formData: FormData,
+): Promise<AdminActionState> {
+  const guard = await platformGuard();
+  if (!guard.ok) return guard.state;
+
+  const businessId = String(formData.get('businessId') ?? '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(businessId)) {
+    return { status: 'error', message: 'Unknown business.' };
+  }
+
+  if (!isDeleteConfirmed(String(formData.get('confirmDelete') ?? ''))) {
+    return {
+      status: 'error',
+      message: `Type ${DELETE_CONFIRM_WORD} to confirm deleting the business.`,
+    };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: business } = await supabase
+    .from('businesses')
+    .select('id, name, slug, status')
+    .eq('id', businessId)
+    .maybeSingle<{ id: string; name: string; slug: string; status: BusinessStatus }>();
+
+  if (!business) return { status: 'error', message: 'That business does not exist.' };
+
+  // A payout that may still be moving money blocks the delete.
+  const { data: openPayouts, error: payoutsError } = await supabase
+    .from('payouts')
+    .select('id, status')
+    .eq('business_id', business.id)
+    .in('status', ['requested', 'approved', 'processing']);
+
+  if (payoutsError) {
+    console.error('[admin] payout check before delete failed', { code: payoutsError.code });
+    return {
+      status: 'error',
+      message: 'Could not check for open payouts. Nothing was deleted - please try again.',
+    };
+  }
+  if ((openPayouts ?? []).length > 0) {
+    return {
+      status: 'error',
+      message:
+        `${business.name} has an open payout (${(openPayouts ?? [])
+          .map((row) => String(row.status))
+          .join(', ')}). Resolve it on the Payouts screen before deleting the business.`,
+    };
+  }
+
+  // Capture what is about to be erased, for the audit record and the outcome message.
+  const [ordersRes, itemsRes, membersRes, venuesRes] = await Promise.all([
+    supabase.from('orders').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
+    supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
+    supabase.from('business_members').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
+    supabase.from('venues').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
+  ]);
+
+  const erased = {
+    status: business.status,
+    slug: business.slug,
+    orders: ordersRes.count ?? 0,
+    menuItems: itemsRes.count ?? 0,
+    members: membersRes.count ?? 0,
+    venues: venuesRes.count ?? 0,
+  };
+
+  // Audit first: no audit row means no delete. The FK unlink from the cascade leaves
+  // this row in place with business_id = null.
+  const { error: auditError } = await supabase.from('audit_log').insert({
+    actor_id: guard.actorId,
+    business_id: business.id,
+    action: 'business.delete',
+    entity: 'business',
+    entity_id: business.id,
+    before: { name: business.name, ...erased },
+    after: null,
+  });
+  if (auditError) {
+    console.error('[admin] audit write before delete failed', { code: auditError.code });
+    return {
+      status: 'error',
+      message: 'Could not record the deletion in the audit log. Nothing was deleted - please try again.',
+    };
+  }
+
+  const { error: deleteError } = await supabase
+    .from('businesses')
+    .delete()
+    .eq('id', business.id);
+
+  if (deleteError) {
+    console.error('[admin] business delete failed', { code: deleteError.code });
+    return {
+      status: 'error',
+      message: 'Could not delete the business. Its data is intact - please try again.',
+    };
+  }
+
+  revalidatePath('/admin');
+  return {
+    status: 'ok',
+    message: `${business.name} deleted with all of its data. Staff sign-in accounts were kept.`,
+  };
 }

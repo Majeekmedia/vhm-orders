@@ -37,9 +37,10 @@ import {
   INVITATION_TTL_DAYS,
 } from '@/lib/invitations';
 import { notifyInvitation } from '@/lib/email-notify';
+import { DELETE_CONFIRM_WORD, isDeleteConfirmed } from '@/lib/destructive';
 
 export interface StaffActionState {
-  readonly status: 'idle' | 'invited' | 'revoked' | 'error';
+  readonly status: 'idle' | 'invited' | 'revoked' | 'ok' | 'error';
   readonly message: string | null;
   readonly fieldErrors: Readonly<Record<string, string>>;
   /**
@@ -313,6 +314,111 @@ export async function revokeInvitationAction(
   return {
     status: 'revoked',
     message: 'Invitation revoked. The link no longer works.',
+    fieldErrors: {},
+    invitationLink: null,
+  };
+}
+
+/**
+ * Delete an invitation row (client request 2026-12-25).
+ *
+ * Revoking keeps the row on the list so the history is visible - but a mistyped
+ * address (`...@gmail.con`) is not history worth keeping, and it was left sitting in
+ * the list with no way to remove it. This removes the row itself.
+ *
+ * ## What deletion is NOT
+ *
+ * Deleting an invitation does not remove a member. An accepted invitation has already
+ * produced a membership row (and an `auth.users` account); the invitation is the record
+ * of how they joined. Deleting *that* row would falsify the history, so an accepted
+ * invitation is refused here - disable or remove the member instead.
+ *
+ * ## The second confirmation
+ *
+ * The UI asks the person to type the confirm word before the button submits, and this
+ * action checks it again: a server action is a public endpoint, and the client-side
+ * dialog is presentation, not authority.
+ */
+export async function deleteInvitationAction(
+  _previous: StaffActionState,
+  formData: FormData,
+): Promise<StaffActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const invitationId = String(formData.get('invitationId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(invitationId)) {
+    return {
+      status: 'error',
+      message: 'Unknown invitation.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  if (!isDeleteConfirmed(String(formData.get('confirmDelete') ?? ''))) {
+    return {
+      status: 'error',
+      message: `Type ${DELETE_CONFIRM_WORD} to confirm deleting the invitation.`,
+      fieldErrors: { confirmDelete: `Type ${DELETE_CONFIRM_WORD} to confirm.` },
+      invitationLink: null,
+    };
+  }
+
+  const supabase = getServiceClient();
+
+  // Scoped to this business: an id from another tenant matches nothing.
+  const { data: invitation } = await supabase
+    .from('invitations')
+    .select('id, email, status')
+    .eq('id', invitationId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; email: string; status: string }>();
+
+  if (!invitation) {
+    return {
+      status: 'error',
+      message: 'That invitation does not exist.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  /*
+   * An accepted invitation is the provenance of a real membership. Removing it would
+   * lose who was invited, by whom, and when - and would not remove the account. Refuse
+   * with an explanation that points at the right control.
+   */
+  if (invitation.status === 'accepted') {
+    return {
+      status: 'error',
+      message:
+        'That invitation was accepted, so it is kept as the record of how that person joined. Disable or remove the member instead.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  const { error } = await supabase
+    .from('invitations')
+    .delete()
+    .eq('id', invitation.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[staff] invitation delete failed', { code: error.code });
+    return {
+      status: 'error',
+      message: 'Could not delete the invitation. Please try again.',
+      fieldErrors: {},
+      invitationLink: null,
+    };
+  }
+
+  revalidatePath('/console/staff');
+  return {
+    status: 'ok',
+    message: `Invitation for ${invitation.email} deleted.`,
     fieldErrors: {},
     invitationLink: null,
   };
