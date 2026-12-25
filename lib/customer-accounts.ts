@@ -385,6 +385,10 @@ export async function claimOrderForCustomer(args: {
   readonly userId: string;
   readonly email: string;
   readonly statusToken: string;
+  /** The name given at signup (falls back to the order's or email if absent). */
+  readonly signupName?: string | undefined;
+  /** The phone given at signup (falls back to the order's if absent). */
+  readonly signupPhone?: string | undefined;
 }): Promise<{ readonly claimed: boolean; readonly reference?: string }> {
   const supabase = getServiceClient();
   const token = args.statusToken.trim();
@@ -420,8 +424,11 @@ export async function claimOrderForCustomer(args: {
   const record = await upsertCustomerForBusiness({
     userId: args.userId,
     businessId: order.business_id,
-    name: order.customer_name || args.email,
-    phone: order.customer_phone ?? '',
+    // Prefer the details the person just gave at signup - the guest order may have no
+    // name or phone at all, and overwriting the account with its email would blank
+    // the name the customer can see on their own dashboard.
+    name: args.signupName?.trim() || order.customer_name || args.email,
+    phone: args.signupPhone?.trim() || order.customer_phone || '',
     email: args.email,
   });
   if (!record) return { claimed: false };

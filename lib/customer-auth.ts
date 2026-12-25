@@ -121,3 +121,21 @@ export function verificationStatus(emailVerified: boolean): VerificationStatus {
 /** The notice text shown on the dashboard while unverified. */
 export const UNVERIFIED_NOTICE =
   'Your email is not verified yet. Verify it so receipts and account recovery reach the right address.';
+
+/**
+ * The first non-empty value, or a dash.
+ *
+ * A `customers` row may store `''` (an empty-string column) rather than `null` when a
+ * guest order carried no phone. A `?? fallback` check treats `''` as present and shows
+ * a blank field, hiding the signup phone behind it - which is exactly the bug found in
+ * the AC-3 browser test. Explicit blank handling lives here once.
+ */
+export function firstNonEmpty(
+  ...values: readonly (string | null | undefined)[]
+): string | null {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim() !== '') return value;
+  }
+  return null;
+}
+

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getSignedInUser } from '@/lib/auth';
-import { verificationStatus, UNVERIFIED_NOTICE } from '@/lib/customer-auth';
+import { verificationStatus, UNVERIFIED_NOTICE, firstNonEmpty } from '@/lib/customer-auth';
 import { formatNaira } from '@/lib/money';
 import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
 import { Badge, Banner, Card, Panel } from '@/components/ui';
@@ -31,7 +31,7 @@ export default async function AccountDetailsPage() {
     spentByBusiness.set(order.businessId ?? order.businessName, (spentByBusiness.get(order.businessId ?? order.businessName) ?? 0) + order.totalKobo);
   }
 
-  const displayName = records[0]?.name ?? user.name;
+  const displayName = firstNonEmpty(records[0]?.name, user.name);
 
   return (
     <AccountShell
@@ -61,7 +61,10 @@ export default async function AccountDetailsPage() {
         >
           <DetailItem label="Name">{displayName ?? '\u2014'}</DetailItem>
           <DetailItem label="Phone">
-            {records.find((r) => r.phone !== null)?.phone ?? user.phone ?? '\u2014'}
+            {firstNonEmpty(
+              ...records.map((r) => r.phone),
+              user.phone,
+            ) ?? '\u2014'}
           </DetailItem>
           <DetailItem label="Email">{user.email ?? '\u2014'}</DetailItem>
           <DetailItem label="Email status">

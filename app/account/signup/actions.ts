@@ -115,6 +115,8 @@ export async function customerSignUpAction(
       userId: created.user.id,
       email,
       statusToken: orderToken,
+      signupName: name,
+      signupPhone: phone,
     });
     if (claim.claimed) claimedReference = claim.reference ?? null;
   }

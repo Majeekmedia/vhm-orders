@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { getSignedInUser } from '@/lib/auth';
 import { formatNaira } from '@/lib/money';
 import { presentFulfilment } from '@/lib/order-status';
-import { verificationStatus, UNVERIFIED_NOTICE } from '@/lib/customer-auth';
+import { verificationStatus, UNVERIFIED_NOTICE, firstNonEmpty } from '@/lib/customer-auth';
 import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
 import { Banner, Badge, Card, Panel } from '@/components/ui';
 import { AccountShell } from './account-shell';
@@ -185,7 +185,10 @@ export default async function AccountPage() {
           >
             <DetailItem label="Name">{user.name ?? records[0]?.name ?? '\u2014'}</DetailItem>
             <DetailItem label="Phone">
-              {records.find((r) => r.phone !== null)?.phone ?? user.phone ?? '\u2014'}
+              {firstNonEmpty(
+                ...records.map((r) => r.phone),
+                user.phone,
+              ) ?? '\u2014'}
             </DetailItem>
             <DetailItem label="Email">{user.email ?? '\u2014'}</DetailItem>
           </dl>

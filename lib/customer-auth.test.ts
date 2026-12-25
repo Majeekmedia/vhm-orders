@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CUSTOMER_SIGNIN_ERROR,
   UNVERIFIED_NOTICE,
+  firstNonEmpty,
   isPlausibleEmail,
   normaliseName,
   normalisePhone,
@@ -73,5 +74,24 @@ describe('isPlausibleEmail', () => {
     expect(isPlausibleEmail('name@example.com')).toBe(true);
     expect(isPlausibleEmail('no-at-sign')).toBe(false);
     expect(isPlausibleEmail('a@b')).toBe(false);
+  });
+});
+
+describe('firstNonEmpty (the blank-phone bug found in the AC-3 browser test)', () => {
+  it('skips null, undefined, empty and whitespace-only values', () => {
+    expect(firstNonEmpty(null, undefined, '', '  ', '08012345678')).toBe('08012345678');
+  });
+
+  it('returns the first real value (the signup phone wins over a blank row)', () => {
+    expect(firstNonEmpty('', null, '08012345678', '08099999999')).toBe('08012345678');
+  });
+
+  it('returns null when nothing is usable, so the caller can show a dash', () => {
+    expect(firstNonEmpty(null, undefined, '', '   ')).toBeNull();
+  });
+
+  it('the display name falls back from a blank business record to the signup name', () => {
+    expect(firstNonEmpty('', 'Third Customer') ?? '\u2014').toBe('Third Customer');
+    expect(firstNonEmpty('', null) ?? '\u2014').toBe('\u2014');
   });
 });
