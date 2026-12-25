@@ -211,6 +211,9 @@ export default async function TakeOrderPage() {
 
 const pageStyle: React.CSSProperties = {
   display: 'grid',
+  /* An explicit minmax(0, 1fr) column stops the grid sizing to the widest child
+   * (the 22rem table select) and pushing the page wider than a 360px phone. */
+  gridTemplateColumns: 'minmax(0, 1fr)',
   gap: 'var(--space-4)',
 };
 

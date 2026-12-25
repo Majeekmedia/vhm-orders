@@ -21,6 +21,8 @@ export interface CustomerRecord {
   readonly name: string;
   readonly phone: string | null;
   readonly email: string | null;
+  /** When this per-business customer record was first created (the "since" date). */
+  readonly createdAt: string | null;
 }
 
 /**
@@ -87,6 +89,7 @@ export async function upsertCustomerForBusiness(args: {
       name: updated.name,
       phone: updated.phone,
       email: updated.email,
+      createdAt: null,
     };
   }
 
@@ -110,6 +113,7 @@ export async function upsertCustomerForBusiness(args: {
     name: created.name,
     phone: created.phone,
     email: created.email,
+    createdAt: null,
   };
 }
 
@@ -118,7 +122,7 @@ export async function listCustomerRecords(userId: string): Promise<CustomerRecor
   const supabase = getServiceClient();
   const { data, error } = await supabase
     .from('customers')
-    .select('id, business_id, name, phone, email, businesses ( name, slug )')
+    .select('id, business_id, name, phone, email, created_at, businesses ( name, slug )')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .returns<
@@ -128,6 +132,7 @@ export async function listCustomerRecords(userId: string): Promise<CustomerRecor
         name: string;
         phone: string | null;
         email: string | null;
+        created_at: string;
         businesses: { name: string; slug: string } | null;
       }[]
     >();
@@ -145,6 +150,7 @@ export async function listCustomerRecords(userId: string): Promise<CustomerRecor
     name: row.name,
     phone: row.phone,
     email: row.email,
+    createdAt: row.created_at ?? null,
   }));
 }
 

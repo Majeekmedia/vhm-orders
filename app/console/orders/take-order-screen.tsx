@@ -265,7 +265,7 @@ export function TakeOrder({
       )}
 
       {/* Table first: the order cannot be filed against the wrong one. */}
-      <div style={{ display: 'grid', gap: '0.375rem' }}>
+      <div style={{ display: 'grid', gap: '0.375rem', minWidth: 0 }}>
         <label htmlFor="servicePointId" style={labelStyle}>
           Table
         </label>
@@ -275,7 +275,7 @@ export function TakeOrder({
           form="take-order-form"
           value={servicePointId}
           onChange={(event) => setServicePointId(event.target.value)}
-          style={{ ...inputStyle, maxWidth: '22rem' }}
+          style={{ ...inputStyle, width: '100%', maxWidth: '22rem', minWidth: 0 }}
         >
           {points.map((point) => (
             <option key={point.id} value={point.id}>

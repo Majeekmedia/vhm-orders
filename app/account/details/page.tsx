@@ -100,7 +100,15 @@ export default async function AccountDetailsPage() {
           {records.map((record) => {
             const spent = spentByBusiness.get(record.businessId) ?? 0;
             return (
-              <Panel key={record.id} title={record.businessName} meta={`Since ${new Date().toLocaleDateString()}`}>
+              <Panel
+                key={record.id}
+                title={record.businessName}
+                meta={
+                  record.createdAt !== null
+                    ? `Customer since ${new Date(record.createdAt).toLocaleDateString()}`
+                    : 'Customer'
+                }
+              >
                 <div style={{ display: 'grid', gap: 'var(--space-2)', fontSize: 'var(--text-sm)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
                     <span style={{ color: 'var(--color-text-muted)' }}>Name kept</span>

@@ -210,6 +210,10 @@ export function AccountShell({
           margin: '0 auto',
           padding: 'var(--space-6) var(--space-5)',
           display: 'grid',
+          /* Explicit minmax(0, 1fr) track: an implicit `auto` column sizes to the widest
+           * child (a long email, a wide table) and pushes the page wider than a 360px
+           * phone. Constrained, children get `min-width: 0` and wrap instead. */
+          gridTemplateColumns: 'minmax(0, 1fr)',
           gap: 'var(--space-5)',
           alignContent: 'start',
         }}

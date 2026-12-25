@@ -175,6 +175,11 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
           maxWidth: 'var(--console-max-width)',
           margin: '0 auto',
           padding: 'var(--space-6) var(--space-5)',
+          display: 'grid',
+          /* Explicit minmax(0, 1fr): an implicit auto track sizes to the widest child
+           * and pushes the page wider than a 360px phone. */
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          alignContent: 'start',
         }}
       >
         {children}

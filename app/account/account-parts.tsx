@@ -130,7 +130,22 @@ export function DetailItem({
   return (
     <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
       <dt style={accountLabelStyle}>{label}</dt>
-      <dd style={{ margin: 0, fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)' }}>
+      <dd
+        style={{
+          margin: 0,
+          fontSize: 'var(--text-md)',
+          fontWeight: 'var(--weight-semibold)',
+          color: 'var(--color-text)',
+          /*
+           * A long unbroken value (an email address, a reference) must wrap inside its
+           * column. Without this it overflows the grid cell and paints behind the
+           * neighbouring card on a narrow screen - found on /account/details at 360px.
+           */
+          minWidth: 0,
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
+        }}
+      >
         {children}
       </dd>
     </div>
