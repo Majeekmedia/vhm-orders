@@ -170,7 +170,26 @@ export interface RoleValidation {
   readonly permissions: readonly Permission[];
 }
 
-const ROLE_NAME_MAX = 40;
+export const ROLE_NAME_MAX = 40;
+
+/**
+ * Validate just the name of a role.
+ *
+ * Extracted from `validateRole` so the invite form's "new role" path can check the
+ * name before it has a permission set chosen — one length rule, not two copies.
+ */
+export function validateRoleName(
+  input: string,
+): { readonly valid: boolean; readonly name: string; readonly error?: string } {
+  const name = input.trim();
+  if (name.length === 0) {
+    return { valid: false, name, error: 'A role name is required.' };
+  }
+  if (name.length > ROLE_NAME_MAX) {
+    return { valid: false, name, error: `Role name must be ${ROLE_NAME_MAX} characters or fewer.` };
+  }
+  return { valid: true, name };
+}
 
 /**
  * Validate a role before it is saved.
@@ -188,11 +207,9 @@ const ROLE_NAME_MAX = 40;
 export function validateRole(input: RoleInput): RoleValidation {
   const errors: Record<string, string> = {};
 
-  const name = input.name.trim();
-  if (name.length === 0) {
-    errors['name'] = 'A role name is required.';
-  } else if (name.length > ROLE_NAME_MAX) {
-    errors['name'] = `Role name must be ${ROLE_NAME_MAX} characters or fewer.`;
+  const nameCheck = validateRoleName(input.name);
+  if (!nameCheck.valid && nameCheck.error !== undefined) {
+    errors['name'] = nameCheck.error;
   }
 
   const permissions = filterValidPermissions(input.permissions);
@@ -203,7 +220,7 @@ export function validateRole(input: RoleInput): RoleValidation {
   return {
     valid: Object.keys(errors).length === 0,
     errors,
-    name,
+    name: nameCheck.name,
     permissions,
   };
 }
@@ -329,3 +346,73 @@ export function suggestCopyName(originalName: string, existingNames: readonly st
   // Unreachable in practice; still better than returning a duplicate that fails on save.
   return `${originalName} (copy ${Date.now().toString(36)})`;
 }
+
+// ── Assigning a role to a person (client decision 2026-12-25) ─────────────
+
+/**
+ * The sentinel role id the invite form sends when the role does not exist yet
+ * (client decision 2026-12-25: creating a role while inviting, e.g. "Bartender").
+ *
+ * Not a UUID, so it can never collide with a real role id and the server resolves it
+ * explicitly before anything is written. Lives here rather than in `lib/invitations.ts`
+ * because that module imports `node:crypto` and this value is used by the CLIENT form.
+ */
+export const NEW_ROLE_OPTION = '__new_role__';
+
+/** Whether the submitted role select means "create a new role first". */
+export function wantsNewRole(roleId: string): boolean {
+  return roleId === NEW_ROLE_OPTION;
+}
+
+/**
+ * Can this actor give `targetRole` to somebody — in an invitation or by moving an
+ * existing member onto it?
+ *
+ * The same escalation rule as designing a role: you cannot hand out what you do not
+ * hold. Without it, a Manager with `staff.manage` and `role.manage` could invite a
+ * fifth "Manager" (or reassign themselves to a role with `payout.request`) and gain a
+ * permission the owner never gave them — the exact escalation `checkRoleSave` blocks
+ * when *editing* roles. Assignment is a second door into the same room, so it needs
+ * the same lock.
+ *
+ * The owner bypasses it because they already hold everything. A role's permissions
+ * that the actor cannot grant are returned so the UI can say which one, rather than
+ * a generic refusal.
+ */
+export function permissionsActorCannotAssign(
+  actorPermissions: ReadonlySet<Permission>,
+  isOwner: boolean,
+  targetRolePermissions: readonly string[],
+): Permission[] {
+  return permissionsActorCannotGrant(
+    actorPermissions,
+    isOwner,
+    filterValidPermissions(targetRolePermissions),
+  );
+}
+
+/**
+ * What changing someone's role does to their per-person permission overrides.
+ *
+ * Overrides are stored as the *difference* from the role they were written against.
+ * After a role change the base is different, so keeping them would silently mean a
+ * new thing: "granted `payment.refund`" picked while they were a Waiter would survive
+ * a move to Bartender and stay a grant the owner never chose on the new base.
+ * Clearing them means the new role's permissions are exactly what the person gets,
+ * and the owner starts clean.
+ *
+ * Returned as a pure decision so the confirm text and the action cannot disagree
+ * about whether overrides were discarded.
+ */
+export interface RoleChangeEffect {
+  /** Overrides that will be deleted because the base role is changing. */
+  readonly clearOverrides: boolean;
+}
+
+export function roleChangeEffect(
+  currentRoleId: string,
+  nextRoleId: string,
+): RoleChangeEffect {
+  return { clearOverrides: currentRoleId !== nextRoleId };
+}
+

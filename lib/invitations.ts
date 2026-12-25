@@ -84,13 +84,19 @@ export interface InvitationValidation {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export interface InviteeValidation {
+  readonly valid: boolean;
+  readonly errors: Readonly<Record<string, string>>;
+  readonly email: string;
+}
+
 /**
- * Validate an invitation before anything is written.
+ * Validate the person being invited (email + display name), independent of the role.
  *
- * Returns every problem at once. A manager filling in a form should not discover
- * three issues one submission at a time.
+ * Split out from `validateInvitation` so the "new role" path applies exactly the same
+ * email and name rules — a second copy of them is how the two paths would diverge.
  */
-export function validateInvitation(input: InvitationInput): InvitationValidation {
+export function validateInvitee(input: { email: string; displayName: string }): InviteeValidation {
   const errors: Record<string, string> = {};
 
   const email = input.email.trim().toLowerCase();
@@ -111,11 +117,24 @@ export function validateInvitation(input: InvitationInput): InvitationValidation
     errors['displayName'] = 'Name must be 120 characters or fewer.';
   }
 
+  return { valid: Object.keys(errors).length === 0, errors, email };
+}
+
+/**
+ * Validate an invitation before anything is written.
+ *
+ * Returns every problem at once. A manager filling in a form should not discover
+ * three issues one submission at a time.
+ */
+export function validateInvitation(input: InvitationInput): InvitationValidation {
+  const invitee = validateInvitee(input);
+  const errors: Record<string, string> = { ...invitee.errors };
+
   if (!UUID_PATTERN.test(input.roleId)) {
     errors['roleId'] = 'Choose a role.';
   }
 
-  return { valid: Object.keys(errors).length === 0, errors, email };
+  return { valid: Object.keys(errors).length === 0, errors, email: invitee.email };
 }
 
 export type InvitationState = 'pending' | 'accepted' | 'revoked' | 'expired';

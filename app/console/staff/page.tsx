@@ -14,6 +14,8 @@ import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
 import { checkUsability } from '@/lib/invitations';
+import { filterValidPermissions } from '@/lib/permissions';
+import { permissionsActorCannotAssign } from '@/lib/roles';
 import {
   StaffManager,
   type InvitationView,
@@ -35,6 +37,7 @@ interface MemberRow {
   display_name: string;
   status: 'invited' | 'active' | 'disabled';
   is_owner: boolean;
+  role_id: string;
   roles: { name: string; role_permissions: { permission: string }[] } | null;
 }
 
@@ -71,7 +74,7 @@ export default async function StaffPage() {
   ] = await Promise.all([
     supabase
       .from('business_members')
-      .select('id, user_id, display_name, status, is_owner, roles ( name, role_permissions ( permission ) )')
+      .select('id, user_id, display_name, status, is_owner, role_id, roles ( name, role_permissions ( permission ) )')
       .eq('business_id', business.id)
       .order('is_owner', { ascending: false })
       .returns<MemberRow[]>(),
@@ -143,6 +146,7 @@ export default async function StaffPage() {
     userId: row.user_id,
     displayName: row.display_name,
     email: emailById.get(row.user_id) ?? '(unknown)',
+    roleId: row.role_id,
     roleName: row.roles?.name ?? '(no role)',
     rolePermissions: (row.roles?.role_permissions ?? []).map((p) => p.permission),
     permissionOverrides: overridesByUser.get(row.user_id) ?? [],
@@ -168,7 +172,16 @@ export default async function StaffPage() {
     id: row.id,
     name: row.name,
     permissionCount: row.role_permissions.length,
+    // Offered in the assign controls only when this actor could hand it over.
+    assignable:
+      permissionsActorCannotAssign(
+        actor.permissions,
+        actor.isOwner,
+        filterValidPermissions(row.role_permissions.map((p) => p.permission)),
+      ).length === 0,
   }));
+
+  const canManageRoles = allows(actor, 'role.manage');
 
   const venues: VenueOption[] = (venueRows ?? []).map((row) => ({ id: row.id, name: row.name }));
 
@@ -200,6 +213,7 @@ export default async function StaffPage() {
         roles={roles}
         venues={venues}
         currentUserId={actor.userId}
+        canManageRoles={canManageRoles}
       />
     </main>
   );

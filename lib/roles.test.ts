@@ -5,10 +5,13 @@ import {
   checkRoleDeletable,
   checkRoleSave,
   duplicatedGroupedPermissions,
+  permissionsActorCannotAssign,
   permissionsActorCannotGrant,
+  roleChangeEffect,
   suggestCopyName,
   ungroupedPermissions,
   validateRole,
+  validateRoleName,
 } from './roles';
 
 /**
@@ -287,5 +290,70 @@ describe('duplicating a role', () => {
     const existing = ['Kitchen', 'Kitchen (copy)'];
     const suggestion = suggestCopyName('Kitchen', existing);
     expect(existing).not.toContain(suggestion);
+  });
+});
+
+describe('assigning a role to a person — same escalation rule as designing one', () => {
+  const managerPermissions = new Set<Permission>([
+    'menu.read',
+    'order.accept',
+    'staff.manage',
+    'role.manage',
+  ]);
+
+  it('lets an owner assign any role, because they already hold everything', () => {
+    expect(
+      permissionsActorCannotAssign(new Set<Permission>(), true, ['business.manage', 'payout.request']),
+    ).toEqual([]);
+  });
+
+  it('refuses a non-owner assigning a role with permissions they do not hold', () => {
+    // A manager inviting someone as "Bar manager" with payout.request would be granting
+    // a permission the owner never gave the manager.
+    const refused = permissionsActorCannotAssign(managerPermissions, false, [
+      'menu.read',
+      'payout.request',
+    ]);
+    expect(refused).toEqual(['payout.request']);
+  });
+
+  it('allows assigning a role whose permissions the actor also holds', () => {
+    expect(
+      permissionsActorCannotAssign(managerPermissions, false, ['menu.read', 'order.accept']),
+    ).toEqual([]);
+  });
+
+  it('ignores unknown permission strings rather than treating them as ungrantable', () => {
+    expect(
+      permissionsActorCannotAssign(managerPermissions, false, ['menu.read', 'not.a.permission']),
+    ).toEqual([]);
+  });
+});
+
+describe('changing a member role effect', () => {
+  it('clears overrides when the role actually changes', () => {
+    expect(roleChangeEffect('role-waiter', 'role-bartender')).toEqual({ clearOverrides: true });
+  });
+
+  it('leaves overrides alone when the same role is saved again', () => {
+    expect(roleChangeEffect('role-waiter', 'role-waiter')).toEqual({ clearOverrides: false });
+  });
+});
+
+describe('role name validation on its own', () => {
+  it('accepts a trimmed name and returns it trimmed', () => {
+    expect(validateRoleName('  Bartender  ')).toEqual({ valid: true, name: 'Bartender' });
+  });
+
+  it('refuses an empty name', () => {
+    const result = validateRoleName('   ');
+    expect(result.valid).toBe(false);
+    expect(result.error).toBeTruthy();
+  });
+
+  it('refuses a name over the limit', () => {
+    const result = validateRoleName('x'.repeat(41));
+    expect(result.valid).toBe(false);
+    expect(result.error).toContain('40');
   });
 });

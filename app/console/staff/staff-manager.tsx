@@ -29,12 +29,13 @@ import {
   inviteStaffAction,
   revokeInvitationAction,
   setMemberPermissionsAction,
+  setMemberRoleAction,
   setMemberStatusAction,
   setMemberVenuesAction,
 } from './actions';
 import { initialStaffState } from './state';
 import { DELETE_CONFIRM_WORD, isDeleteConfirmed } from '@/lib/destructive';
-import { PERMISSION_GROUPS } from '@/lib/roles';
+import { NEW_ROLE_OPTION, PERMISSION_GROUPS, wantsNewRole } from '@/lib/roles';
 import type { Permission } from '@/lib/permissions';
 
 export interface MemberView {
@@ -42,6 +43,8 @@ export interface MemberView {
   readonly userId: string;
   readonly displayName: string;
   readonly email: string;
+  /** The member's assigned role id — needed by the role-change control. */
+  readonly roleId: string;
   readonly roleName: string;
   /** The role's base permissions (client decision 2026-12-24). */
   readonly rolePermissions: readonly string[];
@@ -72,6 +75,8 @@ export interface RoleOption {
   readonly id: string;
   readonly name: string;
   readonly permissionCount: number;
+  /** False when this actor holds a permission the role grants and so cannot assign it. */
+  readonly assignable: boolean;
 }
 
 export function StaffManager({
@@ -80,18 +85,21 @@ export function StaffManager({
   roles,
   venues,
   currentUserId,
+  canManageRoles,
 }: {
   members: readonly MemberView[];
   invitations: readonly InvitationView[];
   roles: readonly RoleOption[];
   venues: readonly VenueOption[];
   currentUserId: string;
+  /** Whether the invite form may create a new role on the spot (`role.manage`). */
+  canManageRoles: boolean;
 }) {
   const pending = invitations.filter((row) => row.status === 'pending' && !row.isExpired);
 
   return (
     <div style={{ display: 'grid', gap: '2rem' }}>
-      <InviteForm roles={roles} />
+      <InviteForm roles={roles} canManageRoles={canManageRoles} />
 
       <section>
         <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.125rem' }}>
@@ -117,6 +125,7 @@ export function StaffManager({
                   key={member.id}
                   member={member}
                   venues={venues}
+                  roles={roles}
                   isSelf={member.userId === currentUserId}
                 />
               ))}
@@ -155,9 +164,23 @@ export function StaffManager({
   );
 }
 
-function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
+function InviteForm({
+  roles,
+  canManageRoles,
+}: {
+  roles: readonly RoleOption[];
+  canManageRoles: boolean;
+}) {
   const [state, action, pending] = useActionState(inviteStaffAction, initialStaffState);
   const [copied, setCopied] = useState(false);
+  /*
+   * Which role the person is being invited as. `NEW_ROLE` means "they are a Bartender,
+   * and no such role exists yet" — the role is created from the chosen template and
+   * the invitation goes out on it in one step (client decision 2026-12-25).
+   */
+  const [roleChoice, setRoleChoice] = useState('');
+  const creatingRole = wantsNewRole(roleChoice);
+  const assignableRoles = roles.filter((role) => role.assignable);
 
   const hasErrors = Object.keys(state.fieldErrors).length > 0;
 
@@ -241,18 +264,33 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
               id="invite-role"
               name="roleId"
               required
-              defaultValue=""
+              value={roleChoice}
+              onChange={(event) => setRoleChoice(event.target.value)}
               aria-invalid={state.fieldErrors['roleId'] ? true : undefined}
               style={inputStyle(Boolean(state.fieldErrors['roleId']))}
             >
               <option value="" disabled>
                 Choose a role
               </option>
-              {roles.map((role) => (
+              {assignableRoles.map((role) => (
                 <option key={role.id} value={role.id}>
                   {role.name} ({role.permissionCount} permissions)
                 </option>
               ))}
+              {roles.some((role) => !role.assignable) && (
+                <optgroup label="Not available to you">
+                  {roles
+                    .filter((role) => !role.assignable)
+                    .map((role) => (
+                      <option key={role.id} value={role.id} disabled>
+                        {role.name} — has permissions you do not hold
+                      </option>
+                    ))}
+                </optgroup>
+              )}
+              {canManageRoles && (
+                <option value={NEW_ROLE_OPTION}>+ New role (e.g. Bartender)…</option>
+              )}
             </select>
             {state.fieldErrors['roleId'] !== undefined && (
               <p style={errorStyle}>{state.fieldErrors['roleId']}</p>
@@ -260,8 +298,70 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
           </div>
         </div>
 
+        {creatingRole && (
+          <div
+            style={{
+              display: 'grid',
+              gap: '0.75rem',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))',
+              padding: '0.75rem',
+              border: '1px solid var(--color-border)',
+              borderRadius: 8,
+              background: 'var(--color-bg)',
+            }}
+          >
+            <div style={{ display: 'grid', gap: '0.25rem' }}>
+              <label htmlFor="invite-new-role-name" style={labelStyle}>
+                New role name
+              </label>
+              <input
+                id="invite-new-role-name"
+                name="newRoleName"
+                required
+                placeholder="Bartender"
+                autoComplete="off"
+                aria-invalid={state.fieldErrors['newRoleName'] ? true : undefined}
+                style={inputStyle(Boolean(state.fieldErrors['newRoleName']))}
+              />
+              {state.fieldErrors['newRoleName'] !== undefined && (
+                <p style={errorStyle}>{state.fieldErrors['newRoleName']}</p>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gap: '0.25rem' }}>
+              <label htmlFor="invite-template-role" style={labelStyle}>
+                Start from
+              </label>
+              <select
+                id="invite-template-role"
+                name="templateRoleId"
+                required
+                defaultValue=""
+                aria-invalid={state.fieldErrors['templateRoleId'] ? true : undefined}
+                style={inputStyle(Boolean(state.fieldErrors['templateRoleId']))}
+              >
+                <option value="" disabled>
+                  Copy permissions from
+                </option>
+                {assignableRoles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name} ({role.permissionCount} permissions)
+                  </option>
+                ))}
+              </select>
+              {state.fieldErrors['templateRoleId'] !== undefined && (
+                <p style={errorStyle}>{state.fieldErrors['templateRoleId']}</p>
+              )}
+              <p style={{ margin: 0, fontSize: '0.6875rem', color: 'var(--color-text-subtle)' }}>
+                The new role copies these permissions; fine-tune them on Roles and permissions
+                afterwards.
+              </p>
+            </div>
+          </div>
+        )}
+
         <button type="submit" disabled={pending} style={primaryButtonStyle}>
-          {pending ? 'Creating…' : 'Create invitation'}
+          {pending ? 'Creating…' : creatingRole ? 'Create role and invite' : 'Create invitation'}
         </button>
       </form>
 
@@ -324,10 +424,12 @@ function InviteForm({ roles }: { roles: readonly RoleOption[] }) {
 function MemberRow({
   member,
   venues,
+  roles,
   isSelf,
 }: {
   member: MemberView;
   venues: readonly VenueOption[];
+  roles: readonly RoleOption[];
   isSelf: boolean;
 }) {
   const [state, action, pending] = useActionState(setMemberStatusAction, initialStaffState);
@@ -404,6 +506,7 @@ function MemberRow({
 
       <div style={{ display: 'grid', gap: '0.5rem', justifyItems: 'end' }}>
         <VenueAssignForm member={member} venues={venues} />
+        {!member.isOwner && <RoleAssignForm member={member} roles={roles} />}
         {!member.isOwner && <MemberPermissionsEditor member={member} />}
         <form action={action}>
           <input type="hidden" name="memberId" value={member.id} />
@@ -511,6 +614,113 @@ function VenueAssignForm({
             margin: 0,
             fontSize: '0.6875rem',
             color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
+          }}
+        >
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/**
+ * Change an existing member's role (client decision 2026-12-25).
+ *
+ * The role was fixed at invitation time before this. That left two dead ends: a role
+ * renamed to suit one person ("Bartender") could not be given to the next joiner
+ * without re-inviting, and a role could not be deleted while anyone held it because the
+ * delete message says "move them to another role first" and no control did.
+ *
+ * Only roles the actor could assign are offered; the rest are shown disabled with the
+ * reason so it is not a silent omission. Moving to a different role clears the person's
+ * per-person permission overrides (the confirm text says so) because overrides are a
+ * difference against the OLD base role.
+ */
+function RoleAssignForm({
+  member,
+  roles,
+}: {
+  member: MemberView;
+  roles: readonly RoleOption[];
+}) {
+  const [state, action, pending] = useActionState(setMemberRoleAction, initialStaffState);
+  const [selected, setSelected] = useState(member.roleId);
+  const changing = selected !== member.roleId;
+  const hasOverrides = member.permissionOverrides.length > 0;
+
+  const assignable = roles.filter((role) => role.assignable);
+  if (roles.length === 0) return null;
+
+  return (
+    <form action={action} style={{ display: 'grid', gap: '0.375rem', justifyItems: 'end' }}>
+      <input type="hidden" name="memberId" value={member.id} />
+      <div style={{ display: 'flex', gap: '0.375rem', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <label
+          htmlFor={`member-role-${member.id}`}
+          style={{ fontSize: '0.6875rem', color: 'var(--color-text-muted)' }}
+        >
+          Role
+        </label>
+        <select
+          id={`member-role-${member.id}`}
+          name="roleId"
+          value={selected}
+          onChange={(event) => setSelected(event.target.value)}
+          style={{
+            padding: '0.2rem 0.375rem',
+            border: '1px solid var(--color-border-strong)',
+            borderRadius: 5,
+            fontSize: '0.6875rem',
+            fontFamily: 'inherit',
+            background: '#fff',
+            maxWidth: '11rem',
+          }}
+        >
+          {assignable.map((role) => (
+            <option key={role.id} value={role.id}>
+              {role.name}
+            </option>
+          ))}
+          {roles
+            .filter((role) => !role.assignable)
+            .map((role) => (
+              <option key={role.id} value={role.id} disabled>
+                {role.name} (not assignable by you)
+              </option>
+            ))}
+        </select>
+        <button
+          type="submit"
+          disabled={pending || !changing}
+          style={{
+            padding: '0.2rem 0.5rem',
+            background: '#fff',
+            border: '1px solid var(--color-border-strong)',
+            borderRadius: 5,
+            fontSize: '0.6875rem',
+            fontWeight: 600,
+            cursor: pending || !changing ? 'not-allowed' : 'pointer',
+            opacity: pending || !changing ? 0.5 : 1,
+          }}
+        >
+          {pending ? '…' : 'Change role'}
+        </button>
+      </div>
+      {changing && hasOverrides && (
+        <p style={{ margin: 0, fontSize: '0.6875rem', color: 'var(--color-danger)', maxWidth: '22rem', textAlign: 'right' }}>
+          Changing role clears this person’s {member.permissionOverrides.length} per-person
+          permission change(s) — they will get exactly the new role’s permissions.
+        </p>
+      )}
+      {state.message !== null && (
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            fontSize: '0.6875rem',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
+            maxWidth: '22rem',
+            textAlign: 'right',
           }}
         >
           {state.message}

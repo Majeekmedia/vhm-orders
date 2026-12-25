@@ -10,7 +10,9 @@ import {
   hashInvitationToken,
   isWellFormedToken,
   validateInvitation,
+  validateInvitee,
 } from './invitations';
+import { NEW_ROLE_OPTION, wantsNewRole } from './roles';
 
 /**
  * Invitation tokens are bearer credentials: whoever holds one can join a business.
@@ -112,6 +114,33 @@ describe('invitation validation', () => {
   it('reports every problem at once', () => {
     const result = validateInvitation({ email: 'bad', displayName: '', roleId: 'nope' });
     expect(Object.keys(result.errors)).toHaveLength(3);
+  });
+});
+
+describe('invitee validation (shared with the new-role path)', () => {
+  it('accepts a valid email and name and normalises the email', () => {
+    const result = validateInvitee({ email: '  Ada@Example.COM ', displayName: 'Ada' });
+    expect(result.valid).toBe(true);
+    expect(result.email).toBe('ada@example.com');
+  });
+
+  it('reports the same email and name errors the full validator does', () => {
+    const split = validateInvitee({ email: 'bad', displayName: '  ' });
+    const full = validateInvitation({ email: 'bad', displayName: '  ', roleId: ROLE });
+    expect(split.errors).toEqual({ email: full.errors['email'], displayName: full.errors['displayName'] });
+    expect(split.valid).toBe(false);
+  });
+});
+
+describe('new-role sentinel', () => {
+  it('is recognised as the create-a-role choice', () => {
+    expect(wantsNewRole(NEW_ROLE_OPTION)).toBe(true);
+  });
+
+  it('is not a UUID, so it can never collide with a real role id', () => {
+    expect(NEW_ROLE_OPTION).not.toMatch(/^[0-9a-f-]{36}$/i);
+    expect(wantsNewRole(ROLE)).toBe(false);
+    expect(wantsNewRole('')).toBe(false);
   });
 });
 

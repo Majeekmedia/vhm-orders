@@ -28,6 +28,11 @@ import {
   suggestCopyName,
   validateRole,
 } from '@/lib/roles';
+import {
+  createRoleWithPermissions,
+  loadAllRoles,
+  writeRolePermissions,
+} from '@/lib/roles-server';
 
 export interface RoleActionState {
   readonly status: 'idle' | 'saved' | 'deleted' | 'error';
@@ -77,41 +82,6 @@ async function guard(): Promise<
   };
 }
 
-/** Every role in the business with its permissions, for the continuity check. */
-async function loadAllRoles(
-  businessId: string,
-): Promise<{ id: string; permissions: Permission[] }[]> {
-  const supabase = getServiceClient();
-  const { data } = await supabase
-    .from('roles')
-    .select('id, role_permissions ( permission )')
-    .eq('business_id', businessId)
-    .returns<{ id: string; role_permissions: { permission: string }[] }[]>();
-
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    permissions: filterValidPermissions(row.role_permissions.map((p) => p.permission)),
-  }));
-}
-
-/** Replace a role's permission set. Delete-then-insert: there is no merge semantic. */
-async function writePermissions(roleId: string, permissions: readonly Permission[]) {
-  const supabase = getServiceClient();
-
-  const { error: clearError } = await supabase
-    .from('role_permissions')
-    .delete()
-    .eq('role_id', roleId);
-
-  if (clearError) return clearError;
-
-  // A role with zero permissions is refused by validation, so this is never empty.
-  const { error: insertError } = await supabase
-    .from('role_permissions')
-    .insert(permissions.map((permission) => ({ role_id: roleId, permission })));
-
-  return insertError;
-}
 
 // ── Create ────────────────────────────────────────────────────────────────
 
@@ -168,30 +138,14 @@ export async function createRoleAction(
     };
   }
 
-  const { data: created, error: createError } = await supabase
-    .from('roles')
-    .insert({
-      business_id: context.businessId,
-      name: validation.name,
-      // Not a preset: this is the business's own role. The flag drives the "template"
-      // label in the UI, nothing else — presets are editable like any other role.
-      is_preset: false,
-    })
-    .select('id')
-    .single<{ id: string }>();
+  const created = await createRoleWithPermissions({
+    businessId: context.businessId,
+    name: validation.name,
+    permissions: validation.permissions,
+  });
 
-  if (createError || !created) {
-    console.error('[roles] create failed', { code: createError?.code });
-    return { status: 'error', message: 'Could not create the role. Please try again.', fieldErrors: {} };
-  }
-
-  const permError = await writePermissions(created.id, validation.permissions);
-  if (permError) {
-    // Roll back the role rather than leave a role with no permissions, which cannot do
-    // anything and would look like a save that half-worked.
-    await supabase.from('roles').delete().eq('id', created.id);
-    console.error('[roles] permission write failed', { code: permError.code });
-    return { status: 'error', message: 'Could not save the permissions. Nothing was created.', fieldErrors: {} };
+  if (!created.ok) {
+    return { status: 'error', message: created.message, fieldErrors: {} };
   }
 
   revalidatePath('/console/roles');
@@ -290,7 +244,7 @@ export async function updateRoleAction(
     return { status: 'error', message: 'Could not save the role. Please try again.', fieldErrors: {} };
   }
 
-  const permError = await writePermissions(roleId, validation.permissions);
+  const permError = await writeRolePermissions(roleId, validation.permissions);
   if (permError) {
     console.error('[roles] permission write failed', { code: permError.code });
     return {
@@ -353,22 +307,14 @@ export async function duplicateRoleAction(
   // A copy grants exactly what the source granted, so escalation cannot occur — the
   // actor could already have made this role. Continuity cannot break either: copying
   // adds a role and removes none.
-  const { data: created, error: createError } = await supabase
-    .from('roles')
-    .insert({ business_id: context.businessId, name: copyName, is_preset: false })
-    .select('id')
-    .single<{ id: string }>();
+  const created = await createRoleWithPermissions({
+    businessId: context.businessId,
+    name: copyName,
+    permissions,
+  });
 
-  if (createError || !created) {
-    console.error('[roles] duplicate failed', { code: createError?.code });
-    return { status: 'error', message: 'Could not copy the role. Please try again.', fieldErrors: {} };
-  }
-
-  const permError = await writePermissions(created.id, permissions);
-  if (permError) {
-    await supabase.from('roles').delete().eq('id', created.id);
-    console.error('[roles] duplicate permissions failed', { code: permError.code });
-    return { status: 'error', message: 'Could not copy the permissions. Nothing was created.', fieldErrors: {} };
+  if (!created.ok) {
+    return { status: 'error', message: created.message, fieldErrors: {} };
   }
 
   revalidatePath('/console/roles');
