@@ -40,6 +40,24 @@ tested `firstNonEmpty` helper in `lib/customer-auth.ts` used by both account pag
 Re-checked in the browser: details now show NAME Third Customer, PHONE 08077776666, and
 the per-business card shows the same. Tests added (4 for `firstNonEmpty`).
 
+## Small-screen overflow audit (360px) - PASS after fix
+
+Reported: on `/account/details` a long email escaped its card and crossed the status
+text. Audited every console, account and public page at 360px wide (a small phone).
+
+| Page | Before | After |
+|---|---|---|
+| `/account` | 382px wide (email widened the grid track) | 360px, 0 overflow |
+| `/account/details` | 382px wide (same) | 360px, 0 overflow |
+| `/console/orders/take` | 372px wide (22rem table select widened the grid) | 360px, 0 overflow |
+| All other console pages (19) | 360px, clean | 360px, clean |
+| `/account/orders`, `/account/orders/[id]`, `/account/guest-orders` | clean | clean |
+| Public pages (`/`, `/login`, `/signup`, `/forgot-password`, `/account/signin`, `/account/signup`) | clean | clean (landing's clipped marquee/blobs are inside overflow:hidden - not page overflow) |
+
+Fixes: `DetailItem` value now wraps (`overflowWrap:anywhere`, `minWidth:0`);
+account shell + console layout `<main>` use an explicit `minmax(0,1fr)` grid track so a
+wide child cannot push the page; take-order page track + table select can shrink.
+
 ## Go-live blockers still standing (unchanged)
 
 1. **Payments are in Paystack test mode** - the checkout shows "TEST" and the secret key
