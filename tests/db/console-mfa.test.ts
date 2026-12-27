@@ -66,6 +66,27 @@ function totp(secret: string): string {
   return String(code).padStart(6, '0');
 }
 
+/**
+ * Verify a code, retrying once across a TOTP window boundary.
+ *
+ * A code generated at :29 can expire before the request lands at :30, which would
+ * fail the suite for a reason that has nothing to do with the gate. Two attempts
+ * two seconds apart covers a boundary without hiding a real failure.
+ */
+async function verifyAcrossBoundary(
+  verify: (code: string) => Promise<{ error: { message: string } | null }>,
+  secret: string,
+) {
+  let lastError = await verify(totp(secret));
+  if (lastError.error) {
+    const secondsIntoWindow = Math.floor((Date.now() % 30_000) / 1000);
+    // Wait for the next window so the second code is definitely different.
+    await new Promise((resolve) => setTimeout(resolve, (31 - secondsIntoWindow) * 1000));
+    lastError = await verify(totp(secret));
+  }
+  return lastError;
+}
+
 async function waitForServer(): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     try {
@@ -207,7 +228,9 @@ describeIfConfigured('console two-factor gate and role-switch landing', () => {
     expect(html).toContain('Turn on two-factor');
   });
 
-  it('with a verified factor, an aal1 session is sent to the challenge (and cannot loop)', async () => {
+  it(
+    'with a verified factor, an aal1 session is sent to the challenge (and cannot loop)',
+    async () => {
     const member = await makeMember('factor', ['order.read.venue', 'menu.read', 'task.complete']);
 
     // Enrol a REAL verified factor for this member, exactly as the security page does.
@@ -219,12 +242,16 @@ describeIfConfigured('console two-factor gate and role-switch landing', () => {
     });
     expect(enrolError, enrolError?.message).toBeNull();
     const { data: challenge } = await client.auth.mfa.challenge({ factorId: enrolled!.id });
-    const { error: verifyError } = await client.auth.mfa.verify({
-      factorId: enrolled!.id,
-      challengeId: challenge!.id,
-      code: totp(enrolled!.totp.secret),
-    });
-    expect(verifyError, verifyError?.message).toBeNull();
+    const verifyError = await verifyAcrossBoundary(
+      (code) =>
+        client.auth.mfa.verify({
+          factorId: enrolled!.id,
+          challengeId: challenge!.id,
+          code,
+        }),
+      enrolled!.totp.secret,
+    );
+    expect(verifyError.error, verifyError.error?.message).toBeNull();
 
     // A FRESH password-only sign-in is aal1 with a verified factor -> gate applies.
     const fresh = createClient(url!, anonKey!, { auth: { persistSession: false } });
@@ -266,12 +293,16 @@ describeIfConfigured('console two-factor gate and role-switch landing', () => {
 
     // Complete the challenge: the new session is aal2 and /console/orders opens again.
     const { data: nextChallenge } = await fresh.auth.mfa.challenge({ factorId: enrolled!.id });
-    const { error: stepUpError } = await fresh.auth.mfa.verify({
-      factorId: enrolled!.id,
-      challengeId: nextChallenge!.id,
-      code: totp(enrolled!.totp.secret),
-    });
-    expect(stepUpError, stepUpError?.message).toBeNull();
+    const stepUpError = await verifyAcrossBoundary(
+      (code) =>
+        fresh.auth.mfa.verify({
+          factorId: enrolled!.id,
+          challengeId: nextChallenge!.id,
+          code,
+        }),
+      enrolled!.totp.secret,
+    );
+    expect(stepUpError.error, stepUpError.error?.message).toBeNull();
 
     const { data: session2 } = await fresh.auth.getSession();
     const aal2Cookie = sessionCookie(ref, session2.session as unknown as Record<string, unknown>);
@@ -280,7 +311,7 @@ describeIfConfigured('console two-factor gate and role-switch landing', () => {
       headers: { host: HOST, cookie: aal2Cookie },
     });
     expect(afterStepUp.status).toBe(200);
-  });
+  }, 120_000);
 
   it('a role with no console permission lands on an explanation, not a 404', async () => {
     // Exactly the shape a freshly-made role can have: a couple of permissions that

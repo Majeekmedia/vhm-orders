@@ -13,7 +13,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getBrowserClient } from '@/lib/supabase-browser';
+import { createBrowserClient } from '@supabase/ssr';
 
 export function ConsoleChallengeForm() {
   const router = useRouter();
@@ -23,11 +23,19 @@ export function ConsoleChallengeForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
 
+  /* The session is cookie-based, so the cookie-aware ssr client is required here. */
+  function client() {
+    return createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    );
+  }
+
   useEffect(() => {
     let cancelled = false;
 
     async function begin() {
-      const supabase = getBrowserClient();
+      const supabase = client();
       if (!supabase) {
         if (!cancelled) {
           setError('Two-factor is not available right now. Try again later.');
@@ -79,7 +87,7 @@ export function ConsoleChallengeForm() {
     setBusy(true);
     setError(null);
 
-    const supabase = getBrowserClient();
+    const supabase = client();
     if (!supabase) {
       setError('Two-factor is not available right now. Try again later.');
       setBusy(false);

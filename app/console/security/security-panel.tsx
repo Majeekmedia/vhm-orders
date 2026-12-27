@@ -15,7 +15,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getBrowserClient } from '@/lib/supabase-browser';
+import { createBrowserClient } from '@supabase/ssr';
 
 export interface FactorSummary {
   readonly id: string;
@@ -40,8 +40,16 @@ export function SecurityPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /*
+   * The session cookie is what the server reads, so this must be the cookie-aware
+   * @supabase/ssr client - NOT lib/supabase-browser's localStorage client, which would
+   * not see the signed-in session at all. Same pattern as app/admin/mfa.
+   */
   function client() {
-    return getBrowserClient();
+    return createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    );
   }
 
   async function startEnrolment() {
