@@ -29,7 +29,11 @@
 
 import { useActionState, useMemo, useState } from 'react';
 import { PERMISSION_GROUPS, type PermissionGroup } from '@/lib/roles';
-import type { Permission } from '@/lib/permissions';
+import {
+  permissionDescription,
+  permissionLabel,
+  type Permission,
+} from '@/lib/permissions';
 import {
   createRoleAction,
   deleteRoleAction,
@@ -440,6 +444,7 @@ function RoleForm({
                       <label
                         key={permission}
                         htmlFor={id}
+                        data-permission={permission}
                         style={{
                           display: 'flex',
                           gap: '0.5rem',
@@ -460,8 +465,8 @@ function RoleForm({
                           style={{ marginTop: 2 }}
                         />
                         <span>
-                          <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.75rem', color: 'var(--color-text)' }}>
-                            {permission}
+                          <span style={{ display: 'block', fontWeight: 600, color: 'var(--color-text)' }}>
+                            {permissionLabel(permission)}
                           </span>
                           <span style={{ display: 'block', color: 'var(--color-text-subtle)' }}>
                             {permissionDescription(permission)}
@@ -502,47 +507,6 @@ function RoleForm({
       )}
     </form>
   );
-}
-
-/** Descriptions are looked up from the catalogue via a prop-free import-free map. */
-const DESCRIPTION_BY_PERMISSION: Record<string, string> = {
-  'business.manage': 'Change business details, venues, and settings',
-  'business.branding.publish': 'Edit and publish the customer-facing theme',
-  'venue.manage': 'Create and edit venues',
-  'service_point.activate': 'Open and close tables, rooms and courts',
-  'menu.read': 'View the menu',
-  'menu.edit': 'Create and edit categories, items, variants and modifiers',
-  'order.read.venue': 'View orders for assigned venues only',
-  'order.read.all': 'View orders across every venue',
-  'order.accept': 'Accept a new order',
-  'order.reject': 'Reject a new or accepted order',
-  'order.prepare': 'Mark items as being prepared',
-  'order.ready': 'Mark items as ready',
-  'order.serve': 'Mark items as served',
-  'order.cancel': 'Cancel an accepted or preparing order',
-  'order.create.staff': 'Take an order on behalf of a guest',
-  'payment.refund': 'Issue a refund',
-  'wallet.view': 'See the business wallet balance and statement',
-  'payout.request': 'Request a payout to the business bank account',
-  'session.open': 'Open a service point for ordering',
-  'session.close': 'Close a service point session',
-  'booking.read': 'View court and room bookings',
-  'booking.manage': 'Create and cancel bookings',
-  'staff.manage': 'Invite, edit and deactivate staff',
-  'role.manage': 'Create and edit roles and their permissions',
-  'task.assign': 'Assign one-off tasks to staff',
-  'task.complete': 'Complete assigned tasks and checklists',
-  'checklist.manage': 'Create and edit shift checklists',
-  'stock.read': 'View stock levels',
-  'stock.adjust': 'Adjust stock levels manually',
-  'report.sales': 'View sales reports',
-  'report.staff': 'View staff activity reports',
-  'customer.read': 'View customer records',
-  'discount.manage': 'Create and edit discount codes',
-};
-
-function permissionDescription(permission: string): string {
-  return DESCRIPTION_BY_PERMISSION[permission] ?? '';
 }
 
 function Feedback({ status, message }: { status: string; message: string }) {

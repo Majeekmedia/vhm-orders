@@ -261,3 +261,65 @@ export async function setDefaultVariantAction(
   revalidate(guardResult.slug);
   return { status: 'saved', message: `${variant.name} is now the default for ${item.name}.`, fieldErrors: {} };
 }
+
+/**
+ * Rename a variant, or change its price delta (FR-011).
+ *
+ * The same rules as creating one: the name cannot clash with a sibling (excluding
+ * itself, or a rename would always collide with the name it is replacing), and the
+ * delta goes through the exact naira parser.
+ */
+export async function updateVariantAction(
+  _previous: VariantActionState,
+  formData: FormData,
+): Promise<VariantActionState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const variantId = String(formData.get('variantId') ?? '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(variantId)) {
+    return { status: 'error', message: 'Unknown variant.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: variant } = await supabase
+    .from('menu_variants')
+    .select('id, item_id')
+    .eq('id', variantId)
+    .maybeSingle<{ id: string; item_id: string }>();
+
+  if (!variant) {
+    return { status: 'error', message: 'That variant does not exist.', fieldErrors: {} };
+  }
+
+  const { item, variants } = await loadItemAndVariants(variant.item_id, guardResult.businessId);
+  if (!item) {
+    return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
+  }
+
+  const delta = parseVariantDeltaToKobo(String(formData.get('priceDeltaNaira') ?? ''));
+  const validation = validateVariantInput({
+    name: String(formData.get('name') ?? ''),
+    priceDeltaKobo: delta,
+    siblingNames: variants.filter((row) => row.id !== variant.id).map((row) => row.name),
+  });
+  if (!validation.valid) {
+    return { status: 'error', message: 'Nothing was saved.', fieldErrors: validation.errors };
+  }
+
+  const name = String(formData.get('name') ?? '').trim();
+  const { error } = await supabase
+    .from('menu_variants')
+    .update({ name, price_delta_kobo: delta! })
+    .eq('id', variant.id)
+    .eq('item_id', item.id);
+
+  if (error) {
+    console.error('[variants] update failed', { code: error.code });
+    return { status: 'error', message: 'Could not save the variant. Please try again.', fieldErrors: {} };
+  }
+
+  revalidate(guardResult.slug);
+  return { status: 'saved', message: `Saved “${name}”.`, fieldErrors: {} };
+}

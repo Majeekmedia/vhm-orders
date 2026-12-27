@@ -166,6 +166,251 @@ export async function createCategoryAction(
   return { status: 'saved', message: `Added “${name}”.`, fieldErrors: {} };
 }
 
+/**
+ * Rename a category, or move it between top level and a parent (FR-010).
+ *
+ * The parent rules mirror the database trigger `menu_categories_check_parent` exactly,
+ * because that trigger raises a raw Postgres exception that a manager cannot read:
+ *
+ *   - the parent must be in this business (checked with `.eq('business_id', ...)`)
+ *   - the parent must itself be top-level (one level of nesting only)
+ *   - a category that already has children cannot become a child itself
+ *   - a category cannot be its own parent
+ *
+ * Checking here turns every one of those into a sentence next to the field.
+ */
+export async function updateCategoryAction(
+  _previous: MenuActionState,
+  formData: FormData,
+): Promise<MenuActionState> {
+  const guardResult = await guard('menu.edit');
+  if (!guardResult.ok) return guardResult.state;
+
+  const categoryId = String(formData.get('categoryId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(categoryId)) {
+    return { status: 'error', message: 'Unknown category.', fieldErrors: {} };
+  }
+
+  const name = String(formData.get('name') ?? '').trim();
+  const parentRaw = String(formData.get('parentId') ?? '').trim();
+  const errors: Record<string, string> = {};
+
+  if (name.length === 0) errors['name'] = 'A category name is required.';
+  if (name.length > 80) errors['name'] = 'Category name must be 80 characters or fewer.';
+
+  let parentId: string | null = null;
+  if (parentRaw !== '') {
+    if (!/^[0-9a-f-]{36}$/i.test(parentRaw)) errors['parentId'] = 'Choose a parent category.';
+    else parentId = parentRaw;
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { status: 'error', message: 'Nothing was saved.', fieldErrors: errors };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: category } = await supabase
+    .from('menu_categories')
+    .select('id, name')
+    .eq('id', categoryId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (!category) {
+    return { status: 'error', message: 'That category does not exist.', fieldErrors: {} };
+  }
+
+  if (parentId !== null) {
+    if (parentId === category.id) {
+      return {
+        status: 'error',
+        message: 'A category cannot be moved inside itself.',
+        fieldErrors: { parentId: 'Choose a different parent.' },
+      };
+    }
+
+    const { data: parent } = await supabase
+      .from('menu_categories')
+      .select('id, parent_id')
+      .eq('id', parentId)
+      .eq('business_id', guardResult.businessId)
+      .maybeSingle<{ id: string; parent_id: string | null }>();
+
+    if (!parent) {
+      return {
+        status: 'error',
+        message: 'That parent category does not exist.',
+        fieldErrors: { parentId: 'Choose a parent category.' },
+      };
+    }
+    if (parent.parent_id !== null) {
+      return {
+        status: 'error',
+        message: 'Categories can only be nested one level deep.',
+        fieldErrors: { parentId: 'Choose a top-level category as the parent.' },
+      };
+    }
+
+    // Moving a parent under another category would put its own children two levels
+    // down, which the database refuses. Say why instead of letting it fail.
+    const { count: childCount } = await supabase
+      .from('menu_categories')
+      .select('id', { count: 'exact', head: true })
+      .eq('parent_id', category.id)
+      .eq('business_id', guardResult.businessId);
+
+    if ((childCount ?? 0) > 0) {
+      return {
+        status: 'error',
+        message: `“${category.name}” has sub-categories, so it has to stay at the top level. Move or delete them first.`,
+        fieldErrors: { parentId: 'This category has sub-categories.' },
+      };
+    }
+  }
+
+  const { error } = await supabase
+    .from('menu_categories')
+    .update({ name, parent_id: parentId })
+    .eq('id', category.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[menu] category update failed', { code: error.code });
+    return { status: 'error', message: 'Could not save the category. Please try again.', fieldErrors: {} };
+  }
+
+  revalidateMenu(guardResult.slug);
+  return { status: 'saved', message: `Saved “${name}”.`, fieldErrors: {} };
+}
+
+/**
+ * Delete a category (FR-010). Only an empty one.
+ *
+ * `menu_items.category_id` is `ON DELETE RESTRICT`, because deleting a category that
+ * still holds dishes would silently take those dishes off the customer menu. So the
+ * delete is refused with a sentence saying how many items are in the way, and the
+ * owner moves or deletes them first.
+ *
+ * Deleting a category also does NOT delete its sub-categories: `parent_id` is
+ * `ON DELETE SET NULL`, so they are promoted to top level. That is the safe direction
+ * (nothing disappears from the menu) and the message says so.
+ */
+export async function deleteCategoryAction(
+  _previous: MenuActionState,
+  formData: FormData,
+): Promise<MenuActionState> {
+  const guardResult = await guard('menu.edit');
+  if (!guardResult.ok) return guardResult.state;
+
+  const categoryId = String(formData.get('categoryId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(categoryId)) {
+    return { status: 'error', message: 'Unknown category.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: category } = await supabase
+    .from('menu_categories')
+    .select('id, name')
+    .eq('id', categoryId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (!category) {
+    return { status: 'error', message: 'That category does not exist.', fieldErrors: {} };
+  }
+
+  const { count: itemCount } = await supabase
+    .from('menu_items')
+    .select('id', { count: 'exact', head: true })
+    .eq('category_id', category.id)
+    .eq('business_id', guardResult.businessId);
+
+  if ((itemCount ?? 0) > 0) {
+    return {
+      status: 'error',
+      message: `“${category.name}” still has ${itemCount} ${itemCount === 1 ? 'item' : 'items'}. Move them to another category, or delete them, then delete the category.`,
+      fieldErrors: {},
+    };
+  }
+
+  const { count: childCount } = await supabase
+    .from('menu_categories')
+    .select('id', { count: 'exact', head: true })
+    .eq('parent_id', category.id)
+    .eq('business_id', guardResult.businessId);
+
+  const { error } = await supabase
+    .from('menu_categories')
+    .delete()
+    .eq('id', category.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[menu] category delete failed', { code: error.code });
+    return { status: 'error', message: 'Could not delete the category. Please try again.', fieldErrors: {} };
+  }
+
+  revalidateMenu(guardResult.slug);
+  return {
+    status: 'saved',
+    message:
+      (childCount ?? 0) > 0
+        ? `Deleted “${category.name}”. Its ${childCount} sub-${childCount === 1 ? 'category is' : 'categories are'} now at the top level.`
+        : `Deleted “${category.name}”.`,
+    fieldErrors: {},
+  };
+}
+
+/**
+ * Archive a category (FR-010).
+ *
+ * Archive keeps the row and its history but takes it off the menu: it disappears from
+ * both the editor and the customer site. Unlike delete it can never fail on a foreign
+ * key, so it is the right answer for "take this section off the menu for good but I do
+ * not want to lose it".
+ */
+export async function archiveCategoryAction(
+  _previous: MenuActionState,
+  formData: FormData,
+): Promise<MenuActionState> {
+  const guardResult = await guard('menu.edit');
+  if (!guardResult.ok) return guardResult.state;
+
+  const categoryId = String(formData.get('categoryId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(categoryId)) {
+    return { status: 'error', message: 'Unknown category.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: category } = await supabase
+    .from('menu_categories')
+    .select('id, name')
+    .eq('id', categoryId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (!category) {
+    return { status: 'error', message: 'That category does not exist.', fieldErrors: {} };
+  }
+
+  const { error } = await supabase
+    .from('menu_categories')
+    .update({ status: 'archived' })
+    .eq('id', category.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[menu] category archive failed', { code: error.code });
+    return { status: 'error', message: 'Could not archive the category. Please try again.', fieldErrors: {} };
+  }
+
+  revalidateMenu(guardResult.slug);
+  return { status: 'saved', message: `Archived “${category.name}”.`, fieldErrors: {} };
+}
+
 export async function toggleCategoryStatusAction(formData: FormData): Promise<void> {
   const guardResult = await guard('menu.edit');
   if (!guardResult.ok) return;
@@ -337,6 +582,16 @@ export async function createItemAction(
   return { status: 'saved', message: `Added “${name}”.`, fieldErrors: {} };
 }
 
+/**
+ * Edit an item (FR-010).
+ *
+ * Everything about the item the owner can change while looking at it: name,
+ * description, price, which category it sits in, and which station prepares it.
+ *
+ * `stationId` and `categoryId` are optional in the form. When the field is absent the
+ * column is left alone, so an older caller that only sends name/price keeps working
+ * instead of silently clearing the station.
+ */
 export async function updateItemAction(
   _previous: MenuActionState,
   formData: FormData,
@@ -355,17 +610,90 @@ export async function updateItemAction(
   const description = String(formData.get('description') ?? '').trim();
 
   if (name.length === 0) errors['name'] = 'An item name is required.';
+  if (name.length > 120) errors['name'] = 'Item name must be 120 characters or fewer.';
+  if (description.length > 1000) errors['description'] = 'Description is too long.';
+
   const priceKobo = parseNairaToKobo(priceRaw);
-  if (priceKobo === null) errors['priceNaira'] = 'Enter a price in naira.';
+  if (priceKobo === null) {
+    errors['priceNaira'] = 'Enter a price in naira, such as 2500 or 2500.50.';
+  } else if (priceKobo > 1_000_000_000) {
+    errors['priceNaira'] = 'That price looks too high. Prices are entered in naira.';
+  }
 
   if (Object.keys(errors).length > 0) {
     return { status: 'error', message: 'Nothing was saved.', fieldErrors: errors };
   }
 
   const supabase = getServiceClient();
+
+  const update: Record<string, unknown> = {
+    name,
+    description,
+    base_price_kobo: priceKobo!,
+  };
+
+  // Category move: only when the form sent the field, and only to a category of this
+  // business. A forged id from another tenant would otherwise hit the FK.
+  const categoryField = formData.get('categoryId');
+  if (categoryField !== null) {
+    const categoryId = String(categoryField);
+    if (!/^[0-9a-f-]{36}$/i.test(categoryId)) {
+      return {
+        status: 'error',
+        message: 'Nothing was saved.',
+        fieldErrors: { categoryId: 'Choose a category.' },
+      };
+    }
+    const { data: category } = await supabase
+      .from('menu_categories')
+      .select('id')
+      .eq('id', categoryId)
+      .eq('business_id', guardResult.businessId)
+      .maybeSingle<{ id: string }>();
+    if (!category) {
+      return {
+        status: 'error',
+        message: 'That category does not exist.',
+        fieldErrors: { categoryId: 'Choose a category.' },
+      };
+    }
+    update['category_id'] = category.id;
+  }
+
+  // Station: an empty string means "no station", which is a real choice (the item is
+  // prepared nowhere in particular), so an empty value clears the column.
+  const stationField = formData.get('stationId');
+  if (stationField !== null) {
+    const stationId = String(stationField);
+    if (stationId === '') {
+      update['station_id'] = null;
+    } else if (!/^[0-9a-f-]{36}$/i.test(stationId)) {
+      return {
+        status: 'error',
+        message: 'Nothing was saved.',
+        fieldErrors: { stationId: 'Choose a station.' },
+      };
+    } else {
+      const { data: station } = await supabase
+        .from('stations')
+        .select('id')
+        .eq('id', stationId)
+        .eq('business_id', guardResult.businessId)
+        .maybeSingle<{ id: string }>();
+      if (!station) {
+        return {
+          status: 'error',
+          message: 'That station does not exist.',
+          fieldErrors: { stationId: 'Choose a station.' },
+        };
+      }
+      update['station_id'] = station.id;
+    }
+  }
+
   const { error } = await supabase
     .from('menu_items')
-    .update({ name, description, base_price_kobo: priceKobo! })
+    .update(update)
     .eq('id', itemId)
     .eq('business_id', guardResult.businessId);
 
@@ -376,6 +704,126 @@ export async function updateItemAction(
 
   revalidateMenu(guardResult.slug);
   return { status: 'saved', message: 'Saved.', fieldErrors: {} };
+}
+
+/**
+ * Delete an item (FR-010).
+ *
+ * Three cases, and the message for each one matters more than the code:
+ *
+ *   - **The item has stock history.** `stock_adjustments` is append-only — a DELETE
+ *     raises `restrict_violation` while the business exists — so the row cannot go.
+ *     Rather than surfacing "record a correcting entry instead", the action checks the
+ *     count first and tells the owner to hide or archive the item instead. That is
+ *     the honest answer: stock history is a record of something that happened and is
+ *     not the owner's to erase.
+ *   - **The item has been ordered.** Allowed. `order_items` keeps its own snapshot of
+ *     name, price and options, and its `item_id` is `ON DELETE SET NULL`, so every old
+ *     receipt still reads correctly.
+ *   - **A plain item.** Deleted; its variants and add-on links cascade.
+ */
+export async function deleteItemAction(
+  _previous: MenuActionState,
+  formData: FormData,
+): Promise<MenuActionState> {
+  const guardResult = await guard('menu.edit');
+  if (!guardResult.ok) return guardResult.state;
+
+  const itemId = String(formData.get('itemId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(itemId)) {
+    return { status: 'error', message: 'Unknown item.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: item } = await supabase
+    .from('menu_items')
+    .select('id, name')
+    .eq('id', itemId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (!item) {
+    return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
+  }
+
+  const { count: adjustmentCount } = await supabase
+    .from('stock_adjustments')
+    .select('id', { count: 'exact', head: true })
+    .eq('item_id', item.id);
+
+  if ((adjustmentCount ?? 0) > 0) {
+    return {
+      status: 'error',
+      message: `“${item.name}” has stock history, which is kept as a permanent record. Hide or archive it instead — it disappears from the menu either way.`,
+      fieldErrors: {},
+    };
+  }
+
+  const { error } = await supabase
+    .from('menu_items')
+    .delete()
+    .eq('id', item.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[menu] item delete failed', { code: error.code });
+    return {
+      status: 'error',
+      message: 'Could not delete the item. Hide or archive it instead.',
+      fieldErrors: {},
+    };
+  }
+
+  revalidateMenu(guardResult.slug);
+  return { status: 'saved', message: `Deleted “${item.name}”.`, fieldErrors: {} };
+}
+
+/**
+ * Archive an item (FR-010).
+ *
+ * Archived items disappear from the editor and the customer menu but keep the row, its
+ * stock history and its old order references. It is the state to reach for when a dish
+ * is gone for good.
+ */
+export async function archiveItemAction(
+  _previous: MenuActionState,
+  formData: FormData,
+): Promise<MenuActionState> {
+  const guardResult = await guard('menu.edit');
+  if (!guardResult.ok) return guardResult.state;
+
+  const itemId = String(formData.get('itemId') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(itemId)) {
+    return { status: 'error', message: 'Unknown item.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  const { data: item } = await supabase
+    .from('menu_items')
+    .select('id, name')
+    .eq('id', itemId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (!item) {
+    return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
+  }
+
+  const { error } = await supabase
+    .from('menu_items')
+    .update({ status: 'archived' })
+    .eq('id', item.id)
+    .eq('business_id', guardResult.businessId);
+
+  if (error) {
+    console.error('[menu] item archive failed', { code: error.code });
+    return { status: 'error', message: 'Could not archive the item. Please try again.', fieldErrors: {} };
+  }
+
+  revalidateMenu(guardResult.slug);
+  return { status: 'saved', message: `Archived “${item.name}”.`, fieldErrors: {} };
 }
 
 export async function toggleItemStatusAction(formData: FormData): Promise<void> {

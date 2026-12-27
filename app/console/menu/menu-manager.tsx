@@ -3,65 +3,96 @@
 /**
  * Menu manager (FR-010 – FR-014).
  *
- * Layout choice: categories are sections, items are rows inside them, and each
- * category has its own add-item form. That mirrors how a manager thinks about a menu
- * ("starters, mains, drinks") rather than presenting a flat list of every item, which
- * is unusable past about twenty.
+ * ## Layout
  *
- * Every action is a server action with `<form>`, so all of this works without client
- * JavaScript. The only client-side code is the two forms that need `useActionState`
- * to show errors inline.
+ * Categories are sections, items are rows inside them, and each category has its own
+ * add-item form. That mirrors how a manager thinks about a menu ("starters, mains,
+ * drinks") rather than presenting a flat list of every item, which is unusable past
+ * about twenty.
+ *
+ * ## Click a row to manage the whole item (client feedback, 2026-12-27)
+ *
+ * Clicking an item opens the item panel in place (see `item-panel.tsx`): edit, variants,
+ * add-ons, stock, hide, archive, delete. Before this the item's edit action existed in
+ * `actions.ts` but no screen called it, and variants lived on a separate page the owner
+ * had to find after adding a dish.
+ *
+ * ## Why each row's name is a real button
+ *
+ * A row that opens on click must be reachable by keyboard and announced by a screen
+ * reader as something that does something. So the name is a `<button>` with
+ * `aria-expanded`, and the Hide/Show control stays a plain form of its own so the two
+ * never nest.
  */
 
 import { useActionState, useEffect, useState } from 'react';
 import { formatNaira } from '@/lib/money';
-import { koboToNairaInput } from '@/lib/naira';
 import {
+  archiveCategoryAction,
   createCategoryAction,
   createItemAction,
+  deleteCategoryAction,
   moveCategoryAction,
   toggleCategoryStatusAction,
   toggleItemStatusAction,
+  updateCategoryAction,
   type MenuActionState,
 } from './actions';
 import { initialMenuState } from './state';
+import { ItemPanel, type ItemGroupView } from './item-panel';
+import {
+  Badge,
+  DangerButton,
+  IconButton,
+  SmallButton,
+  errorStyle,
+  hintStyle,
+  inputStyle,
+  labelStyle,
+  parsePreview,
+  primaryButtonStyle,
+  secondaryButtonStyle,
+  smallButtonStyle,
+} from './ui';
+import type { MenuCategoryView, MenuItemView, MenuStation } from './menu-types';
 
-export interface MenuItemView {
+export type { MenuCategoryView, MenuItemView, MenuStation } from './menu-types';
+
+/** A category as an option in the "move this item to" select. */
+export interface CategoryOption {
   readonly id: string;
   readonly name: string;
-  readonly description: string;
-  readonly priceKobo: number;
-  readonly status: 'active' | 'hidden' | 'archived';
-  readonly isStockTracked: boolean;
-  readonly stockQty: number;
-  readonly lowStockThreshold: number;
-  readonly stationName: string | null;
+  /** The parent's name when this is a sub-category, so the select can indent it. */
+  readonly parentName: string | null;
 }
 
-export interface MenuCategoryView {
+/** An add-on group in the business, before being resolved per item. */
+export interface AddOnGroupSummary {
   readonly id: string;
   readonly name: string;
-  readonly status: 'active' | 'hidden' | 'archived';
-  /** Parent category id when this is a sub-category (Drinks > Alcoholic), else null. */
-  readonly parentId?: string | null;
-  readonly items: readonly MenuItemView[];
-  /** Sub-categories, in menu order. Absent or empty means a leaf. */
-  readonly children?: readonly MenuCategoryView[];
-}
-
-export interface MenuStation {
-  readonly id: string;
-  readonly name: string;
+  readonly optionCount: number;
 }
 
 export function MenuManager({
   categories,
   stations,
+  categoryOptions,
+  addOnGroups,
+  attachedGroupIdsByItem,
   canEdit,
+  canAdjustStock,
 }: {
   categories: readonly MenuCategoryView[];
   stations: readonly MenuStation[];
+  /** Every non-archived category, flat, for the item panel's category select. */
+  categoryOptions: readonly CategoryOption[];
+  /** Every add-on group in the business, with its option count. */
+  addOnGroups: readonly AddOnGroupSummary[];
+  /** item id -> the add-on group ids attached to it. */
+  attachedGroupIdsByItem: Readonly<Record<string, readonly string[]>>;
   canEdit: boolean;
+  /** `stock.adjust`: shows the Stock tab in the item panel. */
+  canAdjustStock: boolean;
 }) {
   const [showNewCategory, setShowNewCategory] = useState(categories.length === 0);
 
@@ -82,6 +113,17 @@ export function MenuManager({
    * only. Offering a sub-category in this list would invite a save the trigger refuses.
    */
   const parentOptions = categories.map((category) => ({ id: category.id, name: category.name }));
+
+  /** Resolve the business-wide add-on groups into per-item attached/not states. */
+  const groupsForItem = (itemId: string): readonly ItemGroupView[] => {
+    const attached = new Set(attachedGroupIdsByItem[itemId] ?? []);
+    return addOnGroups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      optionCount: group.optionCount,
+      attached: attached.has(group.id),
+    }));
+  };
 
   return (
     <div style={{ display: 'grid', gap: '2rem' }}>
@@ -132,9 +174,14 @@ export function MenuManager({
               <CategorySection
                 category={category}
                 stations={stations}
+                categoryOptions={categoryOptions}
+                parentOptions={parentOptions}
+                groupsForItem={groupsForItem}
                 canEdit={canEdit}
+                canAdjustStock={canAdjustStock}
                 isFirst={index === 0}
                 isLast={index === categories.length - 1}
+                isTopLevel
               />
 
               {/* Sub-categories, indented under their parent so the hierarchy reads. */}
@@ -153,7 +200,11 @@ export function MenuManager({
                       key={child.id}
                       category={child}
                       stations={stations}
+                      categoryOptions={categoryOptions}
+                      parentOptions={parentOptions}
+                      groupsForItem={groupsForItem}
                       canEdit={canEdit}
+                      canAdjustStock={canAdjustStock}
                       isFirst
                       isLast
                     />
@@ -171,17 +222,31 @@ export function MenuManager({
 function CategorySection({
   category,
   stations,
+  categoryOptions,
+  parentOptions,
+  groupsForItem,
   canEdit,
+  canAdjustStock,
   isFirst,
   isLast,
+  isTopLevel = false,
 }: {
   category: MenuCategoryView;
   stations: readonly MenuStation[];
+  categoryOptions: readonly CategoryOption[];
+  parentOptions: readonly { readonly id: string; readonly name: string }[];
+  groupsForItem: (itemId: string) => readonly ItemGroupView[];
   canEdit: boolean;
+  canAdjustStock: boolean;
   isFirst: boolean;
   isLast: boolean;
+  /** Only a top-level category can be reordered among its siblings. */
+  isTopLevel?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
+
+  const childCount = (category.children ?? []).length;
 
   return (
     <section
@@ -216,23 +281,31 @@ function CategorySection({
         </div>
 
         {canEdit && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexWrap: 'wrap' }}>
             {/* Order controls. Plain forms so they work without JavaScript and
-                cannot fire on a stray page load. */}
-            <form action={moveCategoryAction} style={{ display: 'inline' }}>
-              <input type="hidden" name="categoryId" value={category.id} />
-              <input type="hidden" name="direction" value="up" />
-              <IconButton label={`Move ${category.name} up`} disabled={isFirst}>
-                ↑
-              </IconButton>
-            </form>
-            <form action={moveCategoryAction} style={{ display: 'inline' }}>
-              <input type="hidden" name="categoryId" value={category.id} />
-              <input type="hidden" name="direction" value="down" />
-              <IconButton label={`Move ${category.name} down`} disabled={isLast}>
-                ↓
-              </IconButton>
-            </form>
+                cannot fire on a stray page load. Reordering applies to top-level
+                siblings only: a sub-category's position is its parent's list. */}
+            {isTopLevel && (
+              <>
+                <form action={moveCategoryAction} style={{ display: 'inline' }}>
+                  <input type="hidden" name="categoryId" value={category.id} />
+                  <input type="hidden" name="direction" value="up" />
+                  <IconButton label={`Move ${category.name} up`} disabled={isFirst}>
+                    ↑
+                  </IconButton>
+                </form>
+                <form action={moveCategoryAction} style={{ display: 'inline' }}>
+                  <input type="hidden" name="categoryId" value={category.id} />
+                  <input type="hidden" name="direction" value="down" />
+                  <IconButton label={`Move ${category.name} down`} disabled={isLast}>
+                    ↓
+                  </IconButton>
+                </form>
+              </>
+            )}
+            <button type="button" onClick={() => setEditing((value) => !value)} style={secondaryButtonStyle}>
+              {editing ? 'Cancel' : 'Edit'}
+            </button>
             <form action={toggleCategoryStatusAction} style={{ display: 'inline' }}>
               <input type="hidden" name="categoryId" value={category.id} />
               <SmallButton>
@@ -246,6 +319,17 @@ function CategorySection({
         )}
       </header>
 
+      {editing && canEdit && (
+        <div style={{ borderBottom: '1px solid var(--color-border)', padding: '0.75rem 1rem', background: 'var(--color-bg)' }}>
+          <CategoryEditForm
+            category={category}
+            parents={parentOptions.filter((parent) => parent.id !== category.id)}
+            hasChildren={childCount > 0}
+            onDone={() => setEditing(false)}
+          />
+        </div>
+      )}
+
       {category.items.length === 0 ? (
         <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
           No items in this category yet.
@@ -253,7 +337,15 @@ function CategorySection({
       ) : (
         <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
           {category.items.map((item) => (
-            <ItemRow key={item.id} item={item} canEdit={canEdit} />
+            <ItemRow
+              key={item.id}
+              item={item}
+              stations={stations}
+              categoryOptions={categoryOptions}
+              addOnGroups={groupsForItem(item.id)}
+              canEdit={canEdit}
+              canAdjustStock={canAdjustStock}
+            />
           ))}
         </ul>
       )}
@@ -267,11 +359,135 @@ function CategorySection({
           />
         </div>
       )}
+
+      {canEdit && <CategoryDangerZone category={category} childCount={childCount} />}
     </section>
   );
 }
 
-function ItemRow({ item, canEdit }: { item: MenuItemView; canEdit: boolean }) {
+/**
+ * Archive and delete, kept at the foot of the section rather than in the header.
+ *
+ * The header is where the day-to-day work is (add, edit, reorder). Putting an
+ * irreversible control up there beside "Add item" is how a section gets lost by
+ * accident while adding a dish to it.
+ */
+function CategoryDangerZone({
+  category,
+  childCount,
+}: {
+  category: MenuCategoryView;
+  childCount: number;
+}) {
+  const [archiveState, archiveAction, archiving] = useActionState(archiveCategoryAction, initialMenuState);
+  const [deleteState, deleteAction, deleting] = useActionState(deleteCategoryAction, initialMenuState);
+  const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const busy = deleting || archiving;
+
+  return (
+    <div style={{ borderTop: '1px solid var(--color-border)', padding: '0.5rem 1rem', background: 'var(--color-bg)' }}>
+      {!open ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            style={{ ...smallButtonStyle, color: 'var(--color-text-subtle)' }}
+          >
+            Archive or delete this category
+          </button>
+          {archiveState.message !== null && (
+            <p role="status" style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-success)' }}>
+              {archiveState.message}
+            </p>
+          )}
+          {deleteState.status === 'error' && (
+            <p role="status" style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-danger)' }}>
+              {deleteState.message}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: '0.5rem' }}>
+          <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+            <strong>Archive</strong> takes “{category.name}” off the menu and out of this
+            editor, but keeps the record. <strong>Delete</strong> removes it for good, and
+            is only allowed when the category has no items in it.
+          </p>
+
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <form action={archiveAction}>
+              <input type="hidden" name="categoryId" value={category.id} />
+              <button type="submit" disabled={busy} style={secondaryButtonStyle}>
+                {archiving ? 'Archiving…' : 'Archive it'}
+              </button>
+            </form>
+
+            {!confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                style={{ ...secondaryButtonStyle, color: 'var(--color-danger)', borderColor: 'var(--color-danger-border)' }}
+              >
+                Delete…
+              </button>
+            ) : (
+              <form action={deleteAction} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input type="hidden" name="categoryId" value={category.id} />
+                <span style={{ fontSize: '0.8125rem', color: 'var(--color-danger)' }}>
+                  Delete “{category.name}” permanently?
+                  {childCount > 0 ? ' Its sub-categories will move to the top level.' : ''}
+                </span>
+                <DangerButton disabled={busy}>{deleting ? 'Deleting…' : 'Yes, delete it'}</DangerButton>
+                <button type="button" onClick={() => setConfirmDelete(false)} style={secondaryButtonStyle}>
+                  Cancel
+                </button>
+              </form>
+            )}
+
+            <button
+              type="button"
+              onClick={() => { setOpen(false); setConfirmDelete(false); }}
+              style={{ ...smallButtonStyle, color: 'var(--color-text-subtle)', marginLeft: 'auto' }}
+            >
+              Close
+            </button>
+          </div>
+
+          {deleteState.status === 'error' && (
+            <p role="status" style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-danger)' }}>
+              {deleteState.message}
+            </p>
+          )}
+          {archiveState.status === 'error' && (
+            <p role="status" style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-danger)' }}>
+              {archiveState.message}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ItemRow({
+  item,
+  stations,
+  categoryOptions,
+  addOnGroups,
+  canEdit,
+  canAdjustStock,
+}: {
+  item: MenuItemView;
+  stations: readonly MenuStation[];
+  categoryOptions: readonly CategoryOption[];
+  addOnGroups: readonly ItemGroupView[];
+  canEdit: boolean;
+  canAdjustStock: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
   const soldOut = item.isStockTracked && item.stockQty <= 0;
   const lowStock =
     item.isStockTracked && item.lowStockThreshold > 0 && item.stockQty <= item.lowStockThreshold;
@@ -279,61 +495,223 @@ function ItemRow({ item, canEdit }: { item: MenuItemView; canEdit: boolean }) {
   return (
     <li
       style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        gap: '1rem',
-        padding: '0.75rem 1rem',
         borderTop: '1px solid var(--color-border)',
         opacity: item.status === 'active' ? 1 : 0.6,
       }}
     >
-      <div style={{ minWidth: 0 }}>
-        <p style={{ margin: 0, fontWeight: 600, fontSize: '0.9375rem' }}>
-          {item.name}
-          {item.status === 'hidden' && (
-            <span style={{ marginLeft: '0.5rem' }}>
-              <Badge tone="warning">Hidden</Badge>
-            </span>
-          )}
-          {soldOut && (
-            <span style={{ marginLeft: '0.5rem' }}>
-              <Badge tone="danger">Sold out</Badge>
-            </span>
-          )}
-          {!soldOut && lowStock && (
-            <span style={{ marginLeft: '0.5rem' }}>
-              <Badge tone="warning">
-                Low stock: {item.stockQty} left
-              </Badge>
-            </span>
-          )}
-        </p>
-        {item.description !== '' && (
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
-            {item.description}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          padding: '0.75rem 1rem',
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <p style={{ margin: 0, fontWeight: 600, fontSize: '0.9375rem' }}>
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={() => setOpen((value) => !value)}
+                aria-expanded={open}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  font: 'inherit',
+                  fontWeight: 600,
+                  color: 'var(--color-text)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
+              >
+                {item.name}
+                <span aria-hidden="true" style={{ marginLeft: '0.375rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+                  {open ? '▾' : '▸'}
+                </span>
+              </button>
+            ) : (
+              item.name
+            )}
+            {item.status === 'hidden' && (
+              <span style={{ marginLeft: '0.5rem' }}>
+                <Badge tone="warning">Hidden</Badge>
+              </span>
+            )}
+            {soldOut && (
+              <span style={{ marginLeft: '0.5rem' }}>
+                <Badge tone="danger">Sold out</Badge>
+              </span>
+            )}
+            {!soldOut && lowStock && (
+              <span style={{ marginLeft: '0.5rem' }}>
+                <Badge tone="warning">
+                  Low stock: {item.stockQty} left
+                </Badge>
+              </span>
+            )}
+            {item.variants.length > 0 && (
+              <span style={{ marginLeft: '0.5rem' }}>
+                <Badge tone="neutral">
+                  {item.variants.length} variant{item.variants.length === 1 ? '' : 's'}
+                </Badge>
+              </span>
+            )}
+            {addOnGroups.some((group) => group.attached) && (
+              <span style={{ marginLeft: '0.5rem' }}>
+                <Badge tone="neutral">Add-ons</Badge>
+              </span>
+            )}
           </p>
-        )}
-        {item.stationName !== null && (
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
-            {item.stationName}
-            {item.isStockTracked && ` · ${item.stockQty} in stock`}
-          </p>
-        )}
+          {item.description !== '' && (
+            <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
+              {item.description}
+            </p>
+          )}
+          {item.stationName !== null && (
+            <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+              {item.stationName}
+              {item.isStockTracked && ` · ${item.stockQty} in stock`}
+            </p>
+          )}
+          {canEdit && !open && (
+            <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+              Click the name to edit it, add variants or add-ons, or track its stock
+            </p>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+          <span style={{ fontSize: '0.9375rem', fontWeight: 600 }}>
+            {formatNaira(item.priceKobo)}
+          </span>
+          {canEdit && (
+            <form action={toggleItemStatusAction}>
+              <input type="hidden" name="itemId" value={item.id} />
+              <SmallButton>{item.status === 'active' ? 'Hide' : 'Show'}</SmallButton>
+            </form>
+          )}
+        </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
-        <span style={{ fontSize: '0.9375rem', fontWeight: 600 }}>
-          {formatNaira(item.priceKobo)}
-        </span>
-        {canEdit && (
-          <form action={toggleItemStatusAction}>
-            <input type="hidden" name="itemId" value={item.id} />
-            <SmallButton>{item.status === 'active' ? 'Hide' : 'Show'}</SmallButton>
-          </form>
-        )}
-      </div>
+      {open && canEdit && (
+        <ItemPanel
+          item={item}
+          categories={categoryOptions}
+          stations={stations}
+          canAdjustStock={canAdjustStock}
+          variants={item.variants}
+          addOnGroups={addOnGroups}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </li>
+  );
+}
+
+function CategoryEditForm({
+  category,
+  parents,
+  hasChildren,
+  onDone,
+}: {
+  category: MenuCategoryView;
+  parents: readonly { readonly id: string; readonly name: string }[];
+  hasChildren: boolean;
+  onDone: () => void;
+}) {
+  const [state, action, pending] = useActionState(updateCategoryAction, initialMenuState);
+
+  useEffect(() => {
+    if (state.status === 'saved') onDone();
+  }, [state.status, onDone]);
+
+  return (
+    <form action={action} style={{ display: 'grid', gap: '0.5rem' }}>
+      <input type="hidden" name="categoryId" value={category.id} />
+
+      {Object.keys(state.fieldErrors).length > 0 && state.message !== null && (
+        <p
+          role="alert"
+          style={{
+            margin: 0,
+            padding: '0.5rem 0.625rem',
+            background: 'var(--color-danger-bg)',
+            border: '1px solid var(--color-danger-border)',
+            borderRadius: 6,
+            color: 'var(--color-danger)',
+            fontSize: '0.8125rem',
+          }}
+        >
+          {state.message}
+        </p>
+      )}
+
+      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 12rem', display: 'grid', gap: '0.25rem' }}>
+          <label htmlFor={`cat-name-${category.id}`} style={labelStyle}>Category name</label>
+          <input
+            id={`cat-name-${category.id}`}
+            name="name"
+            defaultValue={category.name}
+            required
+            aria-invalid={state.fieldErrors['name'] ? true : undefined}
+            style={inputStyle(Boolean(state.fieldErrors['name']))}
+          />
+          {state.fieldErrors['name'] !== undefined && (
+            <p style={errorStyle}>{state.fieldErrors['name']}</p>
+          )}
+        </div>
+
+        <div style={{ flex: '1 1 12rem', display: 'grid', gap: '0.25rem' }}>
+          <label htmlFor={`cat-parent-${category.id}`} style={labelStyle}>Parent category</label>
+          {hasChildren ? (
+            <>
+              {/*
+                A category that already has sub-categories cannot itself become a
+                child: its children would land two levels down. The database trigger
+                refuses it and the action refuses it; here the control is disabled and
+                says why, so nobody hits a save that cannot work.
+              */}
+              <input type="hidden" name="parentId" value="" />
+              <select id={`cat-parent-${category.id}`} disabled style={inputStyle(false)}>
+                <option>None - top-level category</option>
+              </select>
+              <p style={hintStyle}>
+                This category has sub-categories, so it has to stay at the top level.
+              </p>
+            </>
+          ) : (
+            <>
+              <select
+                id={`cat-parent-${category.id}`}
+                name="parentId"
+                defaultValue={category.parentId ?? ''}
+                style={inputStyle(Boolean(state.fieldErrors['parentId']))}
+              >
+                <option value="">None - top-level category</option>
+                {parents.map((parent) => (
+                  <option key={parent.id} value={parent.id}>{parent.name}</option>
+                ))}
+              </select>
+              {state.fieldErrors['parentId'] !== undefined && (
+                <p style={errorStyle}>{state.fieldErrors['parentId']}</p>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <button type="submit" disabled={pending} style={primaryButtonStyle}>
+          {pending ? 'Saving…' : 'Save category'}
+        </button>
+        <button type="button" onClick={onDone} style={secondaryButtonStyle}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -552,128 +930,11 @@ function NewItemForm({
           Cancel
         </button>
       </div>
+
+      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+        Once the item is added, click its name on the list below to add variants, attach
+        add-ons, track its stock, edit it or delete it.
+      </p>
     </form>
   );
-}
-
-/** Client-side echo of the server's parser, for the price hint only. */
-function parsePreview(input: string): string | null {
-  const cleaned = input.replace(/₦/g, '').trim().replace(/,/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  const [whole, fraction = ''] = cleaned.split('.');
-  const kobo = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-  if (!Number.isSafeInteger(kobo)) return null;
-  return formatNaira(kobo);
-}
-
-export function Badge({
-  children,
-  tone,
-}: {
-  children: React.ReactNode;
-  tone: 'warning' | 'danger' | 'neutral';
-}) {
-  const palette = {
-    warning: { background: 'var(--color-warning-bg)', border: 'var(--color-warning-border)', color: 'var(--color-warning)' },
-    danger: { background: 'var(--color-danger-bg)', border: 'var(--color-danger-border)', color: 'var(--color-danger)' },
-    neutral: { background: 'var(--color-border)', border: 'var(--color-border)', color: '#334155' },
-  }[tone];
-
-  return (
-    <span
-      style={{
-        display: 'inline-block',
-        padding: '0.0625rem 0.375rem',
-        fontSize: '0.6875rem',
-        fontWeight: 600,
-        borderRadius: 4,
-        border: `1px solid ${palette.border}`,
-        background: palette.background,
-        color: palette.color,
-        verticalAlign: 'middle',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
-function SmallButton({ children }: { children: React.ReactNode }) {
-  return <button type="submit" style={smallButtonStyle}>{children}</button>;
-}
-
-function IconButton({
-  children,
-  label,
-  disabled,
-}: {
-  children: React.ReactNode;
-  label: string;
-  disabled: boolean;
-}) {
-  return (
-    <button
-      type="submit"
-      aria-label={label}
-      disabled={disabled}
-      style={{
-        ...smallButtonStyle,
-        padding: '0.125rem 0.375rem',
-        opacity: disabled ? 0.35 : 1,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-const labelStyle: React.CSSProperties = { fontSize: '0.8125rem', fontWeight: 600 };
-const errorStyle: React.CSSProperties = { margin: 0, fontSize: '0.75rem', color: '#dc2626' };
-
-const primaryButtonStyle: React.CSSProperties = {
-  padding: '0.5rem 0.875rem',
-  background: 'var(--color-accent)',
-  color: '#ffffff',
-  border: 'none',
-  borderRadius: 6,
-  fontSize: '0.875rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-  alignSelf: 'flex-start',
-};
-
-const secondaryButtonStyle: React.CSSProperties = {
-  padding: '0.5rem 0.875rem',
-  background: '#ffffff',
-  color: 'var(--color-text)',
-  border: '1px solid var(--color-border-strong)',
-  borderRadius: 6,
-  fontSize: '0.875rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const smallButtonStyle: React.CSSProperties = {
-  padding: '0.25rem 0.5rem',
-  background: '#ffffff',
-  color: '#334155',
-  border: '1px solid var(--color-border-strong)',
-  borderRadius: 5,
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-function inputStyle(invalid: boolean): React.CSSProperties {
-  return {
-    padding: '0.5rem 0.625rem',
-    border: `1px solid ${invalid ? '#dc2626' : 'var(--color-border-strong)'}`,
-    borderRadius: 6,
-    fontSize: '0.875rem',
-    width: '100%',
-    fontFamily: 'inherit',
-    background: '#ffffff',
-  };
 }

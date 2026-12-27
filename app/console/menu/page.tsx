@@ -14,7 +14,12 @@ import { ConsoleBackLink } from '../back-link';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
-import { MenuManager, type MenuCategoryView, type MenuItemView, type MenuStation } from './menu-manager';
+import {
+  MenuManager,
+  type AddOnGroupSummary,
+  type CategoryOption,
+} from './menu-manager';
+import type { MenuCategoryView, MenuItemView, MenuStation, MenuVariantView } from './menu-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +47,7 @@ interface ItemRow {
   low_stock_threshold: number;
   sort_order: number;
   category_id: string;
+  station_id: string | null;
   stations: { name: string } | null;
 }
 
@@ -54,11 +60,22 @@ export default async function MenuPage() {
   const supabase = getServiceClient();
 
   /*
-   * Both queries are scoped by business_id even though RLS would also filter them.
-   * The service client bypasses RLS, so this filter is the only thing preventing a
+   * Every query is scoped by business_id even though RLS would also filter. The
+   * service client bypasses RLS, so this filter is the only thing preventing a
    * cross-tenant read here — it is not belt-and-braces, it is the belt.
+   *
+   * Variants, add-on groups and the item-to-group links are loaded in the same pass
+   * (client feedback, 2026-12-27): the item panel shows a dish's variants and add-ons
+   * in place, so they cannot be a second round trip when the owner clicks a row.
    */
-  const [{ data: categories }, { data: items }, { data: stations }] = await Promise.all([
+  const [
+    { data: categories },
+    { data: items },
+    { data: stations },
+    { data: variantRows },
+    { data: groupRows },
+    { data: modifierRows },
+  ] = await Promise.all([
     supabase
       .from('menu_categories')
       .select('id, name, status, sort_order, parent_id')
@@ -69,7 +86,7 @@ export default async function MenuPage() {
     supabase
       .from('menu_items')
       .select(
-        'id, name, description, base_price_kobo, status, is_stock_tracked, stock_qty, low_stock_threshold, sort_order, category_id, stations ( name )',
+        'id, name, description, base_price_kobo, status, is_stock_tracked, stock_qty, low_stock_threshold, sort_order, category_id, station_id, stations ( name )',
       )
       .eq('business_id', business.id)
       .neq('status', 'archived')
@@ -82,7 +99,75 @@ export default async function MenuPage() {
       .eq('is_active', true)
       .order('sort_order')
       .returns<{ id: string; name: string }[]>(),
+    supabase
+      .from('menu_variants')
+      .select('id, item_id, name, price_delta_kobo, is_default')
+      .order('sort_order')
+      .returns<{
+        id: string;
+        item_id: string;
+        name: string;
+        price_delta_kobo: number;
+        is_default: boolean;
+      }[]>(),
+    supabase
+      .from('modifier_groups')
+      .select('id, name')
+      .eq('business_id', business.id)
+      .order('sort_order')
+      .returns<{ id: string; name: string }[]>(),
+    supabase
+      .from('modifiers')
+      .select('id, group_id')
+      .returns<{ id: string; group_id: string }[]>(),
   ]);
+
+  /*
+   * `modifiers` and `item_modifier_groups` carry no business id of their own, so they
+   * are filtered by the groups that belong to this business. The service client
+   * bypasses RLS; this filter is the boundary.
+   */
+  const ownGroupIds = new Set((groupRows ?? []).map((group) => group.id));
+
+  const optionCountByGroup = new Map<string, number>();
+  for (const modifier of modifierRows ?? []) {
+    if (!ownGroupIds.has(modifier.group_id)) continue;
+    optionCountByGroup.set(modifier.group_id, (optionCountByGroup.get(modifier.group_id) ?? 0) + 1);
+  }
+
+  const addOnGroups: AddOnGroupSummary[] = (groupRows ?? []).map((group) => ({
+    id: group.id,
+    name: group.name,
+    optionCount: optionCountByGroup.get(group.id) ?? 0,
+  }));
+
+  const { data: linkRows } = await supabase
+    .from('item_modifier_groups')
+    .select('item_id, group_id')
+    .returns<{ item_id: string; group_id: string }[]>();
+
+  const ownItemIds = new Set((items ?? []).map((item) => item.id));
+  const attachedGroupIdsByItem: Record<string, string[]> = {};
+  for (const link of linkRows ?? []) {
+    if (!ownGroupIds.has(link.group_id) || !ownItemIds.has(link.item_id)) continue;
+    (attachedGroupIdsByItem[link.item_id] ??= []).push(link.group_id);
+  }
+
+  const variantsByItem = new Map<string, MenuVariantView[]>();
+  for (const row of variantRows ?? []) {
+    // `menu_variants` carries no business id; it is reached only through its item, and
+    // an item from another tenant must not contribute a variant here.
+    if (!ownItemIds.has(row.item_id)) continue;
+    const variant: MenuVariantView = {
+      id: row.id,
+      name: row.name,
+      priceDeltaKobo: row.price_delta_kobo,
+      isDefault: row.is_default,
+    };
+    const bucket = variantsByItem.get(row.item_id);
+    if (bucket) bucket.push(variant);
+    else variantsByItem.set(row.item_id, [variant]);
+  }
 
   const stationList: MenuStation[] = (stations ?? []).map((station) => ({
     id: station.id,
@@ -100,7 +185,10 @@ export default async function MenuPage() {
       isStockTracked: item.is_stock_tracked,
       stockQty: item.stock_qty,
       lowStockThreshold: item.low_stock_threshold,
+      stationId: item.station_id,
       stationName: item.stations?.name ?? null,
+      categoryId: item.category_id,
+      variants: variantsByItem.get(item.id) ?? [],
     };
     const bucket = itemsByCategory.get(item.category_id);
     if (bucket) bucket.push(view);
@@ -147,6 +235,19 @@ export default async function MenuPage() {
 
   const noStations = stationList.length === 0;
 
+  /*
+   * Every non-archived category, flat, for the item panel's "category" select: a dish
+   * can be moved between any two categories of the business, including into and out of
+   * a sub-category. `parentName` lets the select show "Drinks > Alcoholic" so the
+   * option is identifiable when two categories share a name in different branches.
+   */
+  const nameById = new Map(rows.map((row) => [row.id, row.name] as const));
+  const categoryOptions: CategoryOption[] = rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    parentName: row.parent_id === null ? null : (nameById.get(row.parent_id) ?? null),
+  }));
+
   return (
     <main
       style={{ display: 'grid', gap: 'var(--space-4)' }}
@@ -189,7 +290,15 @@ export default async function MenuPage() {
         </p>
       )}
 
-      <MenuManager categories={categoryViews} stations={stationList} canEdit />
+      <MenuManager
+        categories={categoryViews}
+        stations={stationList}
+        categoryOptions={categoryOptions}
+        addOnGroups={addOnGroups}
+        attachedGroupIdsByItem={attachedGroupIdsByItem}
+        canEdit
+        canAdjustStock={allows(context.actor, 'stock.adjust')}
+      />
     </main>
   );
 }

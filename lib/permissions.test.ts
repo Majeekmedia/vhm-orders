@@ -6,14 +6,35 @@ import {
   REQUIRED_BUSINESS_PERMISSION,
   filterValidPermissions,
   isPermission,
+  permissionDescription,
+  permissionLabel,
 } from './permissions';
 
 describe('permission declarations', () => {
-  it('declares a description for every permission', () => {
-    for (const [key, description] of Object.entries(PERMISSIONS)) {
-      expect(description, `${key} needs a description`).toBeTruthy();
-      expect(description.length).toBeGreaterThan(10);
+  it('declares a label and a description for every permission', () => {
+    for (const [key, definition] of Object.entries(PERMISSIONS)) {
+      expect(definition.label, `${key} needs a label`).toBeTruthy();
+      expect(definition.label.length, `${key} label is too short`).toBeGreaterThan(3);
+      expect(definition.description, `${key} needs a description`).toBeTruthy();
+      expect(definition.description.length, `${key} description is too short`).toBeGreaterThan(10);
     }
+  });
+
+  it('writes labels for a non-technical reader, not as permission keys', () => {
+    // Client feedback (2026-12-27): business owners could not tell what a permission
+    // meant. A label that simply repeats the key ("menu.edit") is the exact failure
+    // mode this guards against.
+    for (const [key, definition] of Object.entries(PERMISSIONS)) {
+      expect(definition.label, `${key} label must not be the raw key`).not.toBe(key);
+      expect(definition.label, `${key} label must not contain a dot`).not.toContain('.');
+      expect(definition.label, `${key} label must not use underscores`).not.toContain('_');
+    }
+  });
+
+  it('gives every permission a distinct label', () => {
+    // Two checkboxes with the same name would be indistinguishable in the role editor.
+    const labels = Object.values(PERMISSIONS).map((definition) => definition.label);
+    expect(new Set(labels).size).toBe(labels.length);
   });
 
   it('uses resource.verb naming', () => {
@@ -116,5 +137,22 @@ describe('filterValidPermissions', () => {
 
   it('returns an empty array for entirely invalid input', () => {
     expect(filterValidPermissions(['a', 'b'])).toEqual([]);
+  });
+});
+
+describe('permissionLabel and permissionDescription', () => {
+  it('returns the plain-language label for a known permission', () => {
+    expect(permissionLabel('menu.edit')).toBe('Edit the menu');
+    expect(permissionLabel('order.read.station')).toBe('See orders for their station');
+  });
+
+  it('returns the explanation for a known permission', () => {
+    expect(permissionDescription('menu.edit')).toContain('categories');
+  });
+
+  it('falls back to the raw key and an empty explanation for an unknown one', () => {
+    // A stale permission left in an old role row must still render something.
+    expect(permissionLabel('legacy.thing')).toBe('legacy.thing');
+    expect(permissionDescription('legacy.thing')).toBe('');
   });
 });

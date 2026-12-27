@@ -12,58 +12,180 @@
  * by the policy layer and must be visible at the call site.
  */
 
+/** One permission: a plain-language name plus a one-sentence explanation. */
+export interface PermissionDefinition {
+  /** Short name a business owner reads on the checkbox (no jargon). */
+  readonly label: string;
+  /** One sentence saying what turning this on lets a person do. */
+  readonly description: string;
+}
+
+/**
+ * Every permission, in words a business owner understands.
+ *
+ * The keys stay technical (`order.read.station`) because the policy layer checks
+ * them; the **label and description** are what the role editor shows. Client feedback
+ * (2026-12-27): owners found the raw keys and the old descriptions hard to follow, so
+ * both are written for a non-technical reader. Labels are shown in bold, the
+ * description as the explanatory line underneath.
+ */
 export const PERMISSIONS = {
   // Business administration
-  'business.manage': 'Change business details, venues, and settings',
-  'business.branding.publish': 'Edit and publish the customer-facing theme',
-  'venue.manage': 'Create and edit venues',
-  'service_point.activate': 'Open and close tables, rooms and courts',
+  'business.manage': {
+    label: 'Business details and settings',
+    description: 'Change the business name, contact details and settings.',
+  },
+  'business.branding.publish': {
+    label: 'Customer page design',
+    description: 'Edit the colours, logo, photos and wording customers see.',
+  },
+  'venue.manage': {
+    label: 'Venues',
+    description: 'Add and edit venues such as the restaurant, bar or court.',
+  },
+  'service_point.activate': {
+    label: 'Open and close tables',
+    description: 'Turn a table, room or court on or off for ordering.',
+  },
 
   // Catalogue
-  'menu.read': 'View the menu',
-  'menu.edit': 'Create and edit categories, items, variants and modifiers',
+  'menu.read': {
+    label: 'See the menu',
+    description: 'View the menu, its items and prices.',
+  },
+  'menu.edit': {
+    label: 'Edit the menu',
+    description: 'Add, edit and remove categories, dishes, prices, options and add-ons.',
+  },
 
   // Orders
-  'order.read.venue': 'View orders for assigned venues only',
-  'order.read.station': 'View only the orders for the station(s) you work',
-  'order.read.all': 'View orders across every venue',
-  'order.accept': 'Accept a new order',
-  'order.reject': 'Reject a new or accepted order',
-  'order.prepare': 'Mark items as being prepared',
-  'order.ready': 'Mark items as ready',
-  'order.serve': 'Mark items as served',
-  'order.cancel': 'Cancel an accepted or preparing order',
-  'order.create.staff': 'Take an order on behalf of a guest',
+  'order.read.venue': {
+    label: 'See orders for their venues',
+    description: 'View orders placed at the venues this person is assigned to.',
+  },
+  'order.read.station': {
+    label: 'See orders for their station',
+    description: 'View only the orders for the station(s) they work, such as Bar or Kitchen.',
+  },
+  'order.read.all': {
+    label: 'See all orders',
+    description: 'View orders from every venue in the business.',
+  },
+  'order.accept': {
+    label: 'Accept orders',
+    description: 'Accept a new order so it starts being prepared.',
+  },
+  'order.reject': {
+    label: 'Reject orders',
+    description: 'Decline a new order.',
+  },
+  'order.prepare': {
+    label: 'Start preparing',
+    description: 'Mark an accepted order as being prepared.',
+  },
+  'order.ready': {
+    label: 'Mark ready',
+    description: 'Mark an order as ready to serve.',
+  },
+  'order.serve': {
+    label: 'Serve orders',
+    description: 'Mark an order as served to the guest.',
+  },
+  'order.cancel': {
+    label: 'Cancel orders',
+    description: 'Cancel an order that has already been accepted or started.',
+  },
+  'order.create.staff': {
+    label: 'Take orders for a guest',
+    description: "Take an order at the table or counter on the guest's behalf.",
+  },
 
   // Money
-  'payment.refund': 'Issue a refund',
-  'wallet.view': 'See the business wallet balance and statement',
-  'payout.request': 'Request a payout to the business bank account',
+  'payment.refund': {
+    label: 'Issue refunds',
+    description: 'Refund a paid order.',
+  },
+  'wallet.view': {
+    label: 'See the wallet',
+    description: 'View the business wallet balance and statement.',
+  },
+  'payout.request': {
+    label: 'Request payouts',
+    description: 'Request a payout from the wallet to the business bank account.',
+  },
 
   // Sessions and bookings
-  'session.open': 'Open a service point for ordering',
-  'session.close': 'Close a service point session',
-  'booking.read': 'View court and room bookings',
-  'booking.manage': 'Create and cancel bookings',
+  'session.open': {
+    label: 'Open a table',
+    description: 'Open a table, room or court for a new guest session.',
+  },
+  'session.close': {
+    label: 'Close a table',
+    description: "Close a table's bill when the guest is finished.",
+  },
+  'booking.read': {
+    label: 'See bookings',
+    description: 'View court and room bookings.',
+  },
+  'booking.manage': {
+    label: 'Manage bookings',
+    description: 'Create and cancel court and room bookings.',
+  },
 
   // Staff and tasks
-  'staff.manage': 'Invite, edit and deactivate staff',
-  'role.manage': 'Create and edit roles and their permissions',
-  'station.manage': 'Add, rename and remove preparation stations, and assign staff to them',
-  'task.assign': 'Assign one-off tasks to staff',
-  'task.complete': 'Complete assigned tasks and checklists',
-  'checklist.manage': 'Create and edit shift checklists',
+  'staff.manage': {
+    label: 'Manage staff',
+    description: 'Invite staff, edit their details and disable their accounts.',
+  },
+  'role.manage': {
+    label: 'Manage roles',
+    description: 'Create roles and choose what each role is allowed to do.',
+  },
+  'station.manage': {
+    label: 'Manage stations',
+    description: 'Add or rename preparation stations (Bar, Kitchen) and assign staff to them.',
+  },
+  'task.assign': {
+    label: 'Assign tasks',
+    description: 'Give a one-off task to a staff member.',
+  },
+  'task.complete': {
+    label: 'Complete tasks',
+    description: 'Tick off assigned tasks and daily checklists.',
+  },
+  'checklist.manage': {
+    label: 'Manage checklists',
+    description: 'Create and edit daily or one-off staff checklists.',
+  },
 
   // Stock
-  'stock.read': 'View stock levels',
-  'stock.adjust': 'Adjust stock levels manually',
+  'stock.read': {
+    label: 'See stock levels',
+    description: 'View how much of each tracked item is left.',
+  },
+  'stock.adjust': {
+    label: 'Adjust stock',
+    description: 'Add or remove stock (deliveries, wastage) and turn stock tracking on or off.',
+  },
 
   // Reporting and marketing
-  'report.sales': 'View sales reports',
-  'report.staff': 'View staff activity reports',
-  'customer.read': 'View customer records',
-  'discount.manage': 'Create and edit discount codes',
-} as const;
+  'report.sales': {
+    label: 'See sales reports',
+    description: 'View sales, commission and top-selling items.',
+  },
+  'report.staff': {
+    label: 'See staff reports',
+    description: 'View what staff have accepted, prepared and served.',
+  },
+  'customer.read': {
+    label: 'See customer records',
+    description: 'View customer names and phone numbers.',
+  },
+  'discount.manage': {
+    label: 'Manage discount codes',
+    description: 'Create and edit discount codes.',
+  },
+} as const satisfies Record<string, PermissionDefinition>;
 
 export type Permission = keyof typeof PERMISSIONS;
 
@@ -172,4 +294,19 @@ export function isPermission(value: string): value is Permission {
 /** Filter an untrusted list down to known permissions, preserving nothing else. */
 export function filterValidPermissions(values: readonly string[]): Permission[] {
   return values.filter(isPermission);
+}
+
+/**
+ * The plain-language name for a permission.
+ *
+ * Unknown strings fall back to themselves rather than throwing: a stale permission
+ * left in a role row must still render something in the editor instead of a blank.
+ */
+export function permissionLabel(permission: string): string {
+  return isPermission(permission) ? PERMISSIONS[permission].label : permission;
+}
+
+/** The one-sentence explanation shown under a permission's label. */
+export function permissionDescription(permission: string): string {
+  return isPermission(permission) ? PERMISSIONS[permission].description : '';
 }

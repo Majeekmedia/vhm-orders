@@ -36,7 +36,7 @@ import {
 import { initialStaffState } from './state';
 import { DELETE_CONFIRM_WORD, isDeleteConfirmed } from '@/lib/destructive';
 import { NEW_ROLE_OPTION, PERMISSION_GROUPS, wantsNewRole } from '@/lib/roles';
-import type { Permission } from '@/lib/permissions';
+import { permissionDescription, permissionLabel, type Permission } from '@/lib/permissions';
 
 export interface MemberView {
   readonly id: string;
@@ -804,6 +804,7 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
                   return (
                     <label
                       key={permission}
+                      data-permission={permission}
                       style={{
                         display: 'flex',
                         gap: '0.375rem',
@@ -821,12 +822,15 @@ function MemberPermissionsEditor({ member }: { member: MemberView }) {
                         style={{ marginTop: '0.125rem' }}
                       />
                       <span>
-                        {permission}
+                        {permissionLabel(permission)}
                         {differs && (
                           <span style={{ marginLeft: '0.25rem', color: checked ? 'var(--color-success)' : 'var(--color-danger)' }}>
                             ({checked ? 'added' : 'removed'})
                           </span>
                         )}
+                        <span style={{ display: 'block', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
+                          {permissionDescription(permission)}
+                        </span>
                       </span>
                     </label>
                   );

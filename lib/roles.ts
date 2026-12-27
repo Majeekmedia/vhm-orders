@@ -37,9 +37,7 @@
 
 import {
   ALL_PERMISSIONS,
-  PERMISSIONS,
   filterValidPermissions,
-  isPermission,
   type Permission,
 } from './permissions';
 import { wouldOrphanBusiness } from './policy';
@@ -151,9 +149,13 @@ export function duplicatedGroupedPermissions(): Permission[] {
   return [...duplicates] as Permission[];
 }
 
-export function permissionLabel(permission: string): string {
-  return isPermission(permission) ? PERMISSIONS[permission] : permission;
-}
+/**
+ * Plain-language names for permissions live with the permission catalogue itself
+ * (`lib/permissions.ts`), so the role editor, the staff editor and any future screen
+ * all read the same words. Re-exported here for the callers that already import
+ * `@/lib/roles`.
+ */
+export { permissionDescription, permissionLabel } from './permissions';
 
 // ── Role validation ───────────────────────────────────────────────────────
 
