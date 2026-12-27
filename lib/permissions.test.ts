@@ -35,9 +35,9 @@ describe('permission declarations', () => {
 });
 
 describe('preset roles', () => {
-  it('defines exactly the five documented presets', () => {
+  it('defines exactly the documented presets, including Bartender', () => {
     expect(PRESET_ROLES.map((r) => r.name)).toEqual([
-      'Manager', 'Waiter', 'Kitchen', 'Cashier', 'Front Desk',
+      'Manager', 'Waiter', 'Bartender', 'Kitchen', 'Cashier', 'Front Desk',
     ]);
   });
 
@@ -54,13 +54,13 @@ describe('preset roles', () => {
     expect(holders.length).toBeGreaterThan(0);
   });
 
-  it('does not give Kitchen or Waiter any money permission', () => {
-    // This is the concrete promise in the permission table: kitchen staff never
+  it('does not give Kitchen, Waiter or Bartender any money permission', () => {
+    // This is the concrete promise in the permission table: kitchen and bar staff never
     // see payment data. If someone adds 'wallet.view' here, this test fails.
     const money: string[] = [
       'payment.refund', 'wallet.view', 'payout.request',
     ];
-    for (const name of ['Kitchen', 'Waiter']) {
+    for (const name of ['Kitchen', 'Waiter', 'Bartender']) {
       const role = PRESET_ROLES.find((r) => r.name === name)!;
       for (const permission of money) {
         expect(role.permissions, `${name} must not have ${permission}`).not.toContain(permission);
@@ -78,6 +78,19 @@ describe('preset roles', () => {
     const waiter = PRESET_ROLES.find((r) => r.name === 'Waiter')!;
     expect(waiter.permissions).toContain('order.read.venue');
     expect(waiter.permissions).not.toContain('order.read.all');
+  });
+
+  it('gives a Bartender a station-scoped board and the bar workflow, not business-wide reads', () => {
+    const bartender = PRESET_ROLES.find((r) => r.name === 'Bartender')!;
+    // Station scope is what sends bar tickets to the bartender (D14/FR-042a).
+    expect(bartender.permissions).toContain('order.read.station');
+    // Not business-wide and not venue-wide: a bartender works their station's tickets.
+    expect(bartender.permissions).not.toContain('order.read.all');
+    expect(bartender.permissions).not.toContain('order.read.venue');
+    // The workflow a bar needs: accept, prepare, ready, serve.
+    for (const permission of ['order.accept', 'order.prepare', 'order.ready', 'order.serve', 'menu.read', 'task.complete']) {
+      expect(bartender.permissions, permission).toContain(permission);
+    }
   });
 });
 

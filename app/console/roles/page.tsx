@@ -90,7 +90,7 @@ export default async function RolesPage() {
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Roles and permissions</h1>
         <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-          Decide exactly what each kind of staff member can do at {business.name}. The five
+          Decide exactly what each kind of staff member can do at {business.name}. The default
           roles that came with your business are starting points — rename them, change what
           they allow, or build your own.
         </p>

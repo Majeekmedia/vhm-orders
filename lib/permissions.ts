@@ -71,7 +71,7 @@ export type Permission = keyof typeof PERMISSIONS;
 export const ALL_PERMISSIONS: readonly Permission[] = Object.keys(PERMISSIONS) as Permission[];
 
 /**
- * The five preset roles seeded for every business (FR-041).
+ * The preset roles seeded for every business (FR-041).
  *
  * Presets are a starting point, not a cage: a business may clone and edit them.
  * They are defined in code rather than seeded by hand so that a new permission
@@ -109,6 +109,24 @@ export const PRESET_ROLES: readonly PresetRole[] = [
     permissions: [
       'menu.read', 'order.read.venue', 'order.accept', 'order.serve',
       'order.create.staff', 'session.open', 'session.close', 'task.complete',
+    ],
+  },
+  {
+    /*
+     * Bartender (client request 2026-12-27): a bar worker makes drinks and serves them.
+     * `order.read.station` is the scope, not `order.read.venue` — a bartender sees the
+     * orders whose tickets route to their station(s) (the Bar station), which is what
+     * D14 describes. That also makes the preset safe at a business that has several
+     * venues: they never see the whole business's orders.
+     *
+     * No money permission, consistent with the promise that bar and kitchen staff never
+     * see payments (the same rule Kitchen and Waiter follow).
+     */
+    name: 'Bartender',
+    description: 'Makes and serves drinks for the station(s) they work',
+    permissions: [
+      'menu.read', 'order.read.station', 'order.accept', 'order.prepare',
+      'order.ready', 'order.serve', 'stock.read', 'task.complete',
     ],
   },
   {

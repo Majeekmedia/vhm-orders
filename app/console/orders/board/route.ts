@@ -18,7 +18,9 @@ export async function GET(): Promise<NextResponse> {
   if (!context) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const canRead =
-    allows(context.actor, 'order.read.all') || allows(context.actor, 'order.read.venue');
+    allows(context.actor, 'order.read.all') ||
+    allows(context.actor, 'order.read.venue') ||
+    allows(context.actor, 'order.read.station');
   if (!canRead) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const data = await loadBoard(context);

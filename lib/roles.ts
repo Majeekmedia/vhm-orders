@@ -7,14 +7,14 @@
  * > decide to limit or give more permissions to a certain staff, so it should be
  * > flexible for the business owner"
  *
- * That is correct, and it is the reason presets must not be a fixed menu. Five presets
+ * That is correct, and it is the reason presets must not be a fixed menu. The presets
  * cover a restaurant; they do not cover a hotel with a night porter, a court with a
  * booking clerk, or a bar with a stock-only supervisor.
  *
  * ## The design this implements
  *
  *   - Every role is a row with a mutable permission set. **Nothing is hardcoded.**
- *   - The five presets are **templates**: they arrive pre-filled because a blank
+ *   - The presets are **templates**: they arrive pre-filled because a blank
  *     permission matrix is unusable, but they are ordinary rows and can be renamed,
  *     re-scoped or deleted like any other.
  *   - An owner can create a role from scratch, or **duplicate** an existing one and

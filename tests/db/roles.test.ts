@@ -147,7 +147,7 @@ describeIfConfigured('M4 remainder — the business designs its own roles', () =
     expect(html).toContain('Roles and permissions');
 
     // The five seeded roles must all be listed and editable.
-    for (const name of ['Manager', 'Waiter', 'Kitchen', 'Cashier', 'Front Desk']) {
+    for (const name of ['Manager', 'Waiter', 'Bartender', 'Kitchen', 'Cashier', 'Front Desk']) {
       expect(html, `${name} should be listed`).toContain(name);
     }
     // "Template" labels the pre-filled ones without implying they are locked.

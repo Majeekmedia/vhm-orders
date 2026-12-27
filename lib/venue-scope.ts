@@ -67,11 +67,23 @@ export function orderScopeFor(actor: Actor): OrderScope {
  * (`null`) is refused for a venue-limited actor — fail closed, because a missing venue
  * cannot be proved to be in scope.
  *
- * A station scope is checked separately (it needs the order's tickets), so this
- * function treats it as venue-limited: the venue bound still applies.
+ * A station scope also has a venue bound, and it applies only when the actor actually
+ * has venue assignments. A station worker with none is scoped by their station alone
+ * (stations are business-level, not per venue) — see the note in the function body.
  */
 export function canSeeOrderInScope(scope: OrderScope, orderVenueId: string | null): boolean {
   if (scope.kind === 'all') return true;
+  /*
+   * A station worker with NO venue assignment is scoped by their station alone.
+   *
+   * The Stations screen assigns a person to a station and nothing else, and a station
+   * ("Bar", "Kitchen") belongs to the business, not to one venue. Treating an empty
+   * venue set as "no venues" made such a worker's board empty - which is exactly what
+   * a freshly assigned Bartender or cook would see (reported 2026-12-27: Dora's bar had
+   * a Bar station assigned and no venue at all). When the owner DOES also assign venues,
+   * the venue bound still applies on top of the station.
+   */
+  if (scope.kind === 'stations' && scope.venueIds.size === 0) return true;
   if (orderVenueId === null) return false;
   return scope.venueIds.has(orderVenueId);
 }
@@ -100,6 +112,12 @@ export function canSeeOrderByStation(
  */
 export function venueFilterFor(scope: OrderScope): readonly string[] | null {
   if (scope.kind === 'all') return null;
+  /*
+   * A station worker with no venue assignment is not venue-limited: the station filter
+   * is the whole scope (see `canSeeOrderInScope`). Returning `[]` here would build an
+   * `in (venue_id, [])` query that matches nothing, so their board would be empty.
+   */
+  if (scope.kind === 'stations' && scope.venueIds.size === 0) return null;
   return [...scope.venueIds];
 }
 

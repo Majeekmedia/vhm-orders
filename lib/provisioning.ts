@@ -1,7 +1,7 @@
 /**
  * Business provisioning (FR-001, FR-002, FR-006, FR-041).
  *
- * Creating a business is not one insert — it is a business row, five preset roles,
+ * Creating a business is not one insert — it is a business row, the preset roles,
  * their permissions, and an owner membership. Half of that existing is worse than
  * none of it: a business with no owner cannot be administered, and a business with
  * no roles cannot accept staff.

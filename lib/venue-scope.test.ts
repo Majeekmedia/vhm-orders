@@ -126,6 +126,33 @@ describe('station scope (client decision 2026-12-24)', () => {
     expect(canSeeOrderByStation(scope, [BAR_STATION])).toBe(false);
   });
 
+  it('scopes a station worker with no venue assignment by station alone (Bartender preset)', () => {
+    // Dora's bar: assigned to the Bar station, no venue. Before 2026-12-27 the empty
+    // venue set zeroed the board, so a newly assigned Bartender saw nothing.
+    const stationOnly = orderScopeFor(
+      actor({ permissions: ['order.read.station'], stationIds: new Set([BAR_STATION]) }),
+    );
+    expect(venueFilterFor(stationOnly)).toBeNull();
+    expect(canSeeOrderInScope(stationOnly, BAR)).toBe(true);
+    expect(canSeeOrderInScope(stationOnly, null)).toBe(true);
+    // The station still decides which tickets, so a kitchen-only order stays hidden.
+    expect(canSeeOrderByStation(stationOnly, [BAR_STATION])).toBe(true);
+    expect(canSeeOrderByStation(stationOnly, [KITCHEN_STATION])).toBe(false);
+  });
+
+  it('still applies the venue bound when a station worker also has venues', () => {
+    const both = orderScopeFor(
+      actor({
+        permissions: ['order.read.station'],
+        venueIds: new Set([BAR]),
+        stationIds: new Set([BAR_STATION]),
+      }),
+    );
+    expect(venueFilterFor(both)).toEqual([BAR]);
+    expect(canSeeOrderInScope(both, BAR)).toBe(true);
+    expect(canSeeOrderInScope(both, RESTAURANT)).toBe(false);
+  });
+
   it('does not apply a station filter to a business-wide scope', () => {
     const scope = orderScopeFor(actor({ permissions: ['order.read.all'] }));
     expect(stationFilterFor(scope)).toBeNull();
