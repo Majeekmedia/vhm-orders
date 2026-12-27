@@ -26,7 +26,7 @@ import { getConsoleContext } from '@/lib/console-context';
 import { primaryNavFor, consoleHomeHref, navShortLabel } from '@/lib/console-links';
 import { consoleMfaRequired, getAssuranceState } from '@/lib/mfa';
 import { loadNotices } from '@/lib/notices-loader';
-import { ConsoleBottomNav, bottomNavIcon, type BottomNavItem } from './bottom-nav';
+import { ConsoleBottomNav, type BottomNavItem } from './bottom-nav';
 import { ConsoleTopNav, type TopNavItem } from './top-nav';
 import { ConsoleBell } from './console-bell';
 
@@ -39,15 +39,15 @@ export const metadata = {
  *
  * The list itself comes from `primaryNavFor` - the same list the desktop header bar
  * renders - so the two presentations can never disagree about what exists, what it is
- * called, or what order it is in. Only the icon is decided here, because the desktop bar
- * shows text only.
+ * called, or what order it is in. The icon is decided inside `ConsoleBottomNav` (a
+ * client component), because a server component cannot call a function exported from a
+ * `'use client'` module.
  */
 function bottomNavFor(actor: Parameters<typeof primaryNavFor>[0]): BottomNavItem[] {
   return primaryNavFor(actor).map((link) => ({
     href: link.href,
     // Short label: a 360px screen gives each tab about a sixth of the width.
     label: navShortLabel(link.href),
-    icon: bottomNavIcon(link.href),
   }));
 }
 

@@ -29,14 +29,21 @@ import { usePathname } from 'next/navigation';
 export interface BottomNavItem {
   readonly href: string;
   readonly label: string;
-  /** Which icon to draw. */
-  readonly icon: 'orders' | 'take' | 'tasks' | 'console' | 'menu' | 'venues';
   /** Optional count badge, e.g. open task notices on the Tasks tab. */
   readonly badge?: number;
 }
 
-/** The icon for a primary-nav href. Unknown hrefs get the neutral grid. */
-export function bottomNavIcon(href: string): BottomNavItem['icon'] {
+/**
+ * The icon for a primary-nav href.
+ *
+ * Decided HERE, inside the client component, not by the server layout that builds the
+ * item list. In a `'use client'` module every export is a client reference, so a server
+ * component that *calls* one (rather than rendering it) gets
+ * "Attempted to call bottomNavIcon() from the server but bottomNavIcon is on the client"
+ * and the whole /console tree 500s. Keeping the mapping private means the server only
+ * ever hands over data (href, label, badge).
+ */
+function iconFor(href: string): 'orders' | 'take' | 'tasks' | 'console' | 'menu' | 'venues' {
   if (href === '/console/orders') return 'orders';
   if (href === '/console/orders/take') return 'take';
   if (href === '/console/tasks') return 'tasks';
@@ -99,7 +106,7 @@ export function ConsoleBottomNav({ items }: { items: readonly BottomNavItem[] })
                 letterSpacing: '0.01em',
               }}
             >
-              <Icon name={item.icon} />
+              <Icon name={iconFor(item.href)} />
               <span>
                 {item.label}
                 {item.badge !== undefined && item.badge > 0 && (
@@ -127,7 +134,7 @@ export function ConsoleBottomNav({ items }: { items: readonly BottomNavItem[] })
   );
 }
 
-function Icon({ name }: { name: BottomNavItem['icon'] }) {
+function Icon({ name }: { name: ReturnType<typeof iconFor> }) {
   const common = {
     width: 20,
     height: 20,
