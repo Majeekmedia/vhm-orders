@@ -417,7 +417,7 @@ isOwner, isPlatformAdmin }`. It is **never** constructed from request input.
    Missing → 403 (FR-042).
 
 **Role → permission matrix location:** `roles` and `role_permissions` in the
-database. The five presets are seeded per business from a constant in
+database. The six presets are seeded per business from a constant in
 `lib/permissions.ts`, where every key is declared with a description, so the
 checkbox UI and the server check cannot drift apart.
 

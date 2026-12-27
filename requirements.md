@@ -151,7 +151,7 @@ Platform (VHM)
 
 **Rules.**
 
-- Roles are **custom**, built from permission checkboxes. The five presets are
+- Roles are **custom**, built from permission checkboxes. The six presets are
   created for every business automatically and may be cloned, not deleted.
 - Any permission a role lacks must be **enforced server-side**. Hiding a button
   is presentation; the server is the authority.
@@ -169,7 +169,7 @@ Platform (VHM)
 - **Role:** Platform Super Admin
 - **Behaviour:** Super admin creates a business with name, slug, owner email,
   phone, currency and optional commission override. The platform creates the
-  business, its five preset roles, its owner account and a one-time invite. Venues
+  business, its six preset roles, its owner account and a one-time invite. Venues
   are created by the owner afterwards.
 - **Acceptance:** Given a business created by super admin, when the invite is
   accepted the owner signs in and reaches their dashboard, and the business slug
@@ -800,7 +800,8 @@ Platform (VHM)
   `payments.refund`, `menu.manage`, `staff.manage`, `roles.manage`,
   `venues.manage`, `reports.view_all`, `reports.view_own_venue`, `tasks.assign`,
   `tasks.complete`, `wallet.view`, `payout.request`, `bookings.manage`,
-  `inventory.manage`, `business.manage`. Five presets exist and are cloneable.
+  `inventory.manage`, `business.manage`. Six presets exist and are cloneable
+  (Manager, Waiter, Bartender, Kitchen, Cashier, Front Desk).
   **The role name is flexible** — the owner can create a role with any name (for
   example "Kitchen assistant") and tick the permissions for it.
   **Per-person overrides (client decision 2026-12-24):** on top of the role, the owner
@@ -1349,6 +1350,7 @@ written down.
 | D19 | **A business can be deleted by the platform admin (not only suspended), and an invitation can be deleted (not only revoked).** Business delete cascades every tenant table; staff sign-in accounts and the platform audit log are kept (the audit row is unlinked from the deleted business). Business delete is refused while a payout is in flight. A staff invitation that was accepted cannot be deleted (it is the membership's provenance); pending/expired/revoked rows can. Both deletes require typing `DELETE` in a confirm dialog, re-checked server-side. See `docs/delete-business-and-invitation.md`. | 2026-12-25 | FR-003, FR-043, FR-062 |
 | D20 | **A role can be created while inviting, and a member's role can be changed later.** No new preset is added (job titles are open-ended); instead the invite form offers "+ New role" (start from an existing role's permissions) when the actor holds `role.manage`, and each non-owner member gets a Role select + Change role. Changing role clears that person's per-person overrides (they are a difference against the old base). Assigning a role, inviting into one, or granting an override each refuse permissions the actor does not hold (same escalation rule as the role editor). Renaming a role renames it for everyone holding it, since the role is a live row. See `docs/role-assignment-flow.md`. | 2026-12-25 | FR-041, FR-043 |
 | D21 | **Two-factor authentication for owner and staff accounts, off by default.** Switched on per account at `/console/security` (TOTP via Supabase); once a verified factor exists, every new session must complete `/console/mfa/challenge` before the console opens (the gate lives in `getConsoleContext`). Customer accounts are excluded. The console back link now points to the member's real home (dashboard for `report.sales`, otherwise the board), and a role that opens no console page shows an explanation instead of a 404 — so switching a member to a freshly-made role never locks them out. See `docs/console-nav-role-switch-and-2fa.md`. | 2026-12-27 | FR-041, FR-043, NFR-002 |
+| D22 | **Bartender is a sixth preset role, and an existing hand-made Bartender is adopted rather than duplicated.** The default template is `menu.read`, `order.read.station`, `order.accept`, `order.prepare`, `order.ready`, `order.serve`, `stock.read`, `task.complete` — station-scoped (D14), no money permission. A migration creates it for every provisioned business; where a business already made its own "Bartender" (Dora's bar) the role is kept, the preset permissions it lacked are added without removing any, and it is marked as the preset, so no second role is needed. A station worker with no venue assignment is scoped by station alone (their board was otherwise empty). See `docs/bartender-preset-role.md`. | 2026-12-27 | FR-041, FR-042a |
 
 ## Risks
 
