@@ -16,11 +16,13 @@
  */
 
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { getServiceClient } from './supabase';
 import { getSignedInUser } from './auth';
 import { buildActor, type Actor } from './policy';
 import { isPermission } from './permissions';
 import { effectivePermissions } from './member-permissions';
+import { consoleMfaRequired, getAssuranceState } from './mfa';
 
 /** Cookie holding the user's chosen business when they belong to several. */
 export const ACTIVE_BUSINESS_COOKIE = 'vhm_active_business';
@@ -55,10 +57,30 @@ interface MembershipRow {
  *
  * Null means "this user has nowhere to go" — not "use a default business". The
  * caller renders a 404 or a "no business yet" page, never a guess.
+ *
+ * ## Two-factor gate (client decision 2026-12-27, owner and staff only)
+ *
+ * When the signed-in member has a verified authenticator factor and this session has
+ * not completed it, the request is redirected to `/console/mfa/challenge`. It lives
+ * here because every console page, server action and JSON route resolves its context
+ * through this function — one gate, no page can forget it.
+ *
+ * Two screens pass `allowPendingMfa: true` so they stay reachable while the factor is
+ * pending: the challenge that resolves it, and the security page that explains it.
+ * Customer accounts never reach this module (no membership), so they are unaffected.
  */
-export async function getConsoleContext(): Promise<ConsoleContext | null> {
+export async function getConsoleContext(
+  options: { readonly allowPendingMfa?: boolean } = {},
+): Promise<ConsoleContext | null> {
   const user = await getSignedInUser();
   if (!user) return null;
+
+  if (options.allowPendingMfa !== true) {
+    const assurance = await getAssuranceState();
+    if (consoleMfaRequired(assurance)) {
+      redirect('/console/mfa/challenge');
+    }
+  }
 
   const supabase = getServiceClient();
 

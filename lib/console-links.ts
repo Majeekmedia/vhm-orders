@@ -22,14 +22,29 @@ import type { Permission } from './permissions';
 interface LinkRequirement {
   /** Any ONE of these permissions opens the page. */
   readonly anyOf: readonly Permission[];
+  /**
+   * Open to every member of the business, no permission needed.
+   *
+   * Used for `/console/security` and `/console/mfa/challenge` (a person's own login
+   * and second-factor challenge — nothing to do with their role).
+   */
+  readonly member?: boolean;
 }
 
 /** Page -> the permission(s) its own guard requires. */
 export const CONSOLE_LINK_REQUIREMENTS: Readonly<Record<string, LinkRequirement>> = {
   '/console': {
-    // The overview needs report.sales; anyone who can work orders is redirected to the
-    // board instead of seeing anything (see app/console/page.tsx).
-    anyOf: ['report.sales', 'order.read.all', 'order.read.venue', 'order.read.station'],
+    /*
+     * Openable by every member. The page itself renders one of three real things:
+     * the dashboard (report.sales), a redirect to the orders board (a shift worker),
+     * or an explanation naming the role when it grants no page at all.
+     *
+     * It used to require one of the four view permissions, so a waiter was shown
+     * "Back to console" on the board although the link just bounced them back to the
+     * board they were already on - the dead link reported 2026-12-27.
+     */
+    anyOf: [],
+    member: true,
   },
   '/console/orders': {
     anyOf: ['order.read.all', 'order.read.venue', 'order.read.station'],
@@ -52,6 +67,16 @@ export const CONSOLE_LINK_REQUIREMENTS: Readonly<Record<string, LinkRequirement>
   '/console/wallet': { anyOf: ['wallet.view', 'payout.request'] },
   '/console/branding': { anyOf: ['business.branding.publish'] },
   '/console/reports': { anyOf: ['report.sales'] },
+  /*
+   * Own-account security (two-factor). Open to every member: it is their own login,
+   * so a waiter must be able to switch it on or off without asking the owner.
+   */
+  '/console/security': { anyOf: [], member: true },
+  /*
+   * The second-factor challenge itself. Every member can need it, and it is never
+   * linked from nav (it is reached by redirect while MFA is pending).
+   */
+  '/console/mfa/challenge': { anyOf: [], member: true },
 };
 
 /**
@@ -64,5 +89,39 @@ export const CONSOLE_LINK_REQUIREMENTS: Readonly<Record<string, LinkRequirement>
 export function canOpenConsolePage(actor: Actor, href: string): boolean {
   const requirement = CONSOLE_LINK_REQUIREMENTS[href];
   if (requirement === undefined) return false;
+  // `member: true` means any business member may open it.
+  if (requirement.member === true) return true;
   return requirement.anyOf.some((permission) => allows(actor, permission));
+}
+
+/**
+ * Where this member's "home" link should point.
+ *
+ * A "← Back to console" link on every console page used to work only for people who
+ * could see the overview (`report.sales`). A waiter has no `report.sales`, so `/console`
+ * redirects them straight back to `/console/orders` — the page they were already on.
+ * The link appeared to do nothing (reported 2026-12-27).
+ *
+ * The overview is the home only for people who can see a dashboard. A shift worker's
+ * home is the orders board (or tasks), which is the first page they may open.
+ *
+ * Returns null when the member can open none of them, so a back-link can be omitted
+ * rather than rendered as a dead end.
+ */
+export function consoleHomeHref(actor: Actor): string | null {
+  // The dashboard, for people who can see one.
+  if (allows(actor, 'report.sales')) return '/console';
+  // A shift worker's home is the board (the console overview would redirect there).
+  if (canOpenConsolePage(actor, '/console/orders')) return '/console/orders';
+  if (canOpenConsolePage(actor, '/console/tasks')) return '/console/tasks';
+  // No page of their own: /console explains which role and how to fix it.
+  return '/console';
+}
+
+/** The label matching `consoleHomeHref` - "Back to console" only when it is the overview. */
+export function consoleHomeLabel(actor: Actor): string {
+  const href = consoleHomeHref(actor);
+  if (href === '/console/orders') return 'Back to the board';
+  if (href === '/console/tasks') return 'Back to tasks';
+  return 'Back to console';
 }

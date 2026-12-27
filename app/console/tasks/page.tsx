@@ -11,6 +11,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
+import { ConsoleBackLink } from '../back-link';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -178,7 +179,7 @@ export default async function TasksPage() {
       style={{ display: 'grid', gap: 'var(--space-4)' }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: 'var(--color-accent)' }}>← Back to console</Link>
+        <ConsoleBackLink actor={actor} current="/console/tasks" />
         {canOpenConsolePage(context.actor, '/console/checklists') && (
           <Link href="/console/checklists" style={{ color: 'var(--color-accent)' }}>
             Manage checklists

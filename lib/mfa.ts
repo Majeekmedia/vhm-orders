@@ -115,3 +115,110 @@ export async function getAssuranceState(): Promise<AssuranceState> {
 export function satisfiesAal2(state: AssuranceState): boolean {
   return state.currentLevel === 'aal2';
 }
+
+/* ============================================================================
+ * Two-factor for business accounts — owners and staff (client decision 2026-12-27)
+ * ============================================================================
+ *
+ * The same opt-in rule as the platform admin: **off by default**, switched on by the
+ * account holder in `/console/security`, and once a factor is verified every sign-in
+ * must complete it. Owner and staff accounts only — customer accounts are out of
+ * scope (they never touch a business's money or settings, and the client asked to
+ * exclude them).
+ *
+ * Nothing about enforcement is stored in our database: Supabase holds the factors
+ * (`auth.mfa_factors`) and the assurance level in the access token (`aal1` / `aal2`),
+ * so "has this person switched it on" is a fact about their session, read the same
+ * way for admin and business accounts.
+ */
+
+/**
+ * Must this session complete the second factor before the console opens?
+ *
+ * True only when the account actually has a verified factor (`mfaApplies`) and the
+ * session is still at password-only (`!isAssuranceSatisfied`). A person who has never
+ * enrolled is never blocked — that is what "off by default" has to mean for the rule
+ * to be enforceable at all.
+ */
+export function consoleMfaRequired(state: AssuranceState): boolean {
+  return mfaApplies(state) && !isAssuranceSatisfied(state);
+}
+
+/**
+ * Which console paths a member may reach while their second factor is still pending.
+ *
+ * Just the two doors that make it resolvable: the challenge itself, and the security
+ * page (so someone who lost their authenticator can still see what is going on). A
+ * signed-out read of any other console path is redirected by the page guard anyway.
+ */
+const CONSOLE_MFA_ALLOWED_PATHS: readonly string[] = [
+  '/console/mfa/challenge',
+  '/console/security',
+];
+
+/** May this member open the given path while their second factor is pending? */
+export function isConsoleMfaAllowedPath(pathname: string | null | undefined): boolean {
+  if (typeof pathname !== 'string' || pathname === '') return false;
+  const clean = pathname.split('?')[0]!.split('#')[0]!.replace(/\/+$/, '') || '/';
+  return CONSOLE_MFA_ALLOWED_PATHS.includes(clean);
+}
+
+/**
+ * The factors that can actually be challenged.
+ *
+ * A freshly `enroll`ed factor is `unverified` until the first correct code. Treating
+ * an unverified factor as "has MFA" would lock a person out on an interrupted
+ * enrolment — they would be sent to the challenge, which could never succeed. Only
+ * `verified` counts, exactly as Supabase's own assurance calculation does.
+ */
+export function verifiedTotpFactors(
+  factors:
+    | readonly {
+        readonly id: string;
+        readonly factor_type?: string;
+        readonly type?: string;
+        readonly status: string;
+        readonly created_at?: string;
+      }[]
+    | undefined
+    | null,
+): { readonly id: string; readonly createdAt: string }[] {
+  return (factors ?? [])
+    .filter(
+      (factor) =>
+        factor.status === 'verified' &&
+        (factor.factor_type === 'totp' || factor.type === 'totp'),
+    )
+    .map((factor) => ({ id: factor.id, createdAt: factor.created_at ?? '' }));
+}
+
+/**
+ * Read the assurance state and the current user's factors in one place, for the
+ * console challenge page.
+ *
+ * `getUser()` is already called once by `getSignedInUser()`, so this is one auth call,
+ * not two: the factors come back on the same user object.
+ */
+export async function getConsoleFactorState(): Promise<{
+  readonly assurance: AssuranceState;
+  readonly factors: { readonly id: string; readonly createdAt: string }[];
+}> {
+  const supabase = await getServerClient();
+  const assurance = await getAssuranceState();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    return { assurance, factors: [] };
+  }
+  return {
+    assurance,
+    factors: verifiedTotpFactors(
+      (data.user.factors ?? []) as readonly {
+        id: string;
+        factor_type?: string;
+        type?: string;
+        status: string;
+        created_at?: string;
+      }[],
+    ),
+  };
+}

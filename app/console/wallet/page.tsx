@@ -11,6 +11,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
+import { ConsoleBackLink } from '../back-link';
 import { allows } from '@/lib/policy';
 import { loadWallet } from '@/lib/wallet';
 import { formatNaira } from '@/lib/money';
@@ -39,7 +40,7 @@ export default async function WalletPage() {
   if (!context) notFound();
   if (!allows(context.actor, 'wallet.view')) notFound();
 
-  const { business } = context;
+  const { business, actor } = context;
   const wallet = await loadWallet(business.id);
 
   const entries = wallet.entries.map((entry) => ({
@@ -56,9 +57,7 @@ export default async function WalletPage() {
       style={{ display: 'grid', gap: 'var(--space-4)' }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
-          ← Back to console
-        </Link>
+        <ConsoleBackLink actor={actor} current="/console/wallet" />
       </nav>
 
       <header style={{ marginBottom: '1.5rem' }}>

@@ -18,6 +18,7 @@ import { allows } from '@/lib/policy';
 import { formatNaira } from '@/lib/money';
 import { loadReport } from '@/lib/reports-loader';
 import { Card, Panel, SectionHeader } from '@/components/ui';
+import { ConsoleBackLink } from '../back-link';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,7 +78,7 @@ export default async function ReportsPage({
   if (!context) notFound();
   if (!allows(context.actor, 'report.sales')) notFound();
 
-  const { business } = context;
+  const { business, actor } = context;
   const params = await searchParams;
   const report = await loadReport(business.id, {
     from: typeof params.from === 'string' ? params.from : undefined,
@@ -91,9 +92,7 @@ export default async function ReportsPage({
   return (
     <main style={{ display: 'grid', gap: 'var(--space-5)' }}>
       <nav style={{ fontSize: 'var(--text-base)', display: 'flex', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
-        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
-          {'\u2190'} Back to console
-        </Link>
+        <ConsoleBackLink actor={actor} current="/console/reports" />
       </nav>
 
       <SectionHeader

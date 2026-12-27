@@ -13,6 +13,7 @@ import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { loadBoard } from '@/lib/board-loader';
+import { ConsoleBackLink } from '../back-link';
 import { LiveOrderBoard } from './live-order-board';
 
 export const dynamic = 'force-dynamic';
@@ -46,14 +47,15 @@ export default async function OrdersPage() {
     <main
       style={{ display: 'grid', gap: 'var(--space-4)' }}
     >
-      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+      <nav
+        className="console-top-links"
+        style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}
+      >
         {/* Only links whose page this member may actually open. A waiter has no
-            venue.manage, so "Venues and QR codes" used to be shown and 404ed. */}
-        {canOpenConsolePage(actor, '/console') && (
-          <Link href="/console" style={{ color: 'var(--color-accent)' }}>
-            ← Back to console
-          </Link>
-        )}
+            venue.manage, so "Venues and QR codes" used to be shown and 404ed. The
+            console link goes to the member's real home: the overview for a manager,
+            nothing for a shift worker (their home IS this board). */}
+        <ConsoleBackLink actor={actor} current="/console/orders" />
         {canOpenConsolePage(actor, '/console/venues') && (
           <Link href="/console/venues" style={{ color: 'var(--color-accent)' }}>
             Venues and QR codes

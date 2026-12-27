@@ -51,7 +51,9 @@ function bottomNavFor(actor: Parameters<typeof canOpenConsolePage>[0]): BottomNa
 }
 
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
-  const context = await getConsoleContext();
+  // `allowPendingMfa`: the layout must not redirect on its own, or the challenge page
+  // (which sits under /console) would redirect to itself. Each page runs the gate.
+  const context = await getConsoleContext({ allowPendingMfa: true });
   const navItems = context ? bottomNavFor(context.actor) : [];
   /*
    * Open-task notices for the header bell. Only loaded when the context exists (a
@@ -144,6 +146,24 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
             {context !== null && <ConsoleBell initial={notices} />}
+            {context !== null && (
+              <Link
+                href="/console/security"
+                className="focus-ring"
+                style={{
+                  borderRadius: 'var(--radius-full)',
+                  padding: 'var(--space-1) var(--space-3)',
+                  fontSize: 'var(--text-sm)',
+                  fontWeight: 'var(--weight-semibold)',
+                  color: '#ffffff',
+                  textDecoration: 'none',
+                  border: '1px solid rgba(255,255,255,0.3)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Security
+              </Link>
+            )}
             <form action="/logout" method="post">
             <button
               type="submit"

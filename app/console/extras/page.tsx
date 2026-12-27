@@ -9,6 +9,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
+import { ConsoleBackLink } from '../back-link';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -48,7 +49,7 @@ export default async function ExtrasPage() {
   const canEditMenu = allows(context.actor, 'menu.edit');
   if (!canAdjust && !canEditMenu) notFound();
 
-  const { business } = context;
+  const { business, actor } = context;
   const supabase = getServiceClient();
 
   const [{ data: groupRows }, { data: modifierRows }, { data: linkRows }] = await Promise.all([
@@ -112,9 +113,7 @@ export default async function ExtrasPage() {
       style={{ display: 'grid', gap: 'var(--space-4)' }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
-        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
-          ← Back to console
-        </Link>
+        <ConsoleBackLink actor={actor} current="/console/extras" />
         {canOpenConsolePage(context.actor, '/console/menu') && (
   <Link href="/console/menu" style={{ color: 'var(--color-accent)' }}>
     Menu

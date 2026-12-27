@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
+import { ConsoleBackLink } from '../back-link';
 import { BrandingEditor } from './branding-editor';
 import { loadBranding } from './actions';
 
@@ -27,7 +28,7 @@ export default async function BrandingPage() {
 
   if (!allows(context.actor, 'business.branding.publish')) notFound();
 
-  const { business } = context;
+  const { business, actor } = context;
   const { draft, published, themeVersion } = await loadBranding(business.id);
 
   return (
@@ -35,9 +36,7 @@ export default async function BrandingPage() {
       style={{ display: 'grid', gap: 'var(--space-4)' }}
     >
       <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem' }}>
-        <Link href="/console" style={{ color: 'var(--color-accent)' }}>
-          ← Back to console
-        </Link>
+        <ConsoleBackLink actor={actor} current="/console/branding" />
       </nav>
 
       <header style={{ marginBottom: '1.75rem' }}>

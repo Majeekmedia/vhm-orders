@@ -95,9 +95,39 @@ export default async function ConsoleOverviewPage() {
     allows(actor, 'order.read.venue') ||
     allows(actor, 'order.read.station');
 
+  /*
+   * A member whose role grants no console page at all.
+   *
+   * Switching a staff member to a freshly-made role (for example a new "Bartender"
+   * role created with a few permissions copied from a template) can leave them with
+   * nothing openable. Before 2026-12-27 `/console` simply called notFound(), so after
+   * the switch the member was locked out of the whole console — which is exactly what
+   * looked like "changing the role did not work".
+   *
+   * A real explanation names the role and the fix (the owner adds a permission), so
+   * nobody is left staring at a 404 that looks like the platform is broken.
+   */
   if (!canSeeOverview) {
     if (canWorkOrders) redirect('/console/orders');
-    notFound();
+    if (allows(actor, 'task.complete') || allows(actor, 'task.assign')) redirect('/console/tasks');
+
+    return (
+      <div style={{ maxWidth: 'var(--console-narrow)' }}>
+        <SectionHeader title="Your role has no console pages yet" />
+        <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-3)' }}>
+          <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>
+            You are signed in to <strong>{business.name}</strong>, but your role has no
+            permissions that open any page here yet.
+          </p>
+          <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>
+            Ask the owner to open <strong>Roles and permissions</strong> and add what this
+            role needs — for example “View orders for assigned venues only” for a waiter,
+            or “View only the orders for the station(s) you work” for a bar or kitchen
+            role.
+          </p>
+        </Card>
+      </div>
+    );
   }
 
   const canEditMenu = allows(actor, 'menu.edit');
