@@ -1,5 +1,5 @@
-/**
- * Stock page (FR-048 – FR-050).
+﻿/**
+ * Stock page (FR-048 â€“ FR-050).
  *
  * Guard: `stock.adjust`, not `menu.edit`. A manager holds both; a cashier may hold
  * neither; a kitchen lead might hold `stock.adjust` without `menu.edit`, which is the
@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -19,7 +20,7 @@ import { StockManager, type AdjustmentView, type StockItemView } from './stock-m
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Stock — Village Headmaster Orders',
+  title: 'Stock â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -109,7 +110,13 @@ export default async function StockPage() {
         </p>
       </header>
 
-      <StockManager items={itemViews} recentAdjustments={adjustmentViews} />
+      <StockManager
+        items={itemViews}
+        recentAdjustments={adjustmentViews}
+        canOpenMenu={canOpenConsolePage(context.actor, '/console/menu')}
+      />
+
+      <RelatedLinks current="/console/stock" />
     </main>
   );
 }

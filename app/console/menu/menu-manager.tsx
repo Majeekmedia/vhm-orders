@@ -73,12 +73,20 @@ export interface AddOnGroupSummary {
   readonly optionCount: number;
 }
 
+/** A permission-filtered link to another console page, resolved on the server. */
+export interface MenuPageLink {
+  readonly href: string;
+  readonly label: string;
+}
+
 export function MenuManager({
   categories,
   stations,
   categoryOptions,
   addOnGroups,
   attachedGroupIdsByItem,
+  addOnPageLink,
+  extrasPageLink,
   canEdit,
   canAdjustStock,
 }: {
@@ -90,6 +98,10 @@ export function MenuManager({
   addOnGroups: readonly AddOnGroupSummary[];
   /** item id -> the add-on group ids attached to it. */
   attachedGroupIdsByItem: Readonly<Record<string, readonly string[]>>;
+  /** Link to the page where add-on groups are built, if this member may open it. */
+  addOnPageLink: MenuPageLink | null;
+  /** Link to the page where an option is switched on or off, if allowed. */
+  extrasPageLink: MenuPageLink | null;
   canEdit: boolean;
   /** `stock.adjust`: shows the Stock tab in the item panel. */
   canAdjustStock: boolean;
@@ -177,6 +189,8 @@ export function MenuManager({
                 categoryOptions={categoryOptions}
                 parentOptions={parentOptions}
                 groupsForItem={groupsForItem}
+                addOnPageLink={addOnPageLink}
+                extrasPageLink={extrasPageLink}
                 canEdit={canEdit}
                 canAdjustStock={canAdjustStock}
                 isFirst={index === 0}
@@ -203,6 +217,8 @@ export function MenuManager({
                       categoryOptions={categoryOptions}
                       parentOptions={parentOptions}
                       groupsForItem={groupsForItem}
+                      addOnPageLink={addOnPageLink}
+                      extrasPageLink={extrasPageLink}
                       canEdit={canEdit}
                       canAdjustStock={canAdjustStock}
                       isFirst
@@ -225,6 +241,8 @@ function CategorySection({
   categoryOptions,
   parentOptions,
   groupsForItem,
+  addOnPageLink,
+  extrasPageLink,
   canEdit,
   canAdjustStock,
   isFirst,
@@ -236,6 +254,8 @@ function CategorySection({
   categoryOptions: readonly CategoryOption[];
   parentOptions: readonly { readonly id: string; readonly name: string }[];
   groupsForItem: (itemId: string) => readonly ItemGroupView[];
+  addOnPageLink: MenuPageLink | null;
+  extrasPageLink: MenuPageLink | null;
   canEdit: boolean;
   canAdjustStock: boolean;
   isFirst: boolean;
@@ -343,6 +363,8 @@ function CategorySection({
               stations={stations}
               categoryOptions={categoryOptions}
               addOnGroups={groupsForItem(item.id)}
+              addOnPageLink={addOnPageLink}
+              extrasPageLink={extrasPageLink}
               canEdit={canEdit}
               canAdjustStock={canAdjustStock}
             />
@@ -476,6 +498,8 @@ function ItemRow({
   stations,
   categoryOptions,
   addOnGroups,
+  addOnPageLink,
+  extrasPageLink,
   canEdit,
   canAdjustStock,
 }: {
@@ -483,6 +507,8 @@ function ItemRow({
   stations: readonly MenuStation[];
   categoryOptions: readonly CategoryOption[];
   addOnGroups: readonly ItemGroupView[];
+  addOnPageLink: MenuPageLink | null;
+  extrasPageLink: MenuPageLink | null;
   canEdit: boolean;
   canAdjustStock: boolean;
 }) {
@@ -603,6 +629,8 @@ function ItemRow({
           canAdjustStock={canAdjustStock}
           variants={item.variants}
           addOnGroups={addOnGroups}
+          addOnPageLink={addOnPageLink}
+          extrasPageLink={extrasPageLink}
           onClose={() => setOpen(false)}
         />
       )}

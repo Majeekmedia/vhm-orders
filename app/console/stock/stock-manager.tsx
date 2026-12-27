@@ -16,6 +16,7 @@
  */
 
 import { useActionState, useState } from 'react';
+import Link from 'next/link';
 import { adjustStockAction, setStockTrackingAction } from '../menu/actions';
 import { initialMenuState } from '../menu/state';
 
@@ -49,9 +50,12 @@ const REASON_LABELS: Record<string, string> = {
 export function StockManager({
   items,
   recentAdjustments,
+  canOpenMenu,
 }: {
   items: readonly StockItemView[];
   recentAdjustments: readonly AdjustmentView[];
+  /** Whether the empty-state link to the Menu page may be shown (`menu.edit`). */
+  canOpenMenu: boolean;
 }) {
   const tracked = items.filter((item) => item.isStockTracked);
   const lowCount = tracked.filter(
@@ -90,7 +94,18 @@ export function StockManager({
 
         {items.length === 0 ? (
           <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-            No items yet. Add items on the menu screen first.
+            No items yet.{' '}
+            {canOpenMenu ? (
+              <>
+                Items are added on the{' '}
+                <Link href="/console/menu" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                  Menu
+                </Link>{' '}
+                page.
+              </>
+            ) : (
+              'Ask the owner to add items on the Menu page.'
+            )}
           </p>
         ) : (
           <div

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Shifts page (FR-044). Guard: `staff.manage`.
  */
 
@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -16,7 +17,7 @@ import { ShiftsManager, type ShiftView, type StaffOption, type VenueOption } fro
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Shifts — Village Headmaster Orders',
+  title: 'Shifts â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -113,6 +114,8 @@ export default async function ShiftsPage() {
       </header>
 
       <ShiftsManager shifts={shifts} venues={venues} staff={staff} />
+
+      <RelatedLinks current="/console/shifts" />
     </main>
   );
 }

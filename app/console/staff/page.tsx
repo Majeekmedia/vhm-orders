@@ -1,8 +1,8 @@
-/**
+﻿/**
  * Staff page (FR-042, FR-043).
  *
  * Guard: `staff.manage`. A waiter must not be able to invite people or disable
- * accounts — the permission exists separately from `menu.edit` precisely so a kitchen
+ * accounts â€” the permission exists separately from `menu.edit` precisely so a kitchen
  * lead can be given one without the other.
  */
 
@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -28,7 +29,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Staff — Village Headmaster Orders',
+  title: 'Staff â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -130,7 +131,7 @@ export default async function StaffPage() {
 
   /*
    * Member emails live in `auth.users`, not in `business_members`. One lookup for the
-   * whole page rather than one per row — a business with 40 staff would otherwise make
+   * whole page rather than one per row â€” a business with 40 staff would otherwise make
    * 40 auth calls to render a list.
    */
   const userIds = (memberRows ?? []).map((row) => row.user_id);
@@ -214,6 +215,8 @@ export default async function StaffPage() {
         currentUserId={actor.userId}
         canManageRoles={canManageRoles}
       />
+
+      <RelatedLinks current="/console/staff" />
     </main>
   );
 }

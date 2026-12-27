@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Extras availability page.
  *
  * Guard: `stock.adjust` **or** `menu.edit`. An extra is both inventory and catalogue, and
@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -18,7 +19,7 @@ import { ExtrasManager, type ExtraGroupView, type ExtraView } from './extras-man
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Add-ons — Village Headmaster Orders',
+  title: 'Add-ons â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -73,7 +74,7 @@ export default async function ExtrasPage() {
   /*
    * `modifiers` has no business_id, so rows are filtered by the groups that belong to
    * this business. Doing it here rather than relying on RLS keeps the service-client
-   * path honest — the service client bypasses RLS, so this filter is the boundary.
+   * path honest â€” the service client bypasses RLS, so this filter is the boundary.
    */
   const ownGroupIds = new Set((groupRows ?? []).map((row) => row.id));
   const ownModifiers = (modifierRows ?? []).filter((row) => ownGroupIds.has(row.group_id));
@@ -134,12 +135,17 @@ export default async function ExtrasPage() {
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Add-ons</h1>
         <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-          Extras offered under {business.name}&apos;s dishes — extra beef, plantain, salad and
+          Extras offered under {business.name}&apos;s dishes â€” extra beef, plantain, salad and
           so on. Availability here applies to every dish that offers the option.
         </p>
       </header>
 
-      <ExtrasManager groups={groups} />
+      <ExtrasManager
+        groups={groups}
+        canOpenAddOnGroups={canOpenConsolePage(context.actor, '/console/addons')}
+      />
+
+      <RelatedLinks current="/console/extras" />
     </main>
   );
 }

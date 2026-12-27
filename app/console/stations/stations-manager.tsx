@@ -11,6 +11,7 @@
  */
 
 import { useActionState, useState } from 'react';
+import Link from 'next/link';
 import {
   createStationAction,
   deleteStationAction,
@@ -38,9 +39,12 @@ export interface StaffOption {
 export function StationsManager({
   stations,
   staff,
+  canOpenStaff,
 }: {
   stations: readonly StationView[];
   staff: readonly StaffOption[];
+  /** Whether this member may open the Staff page (`staff.manage`). */
+  canOpenStaff: boolean;
 }) {
   return (
     <div style={{ display: 'grid', gap: '2rem' }}>
@@ -89,7 +93,17 @@ export function StationsManager({
         <div style={{ border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
           {staff.length === 0 ? (
             <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
-              No active staff yet. Invite staff first.
+              No active staff yet.{' '}
+              {canOpenStaff ? (
+                <>
+                  <Link href="/console/staff" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                    Invite staff
+                  </Link>{' '}
+                  first, then come back to assign them to a station.
+                </>
+              ) : (
+                'Ask the owner to invite staff first.'
+              )}
             </p>
           ) : (
             <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>

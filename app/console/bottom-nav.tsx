@@ -35,6 +35,16 @@ export interface BottomNavItem {
   readonly badge?: number;
 }
 
+/** The icon for a primary-nav href. Unknown hrefs get the neutral grid. */
+export function bottomNavIcon(href: string): BottomNavItem['icon'] {
+  if (href === '/console/orders') return 'orders';
+  if (href === '/console/orders/take') return 'take';
+  if (href === '/console/tasks') return 'tasks';
+  if (href === '/console/menu') return 'menu';
+  if (href === '/console/venues') return 'venues';
+  return 'console';
+}
+
 const CSS = `
   .console-bottom-nav { display: none; }
   @media (max-width: 40rem) {

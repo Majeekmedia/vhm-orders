@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -156,6 +157,8 @@ export default async function VenuesPage() {
       </header>
 
       <VenueManager venues={venues} />
+
+      <RelatedLinks current="/console/venues" />
     </main>
   );
 }

@@ -23,9 +23,11 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getConsoleContext } from '@/lib/console-context';
-import { canOpenConsolePage } from '@/lib/console-links';
+import { primaryNavFor, consoleHomeHref, navShortLabel } from '@/lib/console-links';
+import { consoleMfaRequired, getAssuranceState } from '@/lib/mfa';
 import { loadNotices } from '@/lib/notices-loader';
-import { ConsoleBottomNav, type BottomNavItem } from './bottom-nav';
+import { ConsoleBottomNav, bottomNavIcon, type BottomNavItem } from './bottom-nav';
+import { ConsoleTopNav, type TopNavItem } from './top-nav';
 import { ConsoleBell } from './console-bell';
 
 export const metadata = {
@@ -33,37 +35,62 @@ export const metadata = {
 };
 
 /**
- * The bottom nav the member is allowed to use.
+ * The phone tab bar the member is allowed to use.
  *
- * Computed on the server from the actor's permissions, so the tab bar never offers a
- * page the member would 404 on. Order = how a shift worker moves through a service.
+ * The list itself comes from `primaryNavFor` - the same list the desktop header bar
+ * renders - so the two presentations can never disagree about what exists, what it is
+ * called, or what order it is in. Only the icon is decided here, because the desktop bar
+ * shows text only.
  */
-function bottomNavFor(actor: Parameters<typeof canOpenConsolePage>[0]): BottomNavItem[] {
-  const candidates: BottomNavItem[] = [
-    { href: '/console/orders', label: 'Orders', icon: 'orders' },
-    { href: '/console/orders/take', label: 'Take', icon: 'take' },
-    { href: '/console/tasks', label: 'Tasks', icon: 'tasks' },
-    { href: '/console/menu', label: 'Menu', icon: 'menu' },
-    { href: '/console/venues', label: 'Venues', icon: 'venues' },
-    { href: '/console', label: 'Console', icon: 'console' },
-  ];
-  return candidates.filter((item) => canOpenConsolePage(actor, item.href));
+function bottomNavFor(actor: Parameters<typeof primaryNavFor>[0]): BottomNavItem[] {
+  return primaryNavFor(actor).map((link) => ({
+    href: link.href,
+    // Short label: a 360px screen gives each tab about a sixth of the width.
+    label: navShortLabel(link.href),
+    icon: bottomNavIcon(link.href),
+  }));
 }
 
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
   // `allowPendingMfa`: the layout must not redirect on its own, or the challenge page
   // (which sits under /console) would redirect to itself. Each page runs the gate.
   const context = await getConsoleContext({ allowPendingMfa: true });
-  const navItems = context ? bottomNavFor(context.actor) : [];
+  const [navItems, assurance] = await Promise.all([
+    Promise.resolve(context ? bottomNavFor(context.actor) : []),
+    getAssuranceState(),
+  ]);
+
+  /*
+   * While a second factor is outstanding the member may only reach the challenge and
+   * the security page; every other console route redirects them back to the challenge.
+   * Painting navigation that leads nowhere would be offering routes that bounce, so the
+   * bars are hidden until the session is at the assurance level the account requires.
+   */
+  const mfaPending = consoleMfaRequired(assurance);
+  const navLinks: TopNavItem[] = mfaPending
+    ? []
+    : navItems.map((item) => ({ href: item.href, label: item.label }));
+
+  /*
+   * Where the logo goes. `/console` redirects a shift worker straight back to the board
+   * they are already on, so the brand link goes to the member's real home instead - the
+   * dashboard for a manager, the board for a waiter, tasks for a role with nothing else.
+   */
+  const homeHref = context ? consoleHomeHref(context.actor) : null;
+
   /*
    * Open-task notices for the header bell. Only loaded when the context exists (a
    * signed-out request has nothing to count). The payload is handed to the client
    * component as the first render, then it polls the same loader.
    */
   const notices = context ? await loadNotices(context) : { count: 0, notices: [] };
-  const navWithBadges = navItems.map((item) =>
-    item.href === '/console/tasks' && notices.count > 0 ? { ...item, badge: notices.count } : item,
-  );
+  const navWithBadges = mfaPending
+    ? []
+    : navItems.map((item) =>
+        item.href === '/console/tasks' && notices.count > 0
+          ? { ...item, badge: notices.count }
+          : item,
+      );
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -105,7 +132,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
           }}
         >
           <Link
-            href="/console"
+            href={homeHref ?? '/console'}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -185,6 +212,10 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
           </form>
           </div>
         </div>
+
+        {/* The desktop primary bar. Same list the phone tab bar renders, from
+            `primaryNavFor`, so the two presentations cannot disagree. */}
+        <ConsoleTopNav items={navLinks} />
       </header>
 
       <main

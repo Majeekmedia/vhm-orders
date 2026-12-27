@@ -27,7 +27,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { OrderBoard, type BoardOrderView, type BoardSessionView, type BoardStaffing } from './order-board';
+import { OrderBoard, type BoardOrderView, type BoardScopeHint, type BoardSessionView, type BoardStaffing } from './order-board';
 import { getBrowserClient } from '@/lib/supabase-browser';
 import {
   enqueue,
@@ -64,12 +64,15 @@ export interface BoardPayload {
 export function LiveOrderBoard({
   initial,
   can,
+  scopeHint,
 }: {
   initial: BoardPayload;
   can: {
     readonly closeSession: boolean;
     readonly takeOrder: boolean;
   };
+  /** Set when this board is limited to a station or a venue, so an empty board explains itself. */
+  scopeHint?: BoardScopeHint | null;
 }) {
   const [data, setData] = useState<BoardPayload>(initial);
   const [online, setOnline] = useState(true);
@@ -553,6 +556,7 @@ export function LiveOrderBoard({
         sessions={data.sessions}
         staffing={data.staffing}
         can={can}
+        scopeHint={scopeHint ?? null}
         newIds={newIds}
       />
     </div>

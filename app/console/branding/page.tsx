@@ -1,8 +1,8 @@
-/**
+﻿/**
  * Branding editor page (FR-007, FR-008).
  *
- * Guard order is the console standard: session → membership → permission. A user
- * without `business.branding.publish` gets a 404, not a form that rejects on submit —
+ * Guard order is the console standard: session â†’ membership â†’ permission. A user
+ * without `business.branding.publish` gets a 404, not a form that rejects on submit â€”
  * showing the form would confirm the page exists and waste their time.
  */
 
@@ -12,13 +12,14 @@ import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { allows } from '@/lib/policy';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { BrandingEditor } from './branding-editor';
 import { loadBranding } from './actions';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Branding — Village Headmaster Orders',
+  title: 'Branding â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -54,6 +55,8 @@ export default async function BrandingPage() {
         published={published}
         themeVersion={themeVersion}
       />
+
+      <RelatedLinks current="/console/branding" />
     </main>
   );
 }

@@ -12,6 +12,7 @@
  */
 
 import { useActionState, useState } from 'react';
+import Link from 'next/link';
 import { formatNaira } from '@/lib/money';
 import {
   createVariantAction,
@@ -39,7 +40,11 @@ export function VariantManager({ items }: { items: readonly VariantItemView[] })
   if (items.length === 0) {
     return (
       <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-        No dishes yet. Add a dish on the Menu screen first; then add its variants here.
+        No dishes yet. A dish is added on the{' '}
+        <Link href="/console/menu" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+          Menu
+        </Link>{' '}
+        page - then its variants can be added here, or straight from the dish on the menu.
       </p>
     );
   }

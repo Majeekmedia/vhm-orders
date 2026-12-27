@@ -1,7 +1,7 @@
-/**
+﻿/**
  * Stations page (client decision 2026-12-24).
  *
- * Guard: `station.manage`. A station is where an order line is prepared — Bar, Kitchen,
+ * Guard: `station.manage`. A station is where an order line is prepared â€” Bar, Kitchen,
  * Hotel Kitchen. The owner adds, renames and removes stations here and assigns staff to
  * a station, so the board shows each person only their station's tickets.
  */
@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -19,7 +20,7 @@ import { StationsManager, type StationView, type StaffOption } from './stations-
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Stations — Village Headmaster Orders',
+  title: 'Stations â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -113,13 +114,19 @@ export default async function StationsPage() {
       <header style={{ marginBottom: '1.75rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Stations</h1>
         <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-          A station is where an order is prepared — Bar, Kitchen, Hotel Kitchen. Assign
+          A station is where an order is prepared â€” Bar, Kitchen, Hotel Kitchen. Assign
           staff to a station and the board shows them only that station&apos;s tickets: bar
           orders reach the bartender, food orders reach the kitchen.
         </p>
       </header>
 
-      <StationsManager stations={stations} staff={staff} />
+      <StationsManager
+        stations={stations}
+        staff={staff}
+        canOpenStaff={canOpenConsolePage(context.actor, '/console/staff')}
+      />
+
+      <RelatedLinks current="/console/stations" />
     </main>
   );
 }

@@ -1,5 +1,5 @@
-/**
- * Security page — two-factor for the signed-in owner or staff member (client decision
+﻿/**
+ * Security page â€” two-factor for the signed-in owner or staff member (client decision
  * 2026-12-27).
  *
  * Open to every member of the business (`allowPendingMfa: true`): it is their own
@@ -14,12 +14,13 @@ import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { consoleMfaRequired, getConsoleFactorState } from '@/lib/mfa';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { SecurityPanel, type FactorSummary } from './security-panel';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Security — Village Headmaster Orders',
+  title: 'Security â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -83,6 +84,8 @@ export default async function SecurityPage() {
           signed in on, or ask Village Headmaster to reset it.
         </p>
       </section>
+
+      <RelatedLinks current="/console/security" />
     </main>
   );
 }

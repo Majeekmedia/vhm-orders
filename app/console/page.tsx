@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { getSignedInUser } from '@/lib/auth';
+import { canOpenConsolePage } from '@/lib/console-links';
 import { allows } from '@/lib/policy';
 import { Banner, Card, SectionHeader } from '@/components/ui';
 
@@ -120,10 +121,16 @@ export default async function ConsoleOverviewPage() {
             permissions that open any page here yet.
           </p>
           <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>
-            Ask the owner to open <strong>Roles and permissions</strong> and add what this
-            role needs — for example “View orders for assigned venues only” for a waiter,
-            or “View only the orders for the station(s) you work” for a bar or kitchen
-            role.
+            Ask the owner to open{' '}
+            {canOpenConsolePage(actor, '/console/roles') ? (
+              <Link href="/console/roles" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                Roles and permissions
+              </Link>
+            ) : (
+              <strong>Roles and permissions</strong>
+            )}{' '}
+            and add what this role needs — for example “See orders for their venues” for a
+            waiter, or “See orders for their station” for a bar or kitchen role.
           </p>
         </Card>
       </div>

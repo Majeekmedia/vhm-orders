@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -234,6 +235,19 @@ export default async function MenuPage() {
   }
 
   const noStations = stationList.length === 0;
+  const canManageStations = canOpenConsolePage(context.actor, '/console/stations');
+
+  /*
+   * Links the item panel cannot compute itself: it is a client component, so it gets the
+   * already-filtered destinations from the server. `canOpenConsolePage` is the same
+   * check the pages' own guards use, so a link here can never 404.
+   */
+  const addOnPageLink = canOpenConsolePage(context.actor, '/console/addons')
+    ? { href: '/console/addons', label: 'Add-on groups' }
+    : null;
+  const extrasPageLink = canOpenConsolePage(context.actor, '/console/extras')
+    ? { href: '/console/extras', label: 'Add-ons availability' }
+    : null;
 
   /*
    * Every non-archived category, flat, for the item panel's "category" select: a dish
@@ -284,9 +298,17 @@ export default async function MenuPage() {
             color: 'var(--color-warning)',
           }}
         >
-          This business has no preparation stations yet. Items will still be sellable, but
-          orders cannot be routed to a kitchen or bar until stations exist. Stations are
-          created with the business; if this is unexpected, contact Village Headmaster.
+          This business has no preparation stations yet. Items are still sellable, but
+          orders cannot be routed to a kitchen or bar until stations exist.
+          {canManageStations && (
+            <>
+              {' '}
+              <Link href="/console/stations" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                Create a station
+              </Link>
+              .
+            </>
+          )}
         </p>
       )}
 
@@ -296,9 +318,13 @@ export default async function MenuPage() {
         categoryOptions={categoryOptions}
         addOnGroups={addOnGroups}
         attachedGroupIdsByItem={attachedGroupIdsByItem}
+        addOnPageLink={addOnPageLink}
+        extrasPageLink={extrasPageLink}
         canEdit
         canAdjustStock={allows(context.actor, 'stock.adjust')}
       />
+
+      <RelatedLinks current="/console/menu" />
     </main>
   );
 }

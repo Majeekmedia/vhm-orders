@@ -13,6 +13,7 @@
  */
 
 import { useActionState } from 'react';
+import Link from 'next/link';
 import {
   createTaskAction,
   setTaskStatusAction,
@@ -55,19 +56,34 @@ export function TasksManager({
   assignable,
   staff,
   currentUserId,
+  canOpenChecklists,
 }: {
   checklists: readonly ChecklistDayView[];
   myTasks: readonly OneOffTaskView[];
   assignable: boolean;
   staff: readonly StaffOption[];
   currentUserId: string;
+  /** Whether this member may open the Checklists page (`checklist.manage`). */
+  canOpenChecklists: boolean;
 }) {
   return (
     <div style={{ display: 'grid', gap: '1.75rem' }}>
       <section>
         <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.125rem' }}>Today&apos;s checklists</h2>
         {checklists.length === 0 ? (
-          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>No checklists for today.</p>
+          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
+            Nothing on the checklist for today.{' '}
+            {canOpenChecklists ? (
+              <>
+                <Link href="/console/checklists" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                  Manage checklists
+                </Link>{' '}
+                to create one for your team.
+              </>
+            ) : (
+              'Your manager sets these up.'
+            )}
+          </p>
         ) : (
           <div style={{ display: 'grid', gap: '0.75rem' }}>
             {checklists.map((checklist) => (

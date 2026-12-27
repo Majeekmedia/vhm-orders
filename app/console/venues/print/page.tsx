@@ -34,6 +34,7 @@ import { allows } from '@/lib/policy';
 import { getServiceClient } from '@/lib/supabase';
 import { venueQrUrl } from '@/lib/venues';
 import { qrSvg } from '@/lib/qr';
+import { RelatedLinks } from '../../related-links';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,6 +96,9 @@ export default async function QrPrintPage() {
           per venue. Print the same sticker as many times as you need and place it wherever
           guests are. A code only orders while its venue is open.
         </p>
+        <div style={{ marginTop: '0.75rem' }}>
+          <RelatedLinks current="/console/venues/print" />
+        </div>
       </div>
 
       {rows.length === 0 ? (

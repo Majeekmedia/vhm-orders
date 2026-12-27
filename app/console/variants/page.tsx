@@ -1,8 +1,8 @@
-/**
+﻿/**
  * Variant editor (FR-011).
  *
  * An item with variants must have one chosen before it can be added; the catalogue
- * resolver refuses it otherwise. This is the screen that creates them — previously
+ * resolver refuses it otherwise. This is the screen that creates them â€” previously
  * `menu_variants` could only be populated by SQL, so a manager could not add
  * "Full / Half" to a dish.
  *
@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -22,7 +23,7 @@ import { VariantManager, type VariantItemView } from './variant-manager';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Variants — Village Headmaster Orders',
+  title: 'Variants â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -114,6 +115,8 @@ export default async function VariantsPage() {
       </header>
 
       <VariantManager items={items} />
+
+      <RelatedLinks current="/console/variants" />
     </main>
   );
 }

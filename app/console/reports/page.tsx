@@ -19,6 +19,7 @@ import { formatNaira } from '@/lib/money';
 import { loadReport } from '@/lib/reports-loader';
 import { Card, Panel, SectionHeader } from '@/components/ui';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 
 export const dynamic = 'force-dynamic';
 
@@ -323,6 +324,8 @@ export default async function ReportsPage({
           </Panel>
         )}
       </section>
+
+      <RelatedLinks current="/console/reports" />
     </main>
   );
 }

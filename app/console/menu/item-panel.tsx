@@ -34,6 +34,7 @@
  */
 
 import { useActionState, useState } from 'react';
+import Link from 'next/link';
 import { formatNaira } from '@/lib/money';
 import { koboToNairaInput } from '@/lib/naira';
 import {
@@ -71,12 +72,24 @@ import {
 } from './ui';
 import type { MenuItemView, MenuStation } from './menu-types';
 
+/** Inline link inside explanatory copy. */
+const linkStyle: React.CSSProperties = {
+  color: 'var(--color-accent)',
+  fontWeight: 600,
+};
+
 /** One attached add-on group, with whether the dish has it. */
 export interface ItemGroupView {
   readonly id: string;
   readonly name: string;
   readonly optionCount: number;
   readonly attached: boolean;
+}
+
+/** A permission-filtered link to another console page, resolved on the server. */
+export interface MenuPageLink {
+  readonly href: string;
+  readonly label: string;
 }
 
 export interface ItemPanelProps {
@@ -88,6 +101,10 @@ export interface ItemPanelProps {
   readonly canAdjustStock: boolean;
   readonly variants: MenuItemView['variants'];
   readonly addOnGroups: readonly ItemGroupView[];
+  /** Where add-on groups are built, if this member may open the page. */
+  readonly addOnPageLink: MenuPageLink | null;
+  /** Where an option is switched on or off, if this member may open the page. */
+  readonly extrasPageLink: MenuPageLink | null;
   readonly onClose: () => void;
 }
 
@@ -102,6 +119,8 @@ export function ItemPanel({
   canAdjustStock,
   variants,
   addOnGroups,
+  addOnPageLink,
+  extrasPageLink,
   onClose,
 }: ItemPanelProps) {
   const [tab, setTab] = useState<'edit' | 'variants' | 'addons' | 'stock' | 'danger'>('edit');
@@ -160,7 +179,14 @@ export function ItemPanel({
         <EditTab item={item} categories={categories} stations={stations} />
       )}
       {tab === 'variants' && <VariantsTab item={item} variants={variants} />}
-      {tab === 'addons' && <AddOnsTab item={item} groups={addOnGroups} />}
+      {tab === 'addons' && (
+        <AddOnsTab
+          item={item}
+          groups={addOnGroups}
+          addOnPageLink={addOnPageLink}
+          extrasPageLink={extrasPageLink}
+        />
+      )}
       {tab === 'stock' && canAdjustStock && <StockTab item={item} />}
       {tab === 'danger' && <DangerTab item={item} />}
     </div>
@@ -546,21 +572,33 @@ function AddVariantForm({ itemId }: { itemId: string }) {
 function AddOnsTab({
   item,
   groups,
+  addOnPageLink,
+  extrasPageLink,
 }: {
   item: MenuItemView;
   groups: readonly ItemGroupView[];
+  addOnPageLink: MenuPageLink | null;
+  extrasPageLink: MenuPageLink | null;
 }) {
   return (
     <div style={{ display: 'grid', gap: '0.75rem' }}>
       <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
         Add-on groups are reusable lists of extras - “Make it a feast”, “Choose a drink”.
         Attaching one makes its options appear under {item.name} on the customer menu.
-        Edit the options themselves on the Extras page.
       </p>
 
       {groups.length === 0 ? (
         <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
           This business has no add-on groups yet.
+          {addOnPageLink !== null && (
+            <>
+              {' '}
+              <Link href={addOnPageLink.href} style={linkStyle}>
+                Create one on the {addOnPageLink.label} page
+              </Link>
+              .
+            </>
+          )}
         </p>
       ) : (
         <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.375rem' }}>
@@ -568,6 +606,22 @@ function AddOnsTab({
             <GroupToggleRow key={group.id} itemId={item.id} group={group} />
           ))}
         </ul>
+      )}
+
+      {addOnPageLink !== null && (
+        <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+          <Link href={addOnPageLink.href} style={linkStyle}>
+            Build or rename add-on groups
+          </Link>
+          {extrasPageLink !== null && (
+            <>
+              {' · '}
+              <Link href={extrasPageLink.href} style={linkStyle}>
+                Turn an option on or off
+              </Link>
+            </>
+          )}
+        </p>
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Per-venue availability and pricing (FR-013).
  *
  * FR-013: "An item may be offered at some venues and not others, and may carry a
@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -21,7 +22,7 @@ import { VenueMenuManager, type VenueMenuDish, type VenueMenuVenue } from './ven
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Venue availability — Village Headmaster Orders',
+  title: 'Venue availability â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -138,6 +139,8 @@ export default async function VenueMenuPage() {
       ) : (
         <VenueMenuManager venues={venues} dishes={dishes} />
       )}
+
+      <RelatedLinks current="/console/venue-menu" />
     </main>
   );
 }

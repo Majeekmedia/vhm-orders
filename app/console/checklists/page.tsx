@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Checklists page (FR-045). Guard: `checklist.manage`.
  */
 
@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -15,7 +16,7 @@ import { ChecklistsManager, type ChecklistView, type VenueOption } from './check
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Checklists — Village Headmaster Orders',
+  title: 'Checklists â€” Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -103,6 +104,8 @@ export default async function ChecklistsPage() {
       </header>
 
       <ChecklistsManager checklists={checklists} venues={venueRows ?? []} />
+
+      <RelatedLinks current="/console/checklists" />
     </main>
   );
 }

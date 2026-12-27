@@ -19,6 +19,7 @@
  */
 
 import { useActionState, useState } from 'react';
+import Link from 'next/link';
 import { formatNaira } from '@/lib/money';
 import { REJECT_CANCEL_REASONS, type RefundDecision } from '@/lib/orders';
 import { advanceOrderAction, closeSessionAction } from './actions';
@@ -85,11 +86,26 @@ export interface BoardStaffing {
   readonly onShift: readonly string[];
 }
 
+/**
+ * What this member's board is limited to, in their own words.
+ *
+ * A station worker (bartender, cook) sees only tickets for their station, and a
+ * venue-scoped member only their venues. Without this line the board just looks empty
+ * when the kitchen has a queue and the bar does not - and "the platform is broken" is
+ * the natural conclusion (client feedback, 2026-12-27).
+ */
+export interface BoardScopeHint {
+  readonly kind: 'station' | 'venue';
+  /** Station names or venue names this person's board is limited to. */
+  readonly names: readonly string[];
+}
+
 export function OrderBoard({
   orders,
   sessions,
   can,
   staffing,
+  scopeHint,
   newIds = new Set<string>(),
 }: {
   orders: readonly BoardOrderView[];
@@ -101,6 +117,8 @@ export function OrderBoard({
   };
   /** FR-044: who is on shift now, per venue. */
   staffing: readonly BoardStaffing[];
+  /** Set when this board is limited to a station or a venue, so an empty board explains itself. */
+  scopeHint?: BoardScopeHint | null;
   /** FR-038: order ids that arrived since the previous snapshot (visually distinct). */
   newIds?: ReadonlySet<string>;
 }) {
@@ -190,6 +208,29 @@ export function OrderBoard({
           <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
             Paid orders appear here. Orders waiting for payment show in Awaiting payment above.
           </p>
+          {scopeHint != null && (
+            <p style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+              {scopeHint.kind === 'station'
+                ? `Your board only shows tickets for ${scopeHint.names.join(', ') || 'your station'}.`
+                : `Your board only shows orders for ${scopeHint.names.join(', ') || 'your venues'}.`}{' '}
+              {can.takeOrder && (
+                <>
+                  <Link href="/console/orders/take" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                    Take an order
+                  </Link>
+                  {' '}or wait for the next paid order.
+                </>
+              )}
+            </p>
+          )}
+          {can.takeOrder && scopeHint == null && (
+            <p style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+              <Link href="/console/orders/take" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                Take an order
+              </Link>{' '}
+              for a guest at a table.
+            </p>
+          )}
         </div>
       ) : (
         <div

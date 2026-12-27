@@ -13,6 +13,7 @@
  */
 
 import { useActionState, useState } from 'react';
+import Link from 'next/link';
 import { formatNaira } from '@/lib/money';
 import { setModifierLimitAction, toggleModifierAction } from './actions';
 import { initialExtrasState } from './state';
@@ -36,7 +37,14 @@ export interface ExtraGroupView {
   readonly extras: readonly ExtraView[];
 }
 
-export function ExtrasManager({ groups }: { groups: readonly ExtraGroupView[] }) {
+export function ExtrasManager({
+  groups,
+  canOpenAddOnGroups,
+}: {
+  groups: readonly ExtraGroupView[];
+  /** Whether the empty-state link to the Add-on groups page may be shown (`menu.edit`). */
+  canOpenAddOnGroups: boolean;
+}) {
   const totalOptions = groups.reduce((sum, group) => sum + group.extras.length, 0);
   const offCount = groups.reduce(
     (sum, group) => sum + group.extras.filter((extra) => !extra.isActive).length,
@@ -62,7 +70,18 @@ export function ExtrasManager({ groups }: { groups: readonly ExtraGroupView[] })
 
       {groups.length === 0 && (
         <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-          No add-on groups yet. They are created on the menu screen.
+          No add-on groups yet.{' '}
+          {canOpenAddOnGroups ? (
+            <>
+              A group is built on the{' '}
+              <Link href="/console/addons" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                Add-on groups
+              </Link>{' '}
+              page; its options can then be turned on and off here.
+            </>
+          ) : (
+            'Ask the owner to create one on the Add-on groups page.'
+          )}
         </p>
       )}
 

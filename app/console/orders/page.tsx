@@ -14,7 +14,47 @@ import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { loadBoard } from '@/lib/board-loader';
 import { ConsoleBackLink } from '../back-link';
+import { RelatedLinks } from '../related-links';
 import { LiveOrderBoard } from './live-order-board';
+import type { BoardScopeHint } from './order-board';
+import { getServiceClient } from '@/lib/supabase';
+import { orderScopeFor } from '@/lib/venue-scope';
+
+/**
+ * What the board is limited to for this member, or null when they see everything.
+ *
+ * Resolved from the same `orderScopeFor` the loader filters with, so the sentence cannot
+ * disagree with what is actually on screen. When the scope names ids (stations or
+ * venues) those ids are turned back into names, because a worker does not know their
+ * station's uuid - the empty board has to say "Bar", not a uuid that means nothing.
+ */
+async function resolveBoardScopeHint(
+  actor: Parameters<typeof orderScopeFor>[0],
+  data: { readonly stations: readonly { readonly id: string; readonly name: string }[] },
+): Promise<BoardScopeHint | null> {
+  const scope = orderScopeFor(actor);
+  if (scope.kind === 'all') return null;
+
+  if (scope.kind === 'stations') {
+    const names = data.stations
+      .filter((station) => scope.stationIds.has(station.id))
+      .map((station) => station.name);
+    return { kind: 'station', names };
+  }
+
+  if (scope.venueIds.size === 0) return { kind: 'venue', names: [] };
+
+  const supabase = getServiceClient();
+  const { data: venues } = await supabase
+    .from('venues')
+    .select('id, name')
+    .eq('business_id', actor.businessId)
+    .returns<{ id: string; name: string }[]>();
+  const names = (venues ?? [])
+    .filter((venue) => scope.venueIds.has(venue.id))
+    .map((venue) => venue.name);
+  return { kind: 'venue', names };
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +82,18 @@ export default async function OrdersPage() {
 
   const data = await loadBoard(context);
   if (!data) notFound();
+
+  /*
+   * Why the board might look empty to this member.
+   *
+   * A station worker (bartender, cook) only sees tickets for their stations, and a
+   * venue-scoped member only their venues. When the kitchen has a queue and the bar does
+   * not, an empty board with no explanation reads as a broken product (client feedback,
+   * 2026-12-27). So the board says which scope it is showing - and, for a station worker
+   * with no station assigned yet, that is the actionable case: "ask the owner to add you
+   * to a station".
+   */
+  const boardScopeHint = await resolveBoardScopeHint(actor, data);
 
   return (
     <main
@@ -78,11 +130,14 @@ export default async function OrdersPage() {
 
       <LiveOrderBoard
         initial={data}
+        scopeHint={boardScopeHint}
         can={{
           closeSession: allows(actor, 'session.close'),
           takeOrder: allows(actor, 'order.create.staff'),
         }}
       />
+
+      <RelatedLinks current="/console/orders" />
     </main>
   );
 }
