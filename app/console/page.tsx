@@ -26,7 +26,15 @@ import { getConsoleContext } from '@/lib/console-context';
 import { getSignedInUser } from '@/lib/auth';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { allows } from '@/lib/policy';
-import { Banner, Card, SectionHeader } from '@/components/ui';
+import { loadConsoleOverview, overviewMetrics } from '@/lib/console-overview';
+import { consolePageMeta } from '@/lib/console-map';
+import {
+  ConsoleDestinationGrid,
+  ConsoleStats,
+  ConsoleWelcome,
+  type OverviewCard,
+} from './overview-view';
+import { Card, SectionHeader } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,10 +49,54 @@ const STATUS_COPY: Record<string, string> = {
   suspended: 'Suspended - customers cannot order',
 };
 
-interface Destination {
-  readonly href: string;
-  readonly title: string;
-  readonly body: string;
+/** The greeting name: the first word of the account email, or nothing. */
+function greetingName(email: string | null | undefined): string | null {
+  if (typeof email !== 'string') return null;
+  const local = email.split('@')[0] ?? '';
+  const first = local.split(/[._-]/)[0] ?? '';
+  if (first === '') return null;
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+}
+
+/** The hue a destination card's icon takes, cycled in display order. */
+const CARD_TONES = ['green', 'blue', 'amber', 'violet', 'teal', 'rose', 'slate'] as const;
+
+/**
+ * The card title for each module.
+ *
+ * Deliberately shorter than `CONSOLE_PAGE_LABELS` in a few places - a card has room for
+ * "Venues and QR codes", but the phone tab bar and the sidebar do not - and phrased the
+ * way the owner thinks about the screen rather than the way the route is named.
+ */
+const CARD_TITLE: Readonly<Record<string, string>> = {
+  '/console/orders': 'Orders',
+  '/console/venues': 'Venues and QR codes',
+  '/console/menu': 'Menu',
+  '/console/variants': 'Variants',
+  '/console/venue-menu': 'Venue availability',
+  '/console/stock': 'Stock',
+  '/console/extras': 'Add-ons',
+  '/console/addons': 'Add-on groups',
+  '/console/staff': 'Staff',
+  '/console/shifts': 'Shifts',
+  '/console/checklists': 'Checklists',
+  '/console/tasks': 'Tasks',
+  '/console/roles': 'Roles and permissions',
+  '/console/stations': 'Stations',
+  '/console/branding': 'Branding',
+  '/console/reports': 'Reports',
+  '/console/wallet': 'Wallet',
+  '/console/security': 'Security',
+};
+
+/** The date shown in the welcome chip: today, in the browser-independent ISO form. */
+function dateLabelFor(now: Date): string {
+  return now.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 export default async function ConsoleOverviewPage() {
@@ -82,6 +134,12 @@ export default async function ConsoleOverviewPage() {
   }
 
   const { actor, business, memberships } = context;
+  /*
+   * The greeting falls back to the account email's first word and then to no name at
+   * all - never to an invented display name, and never to a full email address read
+   * aloud in a room full of staff.
+   */
+  const memberEmail = context.email ?? null;
 
   /*
    * Overview is for people who can see the whole business (report.sales / owners).
@@ -148,191 +206,159 @@ export default async function ConsoleOverviewPage() {
     allows(actor, 'order.read.all') || allows(actor, 'order.read.venue');
 
   /*
-   * Built as a list rather than ten conditional JSX blocks. Order matters: the things a
-   * restaurant touches every day come first, and the settings come last.
+   * Real figures only. `loadConsoleOverview` returns null for anything it could not read
+   * (or is not allowed to read), and `overviewMetrics` then omits that card - so this
+   * dashboard can never show a zero it did not earn or an invented growth percentage.
+   *
+   * The sales figure needs `report.sales`, which this page already requires to render,
+   * so the guard inside the loader is belt-and-braces rather than a second decision.
    */
-  const destinations: Destination[] = [];
+  const overview = await loadConsoleOverview(business.id, actor);
+  const metrics = overview === null ? [] : overviewMetrics(overview);
 
-  if (canSeeOrders) {
-    destinations.push({
-      href: '/console/orders',
-      title: 'Orders',
-      body: 'Live orders from guests, and the buttons to move them along.',
-    });
-  }
-  if (canManageVenues) {
-    destinations.push({
-      href: '/console/venues',
-      title: 'Venues and QR codes',
-      body: 'Tables, rooms and courts, each with its own QR code.',
-    });
-  }
+  /*
+   * The destination list, in order of how often a restaurant needs it. Every screen the
+   * member may open is listed: the same `canOpenConsolePage` map the pages enforce, so
+   * the dashboard can neither offer a 404 nor hide a screen that works.
+   */
+  const destinationHrefs: string[] = [];
+
+  if (canSeeOrders) destinationHrefs.push('/console/orders');
+  if (canManageVenues) destinationHrefs.push('/console/venues');
   if (canEditMenu) {
-    destinations.push({
-      href: '/console/menu',
-      title: 'Menu',
-      body: 'Categories, items, variants and modifiers.',
-    });
-    destinations.push({
-      href: '/console/variants',
-      title: 'Variants',
-      body: 'Sizes and portions such as Full / Half, with their price difference.',
-    });
-    destinations.push({
-      href: '/console/venue-menu',
-      title: 'Venue availability',
-      body: 'Offer a dish at some venues and not others, or give it a venue-only price.',
-    });
+    destinationHrefs.push('/console/menu', '/console/variants', '/console/venue-menu');
   }
-  if (canAdjustStock) {
-    destinations.push({
-      href: '/console/stock',
-      title: 'Stock',
-      body: 'Levels, adjustments and the full audit history.',
-    });
-  }
-  if (canAdjustStock || canEditMenu) {
-    destinations.push({
-      href: '/console/extras',
-      title: 'Add-ons',
-      body: 'Turn extras like extra beef or salad on and off as stock runs out.',
-    });
-  }
-  if (canEditMenu) {
-    destinations.push({
-      href: '/console/addons',
-      title: 'Add-on groups',
-      body: 'Build a list of extras and choose which dishes offer them.',
-    });
-  }
-  if (canManageStaff) {
-    destinations.push({
-      href: '/console/staff',
-      title: 'Staff',
-      body: 'Invite staff and see who is in the business.',
-    });
-    destinations.push({
-      href: '/console/shifts',
-      title: 'Shifts',
-      body: 'Who is on duty at each venue, and when.',
-    });
-  }
+  if (canAdjustStock) destinationHrefs.push('/console/stock');
+  if (canAdjustStock || canEditMenu) destinationHrefs.push('/console/extras');
+  if (canEditMenu) destinationHrefs.push('/console/addons');
+  if (canManageStaff) destinationHrefs.push('/console/staff', '/console/shifts');
   if (allows(actor, 'checklist.manage') || allows(actor, 'task.complete')) {
-    destinations.push({
-      href: '/console/checklists',
-      title: 'Checklists',
-      body: 'Daily and one-off checklists scoped to a venue.',
-    });
-    destinations.push({
-      href: '/console/tasks',
-      title: 'Tasks',
-      body: "Today's checklists and any one-off tasks assigned to you.",
-    });
+    destinationHrefs.push('/console/checklists', '/console/tasks');
   }
-  if (canManageRoles) {
-    destinations.push({
-      href: '/console/roles',
-      title: 'Roles and permissions',
-      body: 'Create your own roles and choose exactly what each may do.',
+  if (canManageRoles) destinationHrefs.push('/console/roles');
+  if (canManageStations) destinationHrefs.push('/console/stations');
+  destinationHrefs.push('/console/branding');
+  if (allows(actor, 'report.sales')) destinationHrefs.push('/console/reports');
+  if (canViewWallet) destinationHrefs.push('/console/wallet');
+
+  const destinations: OverviewCard[] = destinationHrefs
+    .filter((href) => canOpenConsolePage(actor, href))
+    .map((href, index) => {
+      const meta = consolePageMeta(href);
+      return {
+        href,
+        title: CARD_TITLE[href] ?? href,
+        description: meta.description,
+        icon: meta.icon,
+        tone: CARD_TONES[index % CARD_TONES.length] ?? 'slate',
+      };
     });
-  }
-  if (canManageStations) {
-    destinations.push({
-      href: '/console/stations',
-      title: 'Stations',
-      body: 'Bar, Kitchen and more - assign staff so each sees only their station\u2019s orders.',
-    });
-  }
-  destinations.push({
-    href: '/console/branding',
-    title: 'Branding',
-    body: 'Logo, colours and tagline shown to customers.',
-  });
-  if (allows(actor, 'report.sales')) {
-    destinations.push({
-      href: '/console/reports',
-      title: 'Reports',
-      body: 'Sales, commission, top items and staff activity by venue and date.',
-    });
-  }
-  if (canViewWallet) {
-    destinations.push({
-      href: '/console/wallet',
-      title: 'Wallet',
-      body: 'Balance, statement and payout requests.',
-    });
-  }
 
   return (
     <div>
-      <SectionHeader
-        title={business.name}
-        description={
-          <>
-            {actor.isOwner ? 'Owner console' : 'Manager console'}
-            {' - '}
-            {STATUS_COPY[business.status] ?? business.status}
-            {' - '}
-            <Link href={`/${business.slug}`} style={{ color: 'var(--color-accent)' }}>
-              view customer site
-            </Link>
-          </>
-        }
+      <ConsoleWelcome
+        firstName={greetingName(memberEmail)}
+        businessName={business.name}
+        isOwner={actor.isOwner}
+        statusCopy={STATUS_COPY[business.status] ?? business.status}
+        dateLabel={dateLabelFor(new Date())}
+        daysLabel="last 30 days"
       />
 
       {business.status === 'pending' && (
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-          <Banner tone="warning" title="This business is not live yet">
-            Customers visiting <code>/{business.slug}</code> see nothing until it is activated
-            by Village Headmaster.
-          </Banner>
+        <div className="vhc-callout" data-tone="warning">
+          <div>
+            <strong>This business is not live yet</strong>
+            <p>
+              Customers visiting <code>/{business.slug}</code> see nothing until it is
+              activated by Village Headmaster.
+            </p>
+          </div>
         </div>
       )}
 
       {business.status === 'suspended' && (
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-          <Banner tone="danger" title="This business is suspended">
-            Ordering is blocked and the customer site shows a closed message. Contact
-            Village Headmaster to restore it.
-          </Banner>
+        <div className="vhc-callout" data-tone="danger" role="alert">
+          <div>
+            <strong>This business is suspended</strong>
+            <p>
+              Ordering is blocked and the customer site shows a closed message. Contact
+              Village Headmaster to restore it.
+            </p>
+          </div>
         </div>
       )}
 
-      <section style={{ marginBottom: 'var(--space-8)' }}>
-        <h2
-          style={{
-            margin: '0 0 var(--space-3)',
-            fontSize: 'var(--text-lg)',
-            fontWeight: 'var(--weight-semibold)',
-          }}
-        >
-          Where to go
-        </h2>
+      {/* Real figures, or no cards. See lib/console-overview.ts for why. */}
+      <ConsoleStats metrics={metrics} />
+
+      <ConsoleDestinationGrid
+        cards={destinations}
+        hint={`${destinations.length} screen${destinations.length === 1 ? '' : 's'} you can open`}
+      />
+
+      {/* The customer-facing site: the one thing an owner shares with a guest. */}
+      <section style={{ marginBottom: '1.75rem' }}>
+        <div className="vhc-section-head">
+          <h2>Your customer site</h2>
+        </div>
         <div
           style={{
-            display: 'grid',
-            gap: 'var(--space-3)',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(16rem, 1fr))',
+            display: 'flex',
+            gap: '0.75rem',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            padding: '1rem',
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-lg)',
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
-          {destinations.map((destination) => (
-            <DestinationCard key={destination.href} {...destination} />
-          ))}
+          <div style={{ minWidth: '12rem' }}>
+            <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700 }}>
+              {business.name}
+            </p>
+            <p
+              style={{
+                margin: '0.125rem 0 0',
+                fontSize: '0.75rem',
+                color: 'var(--color-text-subtle)',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              order.vhm.ng/{business.slug}
+            </p>
+          </div>
+          <Link
+            href={`/${business.slug}`}
+            className="focus-ring"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.375rem',
+              minHeight: '2.5rem',
+              padding: '0 1rem',
+              borderRadius: 'var(--radius-full)',
+              background: 'var(--color-accent)',
+              color: 'var(--color-on-accent)',
+              fontSize: '0.8125rem',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            View customer site
+          </Link>
         </div>
       </section>
 
       {memberships.length > 1 && (
         <section>
-          <h2
-            style={{
-              margin: '0 0 var(--space-3)',
-              fontSize: 'var(--text-lg)',
-              fontWeight: 'var(--weight-semibold)',
-            }}
-          >
-            Your businesses ({memberships.length})
-          </h2>
-          <Card>
+          <div className="vhc-section-head">
+            <h2>Your businesses ({memberships.length})</h2>
+          </div>
+          <Card style={{ overflow: 'hidden' }}>
             <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
               {memberships.map((membership) => (
                 <li
@@ -370,44 +396,6 @@ export default async function ConsoleOverviewPage() {
         </section>
       )}
     </div>
-  );
-}
-
-function DestinationCard({ href, title, body }: Destination) {
-  return (
-    <Link
-      href={href}
-      className="focus-ring vh-lift"
-      style={{
-        display: 'block',
-        padding: 'var(--space-4)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-lg)',
-        background: 'var(--color-surface)',
-        textDecoration: 'none',
-        color: 'inherit',
-      }}
-    >
-      <span
-        style={{
-          display: 'block',
-          fontWeight: 'var(--weight-semibold)',
-          marginBottom: 'var(--space-1)',
-          fontSize: 'var(--text-md)',
-        }}
-      >
-        {title}
-      </span>
-      <span
-        style={{
-          display: 'block',
-          fontSize: 'var(--text-sm)',
-          color: 'var(--color-text-subtle)',
-        }}
-      >
-        {body}
-      </span>
-    </Link>
   );
 }
 

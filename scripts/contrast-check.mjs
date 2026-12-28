@@ -1,0 +1,108 @@
+/**
+ * Measure contrast for every colour pair the console design uses.
+ *
+ * ## Why measure rather than eyeball
+ *
+ * "Looks fine" is not evidence. The brief asks for good text contrast, and the design.md
+ * rule is 4.5:1 for body text and 3:1 for non-text UI. This computes the WCAG contrast
+ * ratio for each pair actually used, so a claim about accessibility can be checked.
+ *
+ * Alpha values are composited over the real backdrop before the ratio is taken, which is
+ * the number a user actually sees.
+ *
+ * Usage:  node scripts/contrast-check.mjs
+ */
+
+function hexToRgb(hex) {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3
+    ? clean.split('').map((c) => c + c).join('')
+    : clean;
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+/** Composite `fg` at `alpha` over an opaque `bg`. */
+function composite(fgHex, alpha, bgHex) {
+  const fg = hexToRgb(fgHex);
+  const bg = hexToRgb(bgHex);
+  return fg.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha)));
+}
+
+function luminance([r, g, b]) {
+  const channel = (value) => {
+    const srgb = value / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+function ratio(a, b) {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+const WHITE = '#ffffff';
+const PAGE = '#f4f7f9';
+const DEEP_GREEN = '#0d2f21';
+const SIDEBAR_ACTIVE = '#1c7a55';
+
+const pairs = [
+  // ── On the console chrome ───────────────────────────────────────────────
+  { name: 'white on deep green (header, sidebar)', fg: hexToRgb(WHITE), bg: hexToRgb(DEEP_GREEN) },
+  { name: 'white on sidebar active (current page)', fg: hexToRgb(WHITE), bg: hexToRgb(SIDEBAR_ACTIVE) },
+  { name: 'sidebar link at 0.82 over green', fg: composite(WHITE, 0.82, DEEP_GREEN), bg: hexToRgb(DEEP_GREEN) },
+  // Was 0.45 (4.13:1, below AA for 10px text). Raised to 0.62: 6.47:1.
+  { name: 'sidebar group label at 0.62 over green', fg: composite(WHITE, 0.62, DEEP_GREEN), bg: hexToRgb(DEEP_GREEN) },
+  { name: 'gold eyebrow on deep green', fg: hexToRgb('#e8c65a'), bg: hexToRgb(DEEP_GREEN) },
+
+  // ── On cards ────────────────────────────────────────────────────────────
+  { name: 'primary text on white card', fg: hexToRgb('#172b3a'), bg: hexToRgb(WHITE) },
+  { name: 'secondary text (#4d6473) on white card', fg: hexToRgb('#4d6473'), bg: hexToRgb(WHITE) },
+  { name: 'subtle text (#667085) on white card', fg: hexToRgb('#667085'), bg: hexToRgb(WHITE) },
+  { name: 'primary text on page background', fg: hexToRgb('#172b3a'), bg: hexToRgb(PAGE) },
+  { name: 'subtle text on page background', fg: hexToRgb('#667085'), bg: hexToRgb(PAGE) },
+
+  // ── Actions ─────────────────────────────────────────────────────────────
+  { name: 'emerald CTA white text', fg: hexToRgb(WHITE), bg: hexToRgb('#15803d') },
+  { name: 'emerald CTA hover white text', fg: hexToRgb(WHITE), bg: hexToRgb('#116832') },
+  { name: 'emerald link text on white', fg: hexToRgb('#15803d'), bg: hexToRgb(WHITE) },
+
+  // ── Icon tiles (non-text: 3:1) ──────────────────────────────────────────
+  { name: 'icon green on its tint', fg: hexToRgb('#15803d'), bg: hexToRgb('#e9f7ee'), nonText: true },
+  { name: 'icon blue on its tint', fg: hexToRgb('#1d4ed8'), bg: hexToRgb('#e8f1fd'), nonText: true },
+  { name: 'icon amber on its tint', fg: hexToRgb('#b45309'), bg: hexToRgb('#fdf1de'), nonText: true },
+  { name: 'icon violet on its tint', fg: hexToRgb('#6d28d9'), bg: hexToRgb('#f1ecfd'), nonText: true },
+  { name: 'icon teal on its tint', fg: hexToRgb('#0e7490'), bg: hexToRgb('#e2f5f5'), nonText: true },
+  { name: 'icon rose on its tint', fg: hexToRgb('#b3401f'), bg: hexToRgb('#fdeadf'), nonText: true },
+  { name: 'icon slate on its tint', fg: hexToRgb('#3f5866'), bg: hexToRgb('#eef2f5'), nonText: true },
+
+  // ── State callouts ──────────────────────────────────────────────────────
+  { name: 'warning text on warning bg', fg: hexToRgb('#7a5c07'), bg: hexToRgb('#fdf3d7') },
+  { name: 'danger text on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
+
+  // ── Bottom tab bar ──────────────────────────────────────────────────────
+  { name: 'inactive tab (#4d6473) on white', fg: hexToRgb('#4d6473'), bg: hexToRgb(WHITE) },
+  { name: 'active tab emerald on white', fg: hexToRgb('#15803d'), bg: hexToRgb(WHITE) },
+];
+
+let failures = 0;
+for (const pair of pairs) {
+  const value = ratio(pair.fg, pair.bg);
+  const threshold = pair.nonText === true ? 3 : 4.5;
+  const pass = value >= threshold;
+  if (!pass) failures += 1;
+  console.log(
+    `${pass ? 'PASS' : 'FAIL'}  ${value.toFixed(2)}:1  (min ${threshold})  ${pair.name}`,
+  );
+}
+
+console.log(
+  failures === 0
+    ? '\nALL PAIRS PASS (WCAG AA for their text class)'
+    : `\n${failures} PAIR(S) BELOW THRESHOLD`,
+);
+process.exit(failures === 0 ? 0 : 1);

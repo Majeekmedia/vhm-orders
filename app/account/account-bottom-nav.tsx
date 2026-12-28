@@ -3,8 +3,8 @@
 /**
  * Mobile bottom navigation for the customer account.
  *
- * Same pattern as the console's bottom nav (`app/console/bottom-nav.tsx`): fixed to the
- * bottom, only on small screens (`max-width: 40rem`), each tab a real link with a
+ * Same pattern as the console's bottom tab bar (`app/console/console-nav.tsx`): fixed
+ * to the bottom, only on small screens (`max-width: 40rem`), each tab a real link with a
  * visible label, the current section marked `aria-current="page"`, and 44px+ targets.
  * The tabs match the account header's: Overview / Orders / Details.
  */

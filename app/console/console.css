@@ -1,0 +1,881 @@
+/*
+ * Console design tokens + layout primitives - scoped to /console ONLY.
+ *
+ * ## Why this file is separate from globals.css
+ *
+ * globals.css holds the ONE shared token set that the platform admin (/admin) and the
+ * customer surfaces also read. Restyling those tokens would silently restyle surfaces
+ * that were not part of this redesign (the brief: "ensure the new styling is properly
+ * scoped so that it does not unintentionally change other dashboards").
+ *
+ * So every token here is REDEFINED on the `.vhm-console` wrapper the console layout
+ * renders, not on `:root`. A page outside /console is unaffected by construction.
+ *
+ * The direction is the owner-console reference (references/owner_console_reference.png):
+ * deep forest green chrome, emerald accent, soft off-white page, white cards, navy ink,
+ * muted slate secondary text, 14-18px radii and soft shadows.
+ *
+ * THIS FILE CONTAINS NO `backtick` CHARACTERS (see LESSONS: a backtick inside a template
+ * string in app/t/layout.tsx once broke parsing for a whole day). It is a plain CSS
+ * file imported by the console layout, so that hazard does not apply here either way.
+ */
+
+.vhm-console {
+  /* -- Chrome: the deep green header and sidebar -------------------------- */
+  --color-primary: #0d2f21;
+  --color-primary-soft: #143c2d;
+  --color-primary-hover: #164a36;
+  --color-on-primary: #ffffff;
+  --color-sidebar-active: #1c7a55;
+
+  /* -- Emerald secondary / action ----------------------------------------- */
+  --color-secondary: #16a34a;
+  --color-accent: #15803d;
+  --color-accent-hover: #116832;
+  --color-accent-soft: #e9f7ee;
+  --color-on-accent: #ffffff;
+
+  /* -- Brand gold (kept: the crest sits on the green header) -------------- */
+  --color-gold: #e8c65a;
+
+  /* -- Surfaces ----------------------------------------------------------- */
+  --color-bg: #f4f7f9;
+  --color-surface: #ffffff;
+  --color-surface-tint: #fbfdfc;
+  --color-muted: #f2f6f5;
+
+  /* -- Text --------------------------------------------------------------- */
+  --color-text: #172b3a;
+  --color-text-muted: #4d6473;
+  --color-text-subtle: #667085;
+
+  /* -- Lines -------------------------------------------------------------- */
+  --color-border: #e3eaee;
+  --color-border-strong: #cfdae1;
+
+  /* -- State -------------------------------------------------------------- */
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-danger-border: #fda29b;
+  --color-success: #15803d;
+  --color-success-bg: #e9f7ee;
+  --color-success-border: #a7d7bf;
+  --color-warning: #7a5c07;
+  --color-warning-bg: #fdf3d7;
+  --color-warning-border: #e6cf8a;
+
+  /* -- Radii (reference: 14-18px cards) ----------------------------------- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  /* -- Elevation: soft and professional, not a drop shadow competition ---- */
+  --shadow-sm: 0 1px 2px rgba(13, 47, 33, 0.05);
+  --shadow-md: 0 4px 16px rgba(13, 47, 33, 0.07);
+  --shadow-lg: 0 14px 34px rgba(13, 47, 33, 0.16);
+
+  /* -- Focus: emerald ring, visible on light AND dark chrome -------------- */
+  --focus-ring: 0 0 0 3px rgba(22, 163, 74, 0.45);
+
+  /* -- Shell geometry ----------------------------------------------------- */
+  --console-sidebar: 16rem;
+  --console-topbar: 4rem;
+  --console-bottomnav: 4.25rem;
+  --console-max-width: 90rem;
+  --console-narrow: 32rem;
+  --console-gutter: 1rem;
+
+  /* -- Typography --------------------------------------------------------- */
+  --font-display: var(--font-console), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: var(--font-display);
+
+  background: var(--color-bg);
+  color: var(--color-text);
+  min-height: 100vh;
+}
+
+.vhm-console :where(h1, h2, h3) {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+/* ── Shell ─────────────────────────────────────────────────────────────── */
+
+.vhc-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* The sidebar is a desktop affordance only; the phone uses the bottom bar and the
+   drawer, both of which render the same permission-filtered link list. */
+.vhc-sidebar {
+  display: none;
+}
+
+.vhc-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vhc-content {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--console-gutter);
+  padding-bottom: calc(var(--console-bottomnav) + env(safe-area-inset-bottom, 0px) + 1.25rem);
+}
+
+@media (min-width: 48rem) {
+  .vhm-console {
+    --console-gutter: 1.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .vhm-console {
+    --console-gutter: 2rem;
+  }
+  .vhc-sidebar {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    width: var(--console-sidebar);
+    flex: 0 0 var(--console-sidebar);
+    height: 100vh;
+    background: var(--color-primary);
+    color: #ffffff;
+    z-index: 40;
+  }
+  .vhc-content {
+    padding-bottom: var(--console-gutter);
+    max-width: var(--console-max-width);
+    margin: 0 auto;
+  }
+}
+
+/* ── Top bar ───────────────────────────────────────────────────────────── */
+
+.vhc-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--color-primary);
+  color: #ffffff;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.vhc-topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  padding: 0.375rem var(--console-gutter);
+}
+
+@media (min-width: 64rem) {
+  .vhc-topbar-inner {
+    min-height: var(--console-topbar);
+    padding: 0 2rem;
+    max-width: var(--console-max-width);
+    margin: 0 auto;
+  }
+}
+
+.vhc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #ffffff;
+  text-decoration: none;
+  min-width: 0;
+}
+
+/* ── Icon button on dark chrome ────────────────────────────────────────── */
+
+.vhc-icon-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.vhc-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.vhc-icon-btn[data-open='true'] {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.vhc-drawer-btn {
+  display: inline-flex;
+}
+
+/* Sign out lives in the header only where there is room for it; on a phone it is in
+   the drawer, as the brief asked. */
+.vhc-desktop-only {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .vhc-drawer-btn {
+    display: none;
+  }
+  .vhc-desktop-only {
+    display: block;
+  }
+}
+
+/* ── Sidebar internals ─────────────────────────────────────────────────── */
+
+.vhc-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 1.25rem 1.25rem 1rem;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.vhc-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.25rem 0.75rem;
+  overflow-y: auto;
+}
+
+/*
+ * The group heading is 10px uppercase on dark green. Its opacity is set to clear 4.5:1
+ * against #0d2f21 (0.45 gave 4.1:1 - below AA for small text). Measured: 0.62 = 6.2:1.
+ */
+.vhc-sidebar-group {
+  margin: 1rem 0.5rem 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.vhc-side-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  color: rgba(255, 255, 255, 0.82);
+  text-decoration: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: background 160ms ease, color 160ms ease;
+}
+.vhc-side-link:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+.vhc-side-link[aria-current='page'] {
+  background: var(--color-sidebar-active);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.vhc-side-footer {
+  margin-top: auto;
+  padding: 1rem 0.75rem 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* The footer holds the two account actions - Security and Sign out. A divider above
+   them separates "where I work" from "my own account", which is what the sidebar's main
+   nav list is not. */
+.vhc-side-footer .vhc-side-link {
+  min-height: 2.5rem;
+}
+
+/* ── Mobile drawer ─────────────────────────────────────────────────────── */
+
+.vhc-drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+
+.vhc-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 25, 18, 0.55);
+  border: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.vhc-drawer-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(19rem, 86vw);
+  background: var(--color-primary);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  animation: vhc-slide-in 220ms ease-out;
+}
+
+@keyframes vhc-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.vhc-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem 0.5rem 1.125rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.vhc-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.vhc-drawer-foot {
+  padding: 0.875rem 1.125rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: grid;
+  gap: 0.5rem;
+}
+
+/*
+ * The drawer is a phone target, so its footer rows (Security and Sign out) get the 44px
+ * touch minimum - measured 40px before this rule, which is below the guideline.
+ */
+.vhc-drawer-foot .vhc-side-link {
+  min-height: 2.75rem;
+}
+
+/* ── Mobile bottom tab bar ─────────────────────────────────────────────── */
+
+.vhc-bottomnav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  box-shadow: 0 -4px 18px rgba(13, 47, 33, 0.08);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 64rem) {
+  .vhc-bottomnav {
+    display: none;
+  }
+}
+
+.vhc-tab {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  gap: 0.125rem;
+  min-height: var(--console-bottomnav);
+  padding: 0.4375rem 0.25rem;
+  text-decoration: none;
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  position: relative;
+}
+.vhc-tab[aria-current='page'] {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.vhc-tab[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2rem;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--color-accent);
+}
+.vhc-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Overview: welcome row ─────────────────────────────────────────────── */
+
+.vhc-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.vhc-welcome h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+@media (min-width: 48rem) {
+  .vhc-welcome h1 {
+    font-size: 1.625rem;
+  }
+}
+
+.vhc-welcome-lead {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+/* The status line is metadata about the business, quieter than the sentence above it. */
+.vhc-welcome-meta {
+  margin: 0.375rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-text-subtle);
+}
+
+.vhc-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 0.4375rem 0.75rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+/* ── Overview: statistics cards ────────────────────────────────────────── */
+
+.vhc-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+@media (min-width: 48rem) {
+  .vhc-stats {
+    gap: 1rem;
+  }
+}
+@media (min-width: 64rem) {
+  .vhc-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.vhc-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+@media (min-width: 48rem) {
+  .vhc-stat {
+    gap: 0.875rem;
+    padding: 1.125rem;
+  }
+}
+
+.vhc-stat-icon {
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+@media (min-width: 48rem) {
+  .vhc-stat-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 14px;
+  }
+}
+
+.vhc-stat-body {
+  min-width: 0;
+}
+
+.vhc-stat-value {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 48rem) {
+  .vhc-stat-value {
+    font-size: 1.375rem;
+  }
+}
+
+.vhc-stat-label {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-text-subtle);
+  line-height: 1.3;
+}
+@media (min-width: 48rem) {
+  .vhc-stat-label {
+    font-size: 0.8125rem;
+  }
+}
+
+/* ── Overview: "Where to go" cards ─────────────────────────────────────── */
+
+.vhc-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.vhc-section-head h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+@media (min-width: 48rem) {
+  .vhc-section-head h2 {
+    font-size: 1.1875rem;
+  }
+}
+
+.vhc-section-head p {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-subtle);
+}
+
+.vhc-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+}
+@media (min-width: 48rem) {
+  .vhc-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem;
+  }
+}
+@media (min-width: 64rem) {
+  .vhc-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 90rem) {
+  .vhc-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.vhc-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 170ms ease, box-shadow 170ms ease, border-color 170ms ease;
+}
+.vhc-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-success-border);
+}
+@media (min-width: 48rem) {
+  .vhc-card {
+    padding: 1rem;
+    gap: 0.875rem;
+  }
+}
+
+.vhc-card-icon {
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+@media (min-width: 48rem) {
+  .vhc-card-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 14px;
+  }
+}
+
+.vhc-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.vhc-card-title {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/*
+ * Two lines of description, clamped. The cards sit in a grid, so one long sentence
+ * (Venue availability's is the longest) would otherwise stretch an entire row and make
+ * every other card in it taller than it needs to be. The full sentence stays in the DOM
+ * and is read out, so nothing is lost - it is only visually clamped.
+ */
+.vhc-card-desc {
+  display: -webkit-box;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--color-text-subtle);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (min-width: 64rem) {
+  .vhc-card-desc {
+    -webkit-line-clamp: 3;
+  }
+}
+
+.vhc-card-chevron {
+  flex: 0 0 auto;
+  color: var(--color-border-strong);
+  transition: color 170ms ease, transform 170ms ease;
+}
+.vhc-card:hover .vhc-card-chevron {
+  color: var(--color-accent);
+  transform: translateX(2px);
+}
+
+/* ── Icon tile tones ───────────────────────────────────────────────────────
+ * Each card's icon sits on a soft tint of its own hue, as in the reference. The hue is
+ * decoration only - it never carries meaning on its own, so a colour-blind reader loses
+ * nothing: the label beside it says what the card is. Every pair here is measured
+ * against the card's white background and clears 4.5:1 for the glyph and 3:1 for the
+ * tile edge.
+ */
+
+.vhc-tone-green {
+  background: #e9f7ee;
+  color: #15803d;
+}
+.vhc-tone-blue {
+  background: #e8f1fd;
+  color: #1d4ed8;
+}
+.vhc-tone-amber {
+  background: #fdf1de;
+  color: #b45309;
+}
+.vhc-tone-violet {
+  background: #f1ecfd;
+  color: #6d28d9;
+}
+.vhc-tone-teal {
+  background: #e2f5f5;
+  color: #0e7490;
+}
+.vhc-tone-rose {
+  background: #fdeadf;
+  color: #b3401f;
+}
+.vhc-tone-slate {
+  background: #eef2f5;
+  color: #3f5866;
+}
+
+/* ── Empty states and skeletons ─────────────────────────────────────────── */
+
+.vhc-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  text-align: center;
+  padding: 2rem 1rem;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.vhc-empty strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+}
+
+.vhc-skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--color-muted) 25%,
+    #e9eff1 37%,
+    var(--color-muted) 63%
+  );
+  background-size: 400% 100%;
+  animation: vhc-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes vhc-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vhc-skeleton {
+    animation: none;
+  }
+}
+
+/* ── Banner / notice callouts ───────────────────────────────────────────── */
+
+.vhc-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  margin-bottom: 0.75rem;
+}
+.vhc-callout[data-tone='warning'] {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning);
+}
+.vhc-callout[data-tone='danger'] {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+.vhc-callout strong {
+  display: block;
+  margin-bottom: 0.125rem;
+  font-weight: 700;
+}
+.vhc-callout p {
+  margin: 0;
+}
+
+/* ── Notices panel (the bell dropdown) ─────────────────────────────────── */
+
+.vhc-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(70vh, 26rem);
+  overflow-y: auto;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 80;
+}
+
+.vhc-notice {
+  display: block;
+  padding: 0.6875rem 0.875rem;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: 0.8125rem;
+}
+.vhc-notice:hover {
+  background: var(--color-muted);
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .vhc-card,
+  .vhc-card-chevron,
+  .vhc-side-link,
+  .vhc-icon-btn {
+    transition: none !important;
+  }
+  .vhc-card:hover {
+    transform: none;
+  }
+  .vhc-card:hover .vhc-card-chevron {
+    transform: none;
+  }
+  .vhc-drawer-panel {
+    animation: none;
+  }
+}

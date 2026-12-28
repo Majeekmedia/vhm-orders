@@ -39,6 +39,14 @@ export interface ConsoleContext {
   readonly business: ConsoleBusiness;
   /** Every business this user belongs to, for the switcher. */
   readonly memberships: readonly ConsoleBusiness[];
+  /**
+   * The signed-in account's email address, or null when the auth user has none.
+   *
+   * Shown in the mobile navigation drawer so a member working several businesses can
+   * tell which account they are in. It is the login identifier, not a display name, and
+   * it is already visible to the person themselves - nothing new is exposed.
+   */
+  readonly email?: string | null;
 }
 
 interface MembershipRow {
@@ -194,5 +202,5 @@ export async function getConsoleContext(
     isPermission,
   );
 
-  return { actor, business, memberships };
+  return { actor, business, memberships, email: user.email ?? null };
 }

@@ -581,6 +581,72 @@ amateur.
 at build, no runtime request — NFR-001 is a 1.5 s TTFB on Fast 3G). `display: swap`. Do not use
 `@import` in a stylesheet in production.
 
+### Owner console redesign (2026-12-28, `/console` only)
+
+The owner dashboard was restyled from a flat list of text cards into a commercial-SaaS
+layout. **Scoped to `/console`** — the brand palette in `globals.css` is unchanged, so
+`/admin` and the customer surfaces are untouched.
+
+**Where the tokens live.** `app/console/console.css`, imported by `app/console/layout.tsx`
+and bound to the `.vhm-console` wrapper the layout renders — *not* `:root`. A page outside
+`/console` cannot see them, by construction. It redefines `--color-primary` (deep forest
+green `#0d2f21`), `--color-accent` (emerald `#15803d`), `--color-bg` (`#f4f7f9`),
+`--color-text` (`#172b3a`), `--color-text-subtle` (`#667085`) and the radius/shadow scale,
+plus shell geometry tokens (`--console-sidebar`, `--console-topbar`, `--console-bottomnav`).
+
+**Layout.** Desktop (≥64rem): a 16rem left sidebar (grouped nav, active row highlighted,
+Security at the foot), a sticky top bar with the brand, notices bell and Sign out.
+Tablet/phone: a compact 56px header with the brand, bell and a menu button, a full-height
+drawer (all screens + Security + Sign out), and a fixed bottom tab bar (Orders, Tasks,
+Menu, Venues, Reports — filtered by permission). One source (`lib/console-links.ts`)
+feeds all three, so they cannot disagree.
+
+**Hierarchy.** Welcome row (greeting + context + a link to Reports) → four real statistics
+cards → the "Where to go" card grid (3 cols ≥64rem, 2 ≥48rem, 1 on a phone) → the customer
+site link → the business switcher.
+
+**Stats — real figures only.** `lib/console-overview.ts` runs four parallel queries
+(`orders` in a 30-day window, all `venues`, non-archived `menu_items`, and paid sales via
+`summariseOrders`, the same rule the Reports page uses). It returns **`null`** for a figure
+it cannot read, and `overviewMetrics` then omits that card rather than printing 0. No trend
+percentages: the type has no field for them, because there is no comparison series behind
+this screen. `lib/console-overview.test.ts` locks both rules.
+
+**Card order is a decision.** `lib/console-map.ts` holds the dashboard order (Orders,
+Venues, Menu, Variants first) and the sidebar grouping (Today / Catalogue / Team /
+Business), with recorded exclusions (the brand link, Security, and `/console/orders/take`,
+which is an action on the board rather than a module). `lib/console-map.test.ts` guards
+the drift.
+
+**Account actions are in every menu presentation (fix, 2026-12-28).** The first cut put
+"Sign out" only in the desktop top bar, and Security only in the sidebar foot — so a user
+who looked for logout *in the menu* found nothing (reported the same day). Now all three
+presentations carry it, from one `SignOutItem` component in `console-nav.tsx`:
+
+| Presentation | Security | Sign out |
+|---|---|---|
+| Desktop sidebar foot | ✓ | ✓ |
+| Desktop top bar | — | ✓ (pill) |
+| Phone/tablet drawer foot | ✓ | ✓ (44px touch target) |
+
+Sign out is a **POST form**, never a link — a prefetch or an image tag must not be able to
+end a session. It is reached by keyboard at the same place a pointer reaches it (verified:
+22 tab stops on `/console`, focus lands on the submit button). The sidebar footer is
+`margin-top: auto` + a divider, so it sits at the bottom of the rail and stays in view on a
+1280×720 laptop (button bottom 700px of 720) with the nav list scrolling above it.
+
+**Deliberately NOT done.**
+
+- **Not one design system for every dashboard yet.** The brief says to stop after the
+  owner dashboard and wait for approval; Admin, Staff and Customer are untouched.
+- **No serif display face.** The console uses Plus Jakarta Sans throughout (tokens
+  `--font-display`), matching the reference image; the serif is no longer applied to
+  console headings.
+- **No invented growth badges, no date picker.** The date chip is a link to Reports (the
+  only place this app has a date filter), not a button that opens nothing.
+- **Icon hue is decoration.** Each card's tile has its own hue, but it never carries
+  meaning; the label does. Every pair clears WCAG AA (`scripts/contrast-check.mjs`).
+
 ### Component rules
 
 1. **No inline `style={{}}` in new code.** The console's current inline styles are the debt
