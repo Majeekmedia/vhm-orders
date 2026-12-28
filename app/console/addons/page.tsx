@@ -1,8 +1,8 @@
-﻿/**
+/**
  * Add-on groups page.
  *
  * Guard: `menu.edit`, because this screen changes the catalogue structure. Switching an
- * existing option off lives on `/console/extras`, which accepts `stock.adjust` too â€” that
+ * existing option off lives on `/console/extras`, which accepts `stock.adjust` too — that
  * is running out of food, not editing the menu.
  */
 
@@ -20,7 +20,7 @@ import { AddOnManager, type AddOnGroupView, type DishView } from './addon-manage
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Add-on groups â€” Village Headmaster Orders',
+  title: 'Add-on groups — Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -87,7 +87,7 @@ export default async function AddOnsPage() {
   /*
    * `modifiers` and `item_modifier_groups` carry no business id of their own. They are
    * filtered by the groups that belong to this business, because the service client
-   * bypasses RLS â€” this filter is the boundary, not a nicety.
+   * bypasses RLS — this filter is the boundary, not a nicety.
    */
   const ownGroupIds = new Set((groupRows ?? []).map((row) => row.id));
   const ownModifiers = (modifierRows ?? []).filter((row) => ownGroupIds.has(row.group_id));

@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import { getConsoleContext } from '@/lib/console-context';
 import { ConsoleBackLink } from '../back-link';
 import { RelatedLinks } from '../related-links';
+import { VenueStationExplainer } from '../venue-station-explainer';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
@@ -155,6 +156,8 @@ export default async function VenuesPage() {
           </span>
         </p>
       </header>
+
+      <VenueStationExplainer emphasise="venue" />
 
       <VenueManager venues={venues} />
 

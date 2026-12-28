@@ -1,7 +1,7 @@
-﻿/**
+/**
  * Roles page (FR-041).
  *
- * Guard: `role.manage`. Deliberately separate from `staff.manage` â€” a business may want
+ * Guard: `role.manage`. Deliberately separate from `staff.manage` — a business may want
  * a shift supervisor who can onboard people without being able to redesign what anyone
  * is allowed to do.
  */
@@ -21,7 +21,7 @@ import { RoleManager, type RoleView } from './role-manager';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Roles â€” Village Headmaster Orders',
+  title: 'Roles — Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -57,7 +57,7 @@ export default async function RolesPage() {
 
   /*
    * Member counts per role, computed here rather than with a group-by: one query for all
-   * memberships is cheaper than N queries, and the dataset is small by nature â€” a
+   * memberships is cheaper than N queries, and the dataset is small by nature — a
    * business has tens of staff, not thousands.
    */
   const countByRole = new Map<string, number>();
@@ -92,7 +92,7 @@ export default async function RolesPage() {
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Roles and permissions</h1>
         <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Decide exactly what each kind of staff member can do at {business.name}. The default
-          roles that came with your business are starting points â€” rename them, change what
+          roles that came with your business are starting points — rename them, change what
           they allow, or build your own.
         </p>
       </header>

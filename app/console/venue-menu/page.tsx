@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Per-venue availability and pricing (FR-013).
  *
  * FR-013: "An item may be offered at some venues and not others, and may carry a
@@ -22,7 +22,7 @@ import { VenueMenuManager, type VenueMenuDish, type VenueMenuVenue } from './ven
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Venue availability â€” Village Headmaster Orders',
+  title: 'Venue availability — Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 

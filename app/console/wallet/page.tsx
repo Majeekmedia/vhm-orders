@@ -1,8 +1,8 @@
-﻿/**
- * Wallet â€” balance, statement and payout request (FR-029, FR-032, FR-033, FR-034).
+/**
+ * Wallet — balance, statement and payout request (FR-029, FR-032, FR-033, FR-034).
  *
  * Guard: `wallet.view`. The balance shown is **derived from the ledger**, not read
- * from the cached column â€” the ledger is the truth (design.md). If the cache and the
+ * from the cached column — the ledger is the truth (design.md). If the cache and the
  * ledger disagree the ledger figure is shown and a warning is rendered, because a
  * silent disagreement is exactly the failure the ledger was chosen to prevent.
  */
@@ -21,7 +21,7 @@ import { WalletViewScreen } from './wallet-view';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Wallet â€” Village Headmaster Orders',
+  title: 'Wallet — Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
@@ -47,7 +47,7 @@ export default async function WalletPage() {
   const entries = wallet.entries.map((entry) => ({
     id: entry.id,
     label: ENTRY_LABEL[entry.entryType] ?? entry.entryType,
-    amountFormatted: `${entry.amountKobo >= 0 ? '+' : 'âˆ’'}${formatNaira(Math.abs(entry.amountKobo))}`,
+    amountFormatted: `${entry.amountKobo >= 0 ? '+' : '−'}${formatNaira(Math.abs(entry.amountKobo))}`,
     positive: entry.amountKobo >= 0,
     memo: entry.memo,
     createdAt: entry.createdAt.slice(0, 16).replace('T', ' '),
@@ -65,7 +65,7 @@ export default async function WalletPage() {
         <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Wallet</h1>
         <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Your balance, statement and payout requests. The balance is computed from every
-          ledger entry â€” never edited by hand.
+          ledger entry — never edited by hand.
         </p>
       </header>
 

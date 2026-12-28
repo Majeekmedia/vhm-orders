@@ -1,5 +1,5 @@
-﻿/**
- * Security page â€” two-factor for the signed-in owner or staff member (client decision
+/**
+ * Security page — two-factor for the signed-in owner or staff member (client decision
  * 2026-12-27).
  *
  * Open to every member of the business (`allowPendingMfa: true`): it is their own
@@ -20,7 +20,7 @@ import { SecurityPanel, type FactorSummary } from './security-panel';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Security â€” Village Headmaster Orders',
+  title: 'Security — Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 

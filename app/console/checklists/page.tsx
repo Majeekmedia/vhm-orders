@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Checklists page (FR-045). Guard: `checklist.manage`.
  */
 
@@ -16,7 +16,7 @@ import { ChecklistsManager, type ChecklistView, type VenueOption } from './check
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Checklists â€” Village Headmaster Orders',
+  title: 'Checklists — Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 

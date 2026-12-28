@@ -1,5 +1,5 @@
-﻿/**
- * Stock page (FR-048 â€“ FR-050).
+/**
+ * Stock page (FR-048 – FR-050).
  *
  * Guard: `stock.adjust`, not `menu.edit`. A manager holds both; a cashier may hold
  * neither; a kitchen lead might hold `stock.adjust` without `menu.edit`, which is the
@@ -20,7 +20,7 @@ import { StockManager, type AdjustmentView, type StockItemView } from './stock-m
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Stock â€” Village Headmaster Orders',
+  title: 'Stock — Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Shifts page (FR-044). Guard: `staff.manage`.
  */
 
@@ -17,7 +17,7 @@ import { ShiftsManager, type ShiftView, type StaffOption, type VenueOption } fro
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Shifts â€” Village Headmaster Orders',
+  title: 'Shifts — Village Headmaster Orders',
   robots: { index: false, follow: false },
 };
 
