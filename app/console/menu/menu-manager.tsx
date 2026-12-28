@@ -147,6 +147,23 @@ export function MenuManager({
 
   const clearSelection = () => setSelected(new Set());
 
+  /*
+   * Self-healing selection. After a bulk delete the page re-renders without the deleted
+   * rows, but their ids are still in `selected`. Left alone the bar would go on counting
+   * dishes that no longer exist (and offer to delete them again). Deriving what is
+   * actually on screen each render means a vanished id simply drops out: no effect, no
+   * extra refresh, and the bar disappears once the last selected dish is gone.
+   */
+  const liveItemIds = new Set<string>();
+  const collectItemIds = (list: readonly MenuCategoryView[]) => {
+    for (const category of list) {
+      for (const item of category.items) liveItemIds.add(item.id);
+      collectItemIds(category.children ?? []);
+    }
+  };
+  collectItemIds(categories);
+  const liveSelected = new Set([...selected].filter((id) => liveItemIds.has(id)));
+
   const countItems = (list: readonly MenuCategoryView[]): number =>
     list.reduce(
       (sum, category) =>
@@ -236,7 +253,7 @@ export function MenuManager({
                 isFirst={index === 0}
                 isLast={index === categories.length - 1}
                 isTopLevel
-                selected={selected}
+                selected={liveSelected}
                 onToggleSelect={toggleSelect}
                 onSelectCategory={setCategorySelected}
               />
@@ -267,7 +284,7 @@ export function MenuManager({
                       canAdjustStock={canAdjustStock}
                       isFirst
                       isLast
-                      selected={selected}
+                      selected={liveSelected}
                       onToggleSelect={toggleSelect}
                       onSelectCategory={setCategorySelected}
                     />
@@ -279,9 +296,14 @@ export function MenuManager({
         </div>
       </section>
 
-      {canEdit && selected.size > 0 && (
+      {/*
+        Always mounted while editing, so the result line ("Deleted 2 items.") is still
+        shown after the last selected dish disappears and the bar has no controls left.
+        It renders nothing when there is neither a selection nor a result to report.
+      */}
+      {canEdit && (
         <BulkActionBar
-          selected={selected}
+          selected={liveSelected}
           onClear={clearSelection}
         />
       )}
@@ -518,7 +540,30 @@ function BulkActionBar({
 }) {
   const [state, action, pending] = useActionState(deleteItemsAction, initialMenuState);
   const [confirming, setConfirming] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  /*
+   * A new action result resets the local view: back to the plain controls (not the
+   * confirmation) and, if the owner dismissed the previous message, showing again.
+   * Derived during render rather than in an effect - the standard React pattern, and it
+   * avoids painting one frame of the previous state first.
+   */
+  const [seenState, setSeenState] = useState(state);
+  if (state !== seenState) {
+    setSeenState(state);
+    setConfirming(false);
+    setDismissed(false);
+  }
+
   const count = selected.size;
+  const message = dismissed ? null : state.message;
+
+  /*
+   * The bar is mounted for the whole of a menu edit (so a result line can outlive the
+   * selection), but it paints nothing until there is something to say: no ticked dishes
+   * and no message means no controls and no status text.
+   */
+  if (count === 0 && message === null) return null;
 
   return (
     <div
@@ -537,64 +582,74 @@ function BulkActionBar({
         boxShadow: '0 4px 16px rgba(30, 22, 12, 0.12)',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-          {count} {count === 1 ? 'item' : 'items'} selected
-        </span>
+      {/* Only offer the controls while there is a live selection to act on. */}
+      {count > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+            {count} {count === 1 ? 'item' : 'items'} selected
+          </span>
 
-        {!confirming ? (
-          <>
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              style={{
-                padding: '0.375rem 0.75rem',
-                background: 'var(--color-danger-bg)',
-                color: 'var(--color-danger)',
-                border: '1px solid var(--color-danger-border)',
-                borderRadius: 6,
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Delete selected…
-            </button>
-            <button type="button" onClick={onClear} style={secondaryButtonStyle}>
-              Clear selection
-            </button>
-          </>
-        ) : (
-          <form action={action} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {[...selected].map((id) => (
-              <input key={id} type="hidden" name="itemIds" value={id} />
-            ))}
-            <span style={{ fontSize: '0.8125rem', color: 'var(--color-danger)' }}>
-              Delete {count} {count === 1 ? 'item' : 'items'} permanently? This cannot be undone.
-            </span>
-            <DangerButton disabled={pending}>{pending ? 'Deleting…' : 'Yes, delete'}</DangerButton>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              style={secondaryButtonStyle}
-            >
-              Cancel
-            </button>
-          </form>
-        )}
-      </div>
+          {!confirming ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                style={{
+                  padding: '0.375rem 0.75rem',
+                  background: 'var(--color-danger-bg)',
+                  color: 'var(--color-danger)',
+                  border: '1px solid var(--color-danger-border)',
+                  borderRadius: 6,
+                  fontSize: '0.8125rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Delete selected…
+              </button>
+              <button type="button" onClick={onClear} style={secondaryButtonStyle}>
+                Clear selection
+              </button>
+            </>
+          ) : (
+            <form action={action} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {[...selected].map((id) => (
+                <input key={id} type="hidden" name="itemIds" value={id} />
+              ))}
+              <span style={{ fontSize: '0.8125rem', color: 'var(--color-danger)' }}>
+                Delete {count} {count === 1 ? 'item' : 'items'} permanently? This cannot be undone.
+              </span>
+              <DangerButton disabled={pending}>{pending ? 'Deleting…' : 'Yes, delete'}</DangerButton>
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                style={secondaryButtonStyle}
+              >
+                Cancel
+              </button>
+            </form>
+          )}
+        </div>
+      )}
 
-      {state.message !== null && (
-        <p
-          role="status"
-          style={{
-            margin: 0,
-            fontSize: '0.8125rem',
-            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
-          }}
-        >
-          {state.message}
-        </p>
+      {message !== null && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <p
+            role="status"
+            style={{
+              margin: 0,
+              fontSize: '0.8125rem',
+              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
+            }}
+          >
+            {message}
+          </p>
+          {count === 0 && (
+            <button type="button" onClick={() => setDismissed(true)} style={secondaryButtonStyle}>
+              Dismiss
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
