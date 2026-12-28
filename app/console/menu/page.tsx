@@ -15,6 +15,7 @@ import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
+import { canEditCategories, menuEditScopeFor } from '@/lib/station-scope';
 import {
   MenuManager,
   type AddOnGroupSummary,
@@ -55,7 +56,8 @@ interface ItemRow {
 export default async function MenuPage() {
   const context = await getConsoleContext();
   if (!context) notFound();
-  if (!allows(context.actor, 'menu.edit')) notFound();
+  const scope = menuEditScopeFor(context.actor);
+  if (scope.kind === 'none') notFound();
 
   const { business, actor } = context;
   const supabase = getServiceClient();
@@ -170,10 +172,17 @@ export default async function MenuPage() {
     else variantsByItem.set(row.item_id, [variant]);
   }
 
-  const stationList: MenuStation[] = (stations ?? []).map((station) => ({
-    id: station.id,
-    name: station.name,
-  }));
+  /*
+   * The station picker offered on every item form. A station editor only sees their
+   * own stations — the list from which an item can be chosen — so a dish can never be
+   * created (or moved) onto a station they do not work. Same rule as the action.
+   */
+  const stationList: MenuStation[] = (stations ?? [])
+    .filter((station) => scope.kind === 'all' || scope.stationIds.has(station.id))
+    .map((station) => ({
+      id: station.id,
+      name: station.name,
+    }));
 
   const itemsByCategory = new Map<string, MenuItemView[]>();
   for (const item of items ?? []) {
@@ -196,6 +205,21 @@ export default async function MenuPage() {
     else itemsByCategory.set(item.category_id, [view]);
   }
 
+  /*
+   * A station-scoped editor (menu.edit.station) sees only the dishes made at the
+   * station(s) they work — the same narrowing `order.read.station` gives the board.
+   * The remaining dishes belong to another station and are simply not offered to them;
+   * the server actions enforce the same rule, so this is presentation, not the control.
+   * Categories with no visible dish are dropped below so no empty section is shown.
+   */
+  const visibleItemsByCategory = new Map<string, MenuItemView[]>();
+  for (const [categoryId, list] of itemsByCategory) {
+    const scoped = scope.kind === 'stations'
+      ? list.filter((item) => item.stationId !== null && scope.stationIds.has(item.stationId))
+      : list;
+    if (scoped.length > 0) visibleItemsByCategory.set(categoryId, scoped);
+  }
+
   const rows = categories ?? [];
   const categoryViews: MenuCategoryView[] = rows
     .filter((category) => category.parent_id === null)
@@ -203,17 +227,18 @@ export default async function MenuPage() {
       id: category.id,
       name: category.name,
       status: category.status,
-      items: itemsByCategory.get(category.id) ?? [],
+      items: visibleItemsByCategory.get(category.id) ?? [],
       children: rows
         .filter((child) => child.parent_id === category.id)
         .map((child) => ({
           id: child.id,
           name: child.name,
           status: child.status,
-          items: itemsByCategory.get(child.id) ?? [],
+          items: visibleItemsByCategory.get(child.id) ?? [],
           children: [],
         })),
-    }));
+    }))
+    .filter((category) => category.items.length > 0 || (category.children ?? []).some((child) => child.items.length > 0));
 
   /*
    * A sub-category whose parent is archived or missing must still be reachable in the
@@ -236,6 +261,17 @@ export default async function MenuPage() {
 
   const noStations = stationList.length === 0;
   const canManageStations = canOpenConsolePage(context.actor, '/console/stations');
+
+  /*
+   * A station editor (menu.edit.station) sees the menu, but may only change the dishes
+   * made at their station(s). Everything that changes the menu's SHAPE — categories,
+   * per-venue availability, the venue-level add-on pages — stays with a whole-menu
+   * editor. Passing flags rather than ids keeps the rule in `lib/station-scope.ts`.
+   */
+  const fullMenuEditor = canEditCategories(scope);
+  const scopedStationNames = stationList
+    .filter((station) => scope.kind === 'stations' && scope.stationIds.has(station.id))
+    .map((station) => station.name);
 
   /*
    * Links the item panel cannot compute itself: it is a client component, so it gets the
@@ -312,6 +348,25 @@ export default async function MenuPage() {
         </p>
       )}
 
+      {!fullMenuEditor && (
+        <p
+          style={{
+            margin: '0 0 1.5rem',
+            padding: '0.75rem 1rem',
+            background: 'var(--color-surface-tint)',
+            border: '1px solid var(--color-border)',
+            borderLeft: '3px solid var(--color-accent)',
+            borderRadius: 8,
+            fontSize: '0.875rem',
+            color: 'var(--color-text-muted)',
+          }}
+        >
+          You can edit the dishes made at{' '}
+          <strong>{scopedStationNames.length > 0 ? scopedStationNames.join(', ') : 'your station'}</strong>.
+          Categories and other stations are read-only for you.
+        </p>
+      )}
+
       <MenuManager
         categories={categoryViews}
         stations={stationList}
@@ -321,6 +376,7 @@ export default async function MenuPage() {
         addOnPageLink={addOnPageLink}
         extrasPageLink={extrasPageLink}
         canEdit
+        canEditCategories={fullMenuEditor}
         canAdjustStock={allows(context.actor, 'stock.adjust')}
       />
 

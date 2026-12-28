@@ -31,6 +31,7 @@ import { getConsoleContext } from '@/lib/console-context';
 import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
 import { parseNairaToKobo } from '@/lib/naira';
+import { canEditItemInScope, menuEditScopeFor } from '@/lib/station-scope';
 
 export interface AddOnState {
   readonly status: 'idle' | 'ok' | 'error';
@@ -39,14 +40,15 @@ export interface AddOnState {
 }
 
 async function guard(): Promise<
-  | { ok: true; businessId: string; slug: string }
+  | { ok: true; businessId: string; slug: string; scope: ReturnType<typeof menuEditScopeFor> }
   | { ok: false; state: AddOnState }
 > {
   const context = await getConsoleContext();
   if (!context) {
     return { ok: false, state: { status: 'error', message: 'Not signed in.', fieldErrors: {} } };
   }
-  if (!allows(context.actor, 'menu.edit')) {
+  const scope = menuEditScopeFor(context.actor);
+  if (!allows(context.actor, 'menu.edit') && scope.kind !== 'stations') {
     return {
       ok: false,
       state: {
@@ -56,7 +58,7 @@ async function guard(): Promise<
       },
     };
   }
-  return { ok: true, businessId: context.business.id, slug: context.business.slug };
+  return { ok: true, businessId: context.business.id, slug: context.business.slug, scope };
 }
 
 function revalidateAddOns() {
@@ -246,10 +248,10 @@ export async function toggleGroupOnItemAction(
   const [{ data: item }, { data: group }] = await Promise.all([
     supabase
       .from('menu_items')
-      .select('id, name')
+      .select('id, name, station_id')
       .eq('id', itemId)
       .eq('business_id', guardResult.businessId)
-      .maybeSingle<{ id: string; name: string }>(),
+      .maybeSingle<{ id: string; name: string; station_id: string | null }>(),
     supabase
       .from('modifier_groups')
       .select('id, name')
@@ -260,6 +262,14 @@ export async function toggleGroupOnItemAction(
 
   if (!item || !group) {
     return { status: 'error', message: 'That dish or group does not exist.', fieldErrors: {} };
+  }
+
+  if (!canEditItemInScope(guardResult.scope, item.station_id)) {
+    return {
+      status: 'error',
+      message: `“${item.name}” is not made at your station, so you cannot change its add-ons.`,
+      fieldErrors: {},
+    };
   }
 
   if (attach) {

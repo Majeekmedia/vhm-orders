@@ -21,6 +21,7 @@ import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
 import { nextAlertMarker } from '@/lib/catalogue';
 import { parseNairaToKobo } from '@/lib/naira';
+import { canEditItemInScope, canEditCategories, menuEditScopeFor } from '@/lib/station-scope';
 import type { Permission } from '@/lib/permissions';
 
 export interface MenuActionState {
@@ -34,12 +35,19 @@ interface Guarded {
   readonly businessId: string;
   readonly userId: string;
   readonly slug: string;
+  /** What this actor may edit in the catalogue: everything, or only their stations. */
+  readonly scope: ReturnType<typeof menuEditScopeFor>;
 }
 type GuardResult = Guarded | { readonly ok: false; readonly state: MenuActionState };
 
 /**
- * Shared guard. `menu.edit` for catalogue changes, `stock.manage` for stock, because
+ * Shared guard. `menu.edit` for catalogue changes, `stock.adjust` for stock, because
  * a waiter who may see the menu should not be able to change a price.
+ *
+ * `menu.edit.station` also passes the `menu.edit` gate (it is a *different* grant, not a
+ * weaker one), and the returned `scope` says whether the actor edits everything or only
+ * the items of the stations they work. Each action then checks the specific item
+ * against that scope with `assertItemInScope`.
  */
 async function guard(permission: Permission): Promise<GuardResult> {
   const context = await getConsoleContext();
@@ -50,7 +58,13 @@ async function guard(permission: Permission): Promise<GuardResult> {
     };
   }
 
-  if (!allows(context.actor, permission)) {
+  const scope = menuEditScopeFor(context.actor);
+  const hasPermission =
+    allows(context.actor, permission) ||
+    // A station-scoped menu editor holds `menu.edit.station` instead of `menu.edit`.
+    (permission === 'menu.edit' && scope.kind === 'stations');
+
+  if (!hasPermission) {
     return {
       ok: false,
       state: {
@@ -66,6 +80,38 @@ async function guard(permission: Permission): Promise<GuardResult> {
     businessId: context.business.id,
     userId: context.actor.userId,
     slug: context.business.slug,
+    scope,
+  };
+}
+
+/**
+ * May this actor edit an item made at `stationId` under `scope`?
+ *
+ * Returns a ready-made error state when not, or null when allowed. Every item-mutating
+ * action calls this immediately after loading the item, so a station editor cannot
+ * reach another station's dish by posting its id.
+ */
+function itemScopeError(scope: Guarded['scope'], stationId: string | null, itemName: string): MenuActionState | null {
+  if (canEditItemInScope(scope, stationId)) return null;
+  return {
+    status: 'error',
+    message: `“${itemName}” is not made at your station, so you cannot change it. Ask the owner if it should be moved.`,
+    fieldErrors: {},
+  };
+}
+
+/** Like `itemScopeError`, but for the actions that return nothing. */
+function itemScopeErrorVoid(scope: Guarded['scope'], stationId: string | null): boolean {
+  return !canEditItemInScope(scope, stationId);
+}
+
+/** Are category changes allowed (rename, delete, reorder, hide)? Only whole-menu editors. */
+function categoryScopeError(scope: Guarded['scope']): MenuActionState | null {
+  if (canEditCategories(scope)) return null;
+  return {
+    status: 'error',
+    message: 'Changing categories needs full menu editing. Ask the owner to do it.',
+    fieldErrors: {},
   };
 }
 
@@ -84,6 +130,8 @@ export async function createCategoryAction(
 ): Promise<MenuActionState> {
   const guardResult = await guard('menu.edit');
   if (!guardResult.ok) return guardResult.state;
+  const scopeError = categoryScopeError(guardResult.scope);
+  if (scopeError !== null) return scopeError;
 
   const name = String(formData.get('name') ?? '').trim();
   const parentRaw = String(formData.get('parentId') ?? '').trim();
@@ -185,6 +233,8 @@ export async function updateCategoryAction(
 ): Promise<MenuActionState> {
   const guardResult = await guard('menu.edit');
   if (!guardResult.ok) return guardResult.state;
+  const scopeError = categoryScopeError(guardResult.scope);
+  if (scopeError !== null) return scopeError;
 
   const categoryId = String(formData.get('categoryId') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(categoryId)) {
@@ -302,6 +352,8 @@ export async function deleteCategoryAction(
 ): Promise<MenuActionState> {
   const guardResult = await guard('menu.edit');
   if (!guardResult.ok) return guardResult.state;
+  const scopeError = categoryScopeError(guardResult.scope);
+  if (scopeError !== null) return scopeError;
 
   const categoryId = String(formData.get('categoryId') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(categoryId)) {
@@ -377,6 +429,8 @@ export async function archiveCategoryAction(
 ): Promise<MenuActionState> {
   const guardResult = await guard('menu.edit');
   if (!guardResult.ok) return guardResult.state;
+  const scopeError = categoryScopeError(guardResult.scope);
+  if (scopeError !== null) return scopeError;
 
   const categoryId = String(formData.get('categoryId') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(categoryId)) {
@@ -414,6 +468,7 @@ export async function archiveCategoryAction(
 export async function toggleCategoryStatusAction(formData: FormData): Promise<void> {
   const guardResult = await guard('menu.edit');
   if (!guardResult.ok) return;
+  if (!canEditCategories(guardResult.scope)) return;
 
   const categoryId = String(formData.get('categoryId') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(categoryId)) return;
@@ -441,6 +496,7 @@ export async function toggleCategoryStatusAction(formData: FormData): Promise<vo
 export async function moveCategoryAction(formData: FormData): Promise<void> {
   const guardResult = await guard('menu.edit');
   if (!guardResult.ok) return;
+  if (!canEditCategories(guardResult.scope)) return;
 
   const categoryId = String(formData.get('categoryId') ?? '');
   const direction = String(formData.get('direction') ?? '');
@@ -559,6 +615,21 @@ export async function createItemAction(
       ? stationId
       : (category.default_station_id ?? null);
 
+  /*
+   * A station-scoped editor may only create items made at their own station. The
+   * station must come from the form (a category default of another station must not
+   * let them sidestep the scope); when they send nothing the item would have no
+   * station, which is outside everyone's scope but the owner's.
+   */
+  if (guardResult.scope.kind === 'stations' && !canEditItemInScope(guardResult.scope, resolvedStation)) {
+    return {
+      status: 'error',
+      message:
+        'You can only add dishes made at your station. Choose your station from the list.',
+      fieldErrors: { stationId: 'Choose a station you work at.' },
+    };
+  }
+
   const { error } = await supabase.from('menu_items').insert({
     business_id: guardResult.businessId,
     category_id: categoryId,
@@ -626,6 +697,21 @@ export async function updateItemAction(
 
   const supabase = getServiceClient();
 
+  // The item must exist in this business, and (for a station editor) be one of theirs.
+  const { data: existing } = await supabase
+    .from('menu_items')
+    .select('id, name, station_id')
+    .eq('id', itemId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string; station_id: string | null }>();
+
+  if (!existing) {
+    return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
+  }
+
+  const scopeError = itemScopeError(guardResult.scope, existing.station_id, existing.name);
+  if (scopeError !== null) return scopeError;
+
   const update: Record<string, unknown> = {
     name,
     description,
@@ -666,6 +752,18 @@ export async function updateItemAction(
   if (stationField !== null) {
     const stationId = String(stationField);
     if (stationId === '') {
+      /*
+       * Only a whole-menu editor may take an item off every station: a station editor
+       * would be moving the dish out of the scope they were granted, and out of anyone
+       * else's ability to find it in their station list.
+       */
+      if (!canEditCategories(guardResult.scope)) {
+        return {
+          status: 'error',
+          message: 'You can choose one of your stations, but not clear the station.',
+          fieldErrors: { stationId: 'Choose a station you work at.' },
+        };
+      }
       update['station_id'] = null;
     } else if (!/^[0-9a-f-]{36}$/i.test(stationId)) {
       return {
@@ -685,6 +783,21 @@ export async function updateItemAction(
           status: 'error',
           message: 'That station does not exist.',
           fieldErrors: { stationId: 'Choose a station.' },
+        };
+      }
+      /*
+       * A station editor may move their dish only to another station they work at, or
+       * keep it where it is. Moving it elsewhere would hand it out of their own scope
+       * and into someone else's kitchen.
+       */
+      if (
+        guardResult.scope.kind === 'stations' &&
+        !canEditItemInScope(guardResult.scope, station.id)
+      ) {
+        return {
+          status: 'error',
+          message: 'You can only choose a station you work at.',
+          fieldErrors: { stationId: 'Choose a station you work at.' },
         };
       }
       update['station_id'] = station.id;
@@ -738,14 +851,17 @@ export async function deleteItemAction(
 
   const { data: item } = await supabase
     .from('menu_items')
-    .select('id, name')
+    .select('id, name, station_id')
     .eq('id', itemId)
     .eq('business_id', guardResult.businessId)
-    .maybeSingle<{ id: string; name: string }>();
+    .maybeSingle<{ id: string; name: string; station_id: string | null }>();
 
   if (!item) {
     return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
   }
+
+  const scopeError = itemScopeError(guardResult.scope, item.station_id, item.name);
+  if (scopeError !== null) return scopeError;
 
   const { count: adjustmentCount } = await supabase
     .from('stock_adjustments')
@@ -780,6 +896,119 @@ export async function deleteItemAction(
 }
 
 /**
+ * Delete several items at once (client request 2026-12-28, Alex / Blessing).
+ *
+ * ## Why
+ *
+ * A category cannot be deleted while it holds items (FK is `ON DELETE RESTRICT`), so the
+ * message says "move or delete them first". Before this the only way to empty a category
+ * was to delete its dishes one at a time — the exact workflow Alex hit when Blessing
+ * wanted to remove a category by mistake. Bulk select turns 20 deletes into one.
+ *
+ * ## Why the result is a partial success, not all-or-nothing
+ *
+ * The same rule as the single delete applies per item: an item with `stock_adjustments`
+ * history cannot be deleted (append-only trigger) and must be archived instead. If a
+ * selection contains one such item, refusing all of them would make the feature useless
+ * for the common case (a category of plain dishes with one tracked item). So the action
+ * deletes what it can and reports which ones were skipped and why — the caller shows a
+ * count, and the skipped items stay selected so the owner can archive them.
+ */
+export async function deleteItemsAction(
+  _previous: MenuActionState,
+  formData: FormData,
+): Promise<MenuActionState> {
+  const guardResult = await guard('menu.edit');
+  if (!guardResult.ok) return guardResult.state;
+
+  const raw = formData.getAll('itemIds').map((value) => String(value));
+  const ids = [...new Set(raw)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+
+  if (ids.length === 0) {
+    return { status: 'error', message: 'Select at least one item.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  // Load only items of THIS business — an id from another tenant matches nothing.
+  const { data: items } = await supabase
+    .from('menu_items')
+    .select('id, name, station_id')
+    .in('id', ids)
+    .eq('business_id', guardResult.businessId)
+    .returns<{ id: string; name: string; station_id: string | null }[]>();
+
+  if (!items || items.length === 0) {
+    return { status: 'error', message: 'Those items do not exist.', fieldErrors: {} };
+  }
+
+  // A station editor can only delete their own dishes; anything else is skipped, not
+  // silently deleted, and said so.
+  const inScope = items.filter((item) => canEditItemInScope(guardResult.scope, item.station_id));
+  const outOfScope = items.filter((item) => !canEditItemInScope(guardResult.scope, item.station_id));
+  if (inScope.length === 0) {
+    return {
+      status: 'error',
+      message: 'None of the selected items are made at your station.',
+      fieldErrors: {},
+    };
+  }
+
+  // Which of them have stock history? Those cannot go (append-only trigger) — the same
+  // rule the single delete applies, checked in one query rather than one per item.
+  const { data: adjustmentRows } = await supabase
+    .from('stock_adjustments')
+    .select('item_id')
+    .in('item_id', inScope.map((item) => item.id))
+    .returns<{ item_id: string }[]>();
+  const withHistory = new Set((adjustmentRows ?? []).map((row) => row.item_id));
+
+  const deletable = inScope.filter((item) => !withHistory.has(item.id));
+  const keptForHistory = inScope.filter((item) => withHistory.has(item.id));
+
+  if (deletable.length > 0) {
+    const { error } = await supabase
+      .from('menu_items')
+      .delete()
+      .in('id', deletable.map((item) => item.id))
+      .eq('business_id', guardResult.businessId);
+
+    if (error) {
+      console.error('[menu] bulk delete failed', { code: error.code });
+      return {
+        status: 'error',
+        message: 'Could not delete the selected items. Please try again.',
+        fieldErrors: {},
+      };
+    }
+  }
+
+  revalidateMenu(guardResult.slug);
+
+  const deleted = deletable.length;
+  if (deleted === 0) {
+    const names = keptForHistory.map((item) => `“${item.name}”`).join(', ');
+    return {
+      status: 'error',
+      message: `${names || 'The selected items'} ${keptForHistory.length === 1 ? 'has' : 'have'} stock history, which is kept as a permanent record. Archive instead — ${keptForHistory.length === 1 ? 'it disappears' : 'they disappear'} from the menu either way.`,
+      fieldErrors: {},
+    };
+  }
+
+  const parts: string[] = [`Deleted ${deleted} ${deleted === 1 ? 'item' : 'items'}.`];
+  if (keptForHistory.length > 0) {
+    parts.push(
+      `Skipped ${keptForHistory.length} with stock history — archive ${keptForHistory.length === 1 ? 'it' : 'them'} instead.`,
+    );
+  }
+  if (outOfScope.length > 0) {
+    parts.push(`Skipped ${outOfScope.length} ${outOfScope.length === 1 ? 'item' : 'items'} made at another station.`);
+  }
+
+  return { status: 'saved', message: parts.join(' '), fieldErrors: {} };
+}
+
+/**
  * Archive an item (FR-010).
  *
  * Archived items disappear from the editor and the customer menu but keep the row, its
@@ -802,14 +1031,17 @@ export async function archiveItemAction(
 
   const { data: item } = await supabase
     .from('menu_items')
-    .select('id, name')
+    .select('id, name, station_id')
     .eq('id', itemId)
     .eq('business_id', guardResult.businessId)
-    .maybeSingle<{ id: string; name: string }>();
+    .maybeSingle<{ id: string; name: string; station_id: string | null }>();
 
   if (!item) {
     return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
   }
+
+  const scopeError = itemScopeError(guardResult.scope, item.station_id, item.name);
+  if (scopeError !== null) return scopeError;
 
   const { error } = await supabase
     .from('menu_items')
@@ -836,12 +1068,13 @@ export async function toggleItemStatusAction(formData: FormData): Promise<void> 
   const supabase = getServiceClient();
   const { data: item } = await supabase
     .from('menu_items')
-    .select('id, status')
+    .select('id, status, station_id')
     .eq('id', itemId)
     .eq('business_id', guardResult.businessId)
-    .maybeSingle<{ id: string; status: string }>();
+    .maybeSingle<{ id: string; status: string; station_id: string | null }>();
 
   if (!item) return;
+  if (itemScopeErrorVoid(guardResult.scope, item.station_id)) return;
 
   await supabase
     .from('menu_items')

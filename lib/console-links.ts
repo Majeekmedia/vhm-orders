@@ -52,7 +52,8 @@ export const CONSOLE_LINK_REQUIREMENTS: Readonly<Record<string, LinkRequirement>
   '/console/orders/take': { anyOf: ['order.create.staff'] },
   '/console/venues': { anyOf: ['venue.manage'] },
   '/console/venues/print': { anyOf: ['venue.manage'] },
-  '/console/menu': { anyOf: ['menu.edit'] },
+  // A station-scoped menu editor opens the Menu page too — it shows only their items.
+  '/console/menu': { anyOf: ['menu.edit', 'menu.edit.station'] },
   '/console/variants': { anyOf: ['menu.edit'] },
   '/console/venue-menu': { anyOf: ['menu.edit'] },
   '/console/addons': { anyOf: ['menu.edit'] },

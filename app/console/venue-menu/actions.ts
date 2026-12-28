@@ -23,7 +23,7 @@ import { revalidatePath } from 'next/cache';
 import { getConsoleContext } from '@/lib/console-context';
 import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
-import { decideVenueItemWrite, parsePriceOverrideNaira } from '@/lib/venue-pricing';
+import { decideVenueItemWrite, parsePriceOverrideNaira, planVenueVisibilityWrites } from '@/lib/venue-pricing';
 
 export interface VenueMenuState {
   readonly status: 'idle' | 'saved' | 'error';
@@ -150,4 +150,177 @@ export async function saveVenueMenuItemAction(
       : `${item.name} is excluded from ${venue.name}.`,
     fieldErrors: {},
   };
+}
+
+/**
+ * Show or hide a whole group of dishes at one venue (client request 2026-12-28).
+ *
+ * ## The problem this solves
+ *
+ * "I wouldn't want customers scanning the bar QR to see the basketball court items."
+ * Every dish defaults to visible at every venue, so a compound with a bar, a restaurant
+ * and a court had to hide the food from the bar, and the drinks from the restaurant, one
+ * dish at a time. This is the bulk version: pick a venue, pick a whole category (or a
+ * station's dishes), and hide or show them in one go.
+ *
+ * ## Both directions
+ *
+ * `offered = true` shows the group (and leaves a dish at whatever venue price it already
+ * had); `offered = false` hides it. So the owner can say "the bar shows only the bar's
+ * drinks" AND "the bar also shows the restaurant's menu" — the same control, two
+ * directions.
+ *
+ * `mode` selects the group by what the owner sees in the console:
+ *   - `category` -> every non-archived dish in that category of this business
+ *   - `station`  -> every non-archived dish made at that station
+ * Either way both the venue and the ids are re-checked against this business, and the
+ * write is `planVenueVisibilityWrites` (pure, tested) applied to the current overrides.
+ */
+export async function setVenueGroupVisibilityAction(
+  _previous: VenueMenuState,
+  formData: FormData,
+): Promise<VenueMenuState> {
+  const guardResult = await guard();
+  if (!guardResult.ok) return guardResult.state;
+
+  const venueId = String(formData.get('venueId') ?? '').trim();
+  const mode = String(formData.get('mode') ?? '');
+  const targetId = String(formData.get('targetId') ?? '').trim();
+  const offered = String(formData.get('offered') ?? '') === 'true';
+
+  if (!/^[0-9a-f-]{36}$/i.test(venueId) || !/^[0-9a-f-]{36}$/i.test(targetId)) {
+    return { status: 'error', message: 'Unknown venue or group.', fieldErrors: {} };
+  }
+  if (mode !== 'category' && mode !== 'station') {
+    return { status: 'error', message: 'Unknown group.', fieldErrors: {} };
+  }
+
+  const supabase = getServiceClient();
+
+  // Re-check the venue belongs to this business.
+  const { data: venue } = await supabase
+    .from('venues')
+    .select('id, name')
+    .eq('id', venueId)
+    .eq('business_id', guardResult.businessId)
+    .maybeSingle<{ id: string; name: string }>();
+  if (!venue) {
+    return { status: 'error', message: 'That venue does not exist.', fieldErrors: {} };
+  }
+
+  /*
+   * Resolve the group to a concrete item list in this business. A forged id from
+   * another tenant simply selects nothing.
+   */
+  const groupQuery =
+    mode === 'category'
+      ? supabase
+          .from('menu_items')
+          .select('id, name')
+          .eq('category_id', targetId)
+          .eq('business_id', guardResult.businessId)
+          .neq('status', 'archived')
+      : supabase
+          .from('menu_items')
+          .select('id, name')
+          .eq('station_id', targetId)
+          .eq('business_id', guardResult.businessId)
+          .neq('status', 'archived');
+
+  const { data: groupItems } = await groupQuery.returns<{ id: string; name: string }[]>();
+  const items = groupItems ?? [];
+  if (items.length === 0) {
+    return {
+      status: 'error',
+      message: 'There are no dishes in that group to change.',
+      fieldErrors: {},
+    };
+  }
+
+  // Current overrides for this venue, so a venue price already set is kept.
+  const { data: overrideRows } = await supabase
+    .from('venue_items')
+    .select('item_id, price_override_kobo')
+    .eq('venue_id', venue.id)
+    .in('item_id', items.map((item) => item.id))
+    .returns<{ item_id: string; price_override_kobo: number | null }[]>();
+  const priceByItem = new Map((overrideRows ?? []).map((row) => [row.item_id, row.price_override_kobo] as const));
+
+  const writes = planVenueVisibilityWrites(
+    items.map((item) => ({ itemId: item.id, priceOverrideKobo: priceByItem.get(item.id) ?? null })),
+    offered,
+  );
+
+  /*
+   * One upsert for the whole group. `offered = true` with no price: those rows are
+   * deleted (back to the sparse "offered everywhere at the business price" state), so
+   * they are split out rather than upserted as `is_available: true`.
+   */
+  const toUpsert = writes.filter(
+    (write) => !(write.offered && write.priceOverrideKobo === null),
+  );
+  const toDelete = writes.filter((write) => write.offered && write.priceOverrideKobo === null);
+
+  if (toUpsert.length > 0) {
+    const { error } = await supabase.from('venue_items').upsert(
+      toUpsert.map((write) => ({
+        venue_id: venue.id,
+        item_id: write.itemId,
+        is_available: write.offered,
+        price_override_kobo: write.priceOverrideKobo,
+      })),
+      { onConflict: 'venue_id,item_id' },
+    );
+    if (error) {
+      console.error('[venue-menu] group upsert failed', { code: error.code });
+      return { status: 'error', message: 'Could not save. Please try again.', fieldErrors: {} };
+    }
+  }
+
+  if (toDelete.length > 0) {
+    const { error } = await supabase
+      .from('venue_items')
+      .delete()
+      .eq('venue_id', venue.id)
+      .in('item_id', toDelete.map((write) => write.itemId));
+    if (error) {
+      console.error('[venue-menu] group clear failed', { code: error.code });
+      return { status: 'error', message: 'Could not save. Please try again.', fieldErrors: {} };
+    }
+  }
+
+  revalidate(guardResult.slug);
+  const groupName = await resolveGroupName(supabase, guardResult.businessId, mode, targetId);
+  return {
+    status: 'saved',
+    message: offered
+      ? `${groupName} is now shown at ${venue.name}.`
+      : `${groupName} is now hidden at ${venue.name}.`,
+    fieldErrors: {},
+  };
+}
+
+/** The group's display name for the confirmation line ("Drinks", "Kitchen dishes"). */
+async function resolveGroupName(
+  supabase: ReturnType<typeof getServiceClient>,
+  businessId: string,
+  mode: 'category' | 'station',
+  id: string,
+): Promise<string> {
+  if (mode === 'category') {
+    const { data } = await supabase
+      .from('menu_categories')
+      .select('name')
+      .eq('id', id)
+      .eq('business_id', businessId)
+      .maybeSingle<{ name: string }>();
+    return data?.name ?? 'That category';
+  }
+  const { data } = await supabase
+    .from('stations')
+    .select('name')
+    .eq('id', id)
+    .eq('business_id', businessId)
+    .maybeSingle<{ name: string }>();
+  return data?.name ? `${data.name} dishes` : 'That station';
 }

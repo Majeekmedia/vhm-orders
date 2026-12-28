@@ -69,7 +69,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
     key: 'menu',
     label: 'Menu',
     description: 'Categories, items, prices, variants and modifiers.',
-    permissions: ['menu.read', 'menu.edit'],
+    permissions: ['menu.read', 'menu.edit', 'menu.edit.station'],
   },
   {
     key: 'orders',

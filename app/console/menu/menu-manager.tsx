@@ -32,6 +32,7 @@ import {
   createCategoryAction,
   createItemAction,
   deleteCategoryAction,
+  deleteItemsAction,
   moveCategoryAction,
   toggleCategoryStatusAction,
   toggleItemStatusAction,
@@ -88,6 +89,7 @@ export function MenuManager({
   addOnPageLink,
   extrasPageLink,
   canEdit,
+  canEditCategories,
   canAdjustStock,
 }: {
   categories: readonly MenuCategoryView[];
@@ -103,10 +105,47 @@ export function MenuManager({
   /** Link to the page where an option is switched on or off, if allowed. */
   extrasPageLink: MenuPageLink | null;
   canEdit: boolean;
+  /**
+   * Whole-menu editing: create/rename/delete categories, reorder and hide them.
+   * False for a station-scoped editor (`menu.edit.station`), who edits dishes only.
+   */
+  canEditCategories: boolean;
   /** `stock.adjust`: shows the Stock tab in the item panel. */
   canAdjustStock: boolean;
 }) {
   const [showNewCategory, setShowNewCategory] = useState(categories.length === 0);
+
+  /*
+   * Bulk selection (client request 2026-12-28). Deleting a category is refused while it
+   * still holds dishes, so emptying one used to mean deleting its dishes one at a time.
+   * Tick several and delete them together instead.
+   *
+   * The selected ids live here so the action bar and every row agree, and the bar's
+   * count is simply `selected.size`.
+   */
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+
+  const toggleSelect = (itemId: string) => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  };
+
+  const setCategorySelected = (itemIds: readonly string[], on: boolean) => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      for (const id of itemIds) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelected(new Set());
 
   const countItems = (list: readonly MenuCategoryView[]): number =>
     list.reduce(
@@ -155,7 +194,7 @@ export function MenuManager({
               {categoryCount} categories · {itemCount} items
             </span>
           </h2>
-          {canEdit && !showNewCategory && (
+          {canEditCategories && !showNewCategory && (
             <button
               type="button"
               onClick={() => setShowNewCategory(true)}
@@ -166,7 +205,7 @@ export function MenuManager({
           )}
         </div>
 
-        {showNewCategory && canEdit && (
+        {showNewCategory && canEditCategories && (
           <NewCategoryForm
             parents={parentOptions}
             onDone={() => setShowNewCategory(false)}
@@ -192,10 +231,14 @@ export function MenuManager({
                 addOnPageLink={addOnPageLink}
                 extrasPageLink={extrasPageLink}
                 canEdit={canEdit}
+                canEditCategories={canEditCategories}
                 canAdjustStock={canAdjustStock}
                 isFirst={index === 0}
                 isLast={index === categories.length - 1}
                 isTopLevel
+                selected={selected}
+                onToggleSelect={toggleSelect}
+                onSelectCategory={setCategorySelected}
               />
 
               {/* Sub-categories, indented under their parent so the hierarchy reads. */}
@@ -220,9 +263,13 @@ export function MenuManager({
                       addOnPageLink={addOnPageLink}
                       extrasPageLink={extrasPageLink}
                       canEdit={canEdit}
+                      canEditCategories={canEditCategories}
                       canAdjustStock={canAdjustStock}
                       isFirst
                       isLast
+                      selected={selected}
+                      onToggleSelect={toggleSelect}
+                      onSelectCategory={setCategorySelected}
                     />
                   ))}
                 </div>
@@ -231,6 +278,13 @@ export function MenuManager({
           ))}
         </div>
       </section>
+
+      {canEdit && selected.size > 0 && (
+        <BulkActionBar
+          selected={selected}
+          onClear={clearSelection}
+        />
+      )}
     </div>
   );
 }
@@ -244,10 +298,14 @@ function CategorySection({
   addOnPageLink,
   extrasPageLink,
   canEdit,
+  canEditCategories,
   canAdjustStock,
   isFirst,
   isLast,
   isTopLevel = false,
+  selected,
+  onToggleSelect,
+  onSelectCategory,
 }: {
   category: MenuCategoryView;
   stations: readonly MenuStation[];
@@ -257,16 +315,25 @@ function CategorySection({
   addOnPageLink: MenuPageLink | null;
   extrasPageLink: MenuPageLink | null;
   canEdit: boolean;
+  /** Whole-menu editing: create/rename/delete/reorder/hide categories. */
+  canEditCategories: boolean;
   canAdjustStock: boolean;
   isFirst: boolean;
   isLast: boolean;
   /** Only a top-level category can be reordered among its siblings. */
   isTopLevel?: boolean;
+  /** Ids of items currently ticked for bulk delete. */
+  selected: ReadonlySet<string>;
+  onToggleSelect: (itemId: string) => void;
+  onSelectCategory: (itemIds: readonly string[], on: boolean) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
 
   const childCount = (category.children ?? []).length;
+  const itemIds = category.items.map((item) => item.id);
+  const allSelected = itemIds.length > 0 && itemIds.every((id) => selected.has(id));
+  const someSelected = itemIds.some((id) => selected.has(id)) && !allSelected;
 
   return (
     <section
@@ -304,34 +371,40 @@ function CategorySection({
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexWrap: 'wrap' }}>
             {/* Order controls. Plain forms so they work without JavaScript and
                 cannot fire on a stray page load. Reordering applies to top-level
-                siblings only: a sub-category's position is its parent's list. */}
+                siblings only: a sub-category's position is its parent's list.
+                A station-scoped menu editor sees these controls disabled — a
+                category is the shape of the menu, not one station's dish. */}
             {isTopLevel && (
               <>
                 <form action={moveCategoryAction} style={{ display: 'inline' }}>
                   <input type="hidden" name="categoryId" value={category.id} />
                   <input type="hidden" name="direction" value="up" />
-                  <IconButton label={`Move ${category.name} up`} disabled={isFirst}>
+                  <IconButton label={`Move ${category.name} up`} disabled={isFirst || !canEditCategories}>
                     ↑
                   </IconButton>
                 </form>
                 <form action={moveCategoryAction} style={{ display: 'inline' }}>
                   <input type="hidden" name="categoryId" value={category.id} />
                   <input type="hidden" name="direction" value="down" />
-                  <IconButton label={`Move ${category.name} down`} disabled={isLast}>
+                  <IconButton label={`Move ${category.name} down`} disabled={isLast || !canEditCategories}>
                     ↓
                   </IconButton>
                 </form>
               </>
             )}
-            <button type="button" onClick={() => setEditing((value) => !value)} style={secondaryButtonStyle}>
-              {editing ? 'Cancel' : 'Edit'}
-            </button>
-            <form action={toggleCategoryStatusAction} style={{ display: 'inline' }}>
-              <input type="hidden" name="categoryId" value={category.id} />
-              <SmallButton>
-                {category.status === 'active' ? 'Hide' : 'Show'}
-              </SmallButton>
-            </form>
+            {canEditCategories && (
+              <>
+                <button type="button" onClick={() => setEditing((value) => !value)} style={secondaryButtonStyle}>
+                  {editing ? 'Cancel' : 'Edit'}
+                </button>
+                <form action={toggleCategoryStatusAction} style={{ display: 'inline' }}>
+                  <input type="hidden" name="categoryId" value={category.id} />
+                  <SmallButton>
+                    {category.status === 'active' ? 'Hide' : 'Show'}
+                  </SmallButton>
+                </form>
+              </>
+            )}
             <button type="button" onClick={() => setAdding((value) => !value)} style={secondaryButtonStyle}>
               {adding ? 'Cancel' : 'Add item'}
             </button>
@@ -339,7 +412,7 @@ function CategorySection({
         )}
       </header>
 
-      {editing && canEdit && (
+      {editing && canEditCategories && (
         <div style={{ borderBottom: '1px solid var(--color-border)', padding: '0.75rem 1rem', background: 'var(--color-bg)' }}>
           <CategoryEditForm
             category={category}
@@ -355,21 +428,44 @@ function CategorySection({
           No items in this category yet.
         </p>
       ) : (
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-          {category.items.map((item) => (
-            <ItemRow
-              key={item.id}
-              item={item}
-              stations={stations}
-              categoryOptions={categoryOptions}
-              addOnGroups={groupsForItem(item.id)}
-              addOnPageLink={addOnPageLink}
-              extrasPageLink={extrasPageLink}
-              canEdit={canEdit}
-              canAdjustStock={canAdjustStock}
-            />
-          ))}
-        </ul>
+        <>
+          {canEdit && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', borderTop: '1px solid var(--color-border)', background: 'var(--color-bg)', fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
+              {/*
+                Select-all for this category. Indeterminate when only some of its dishes
+                are ticked, which is the standard tri-state a checkbox with children has.
+              */}
+              <input
+                type="checkbox"
+                aria-label={`Select all items in ${category.name}`}
+                aria-checked={allSelected ? 'true' : someSelected ? 'mixed' : 'false'}
+                ref={(element) => {
+                  if (element) element.indeterminate = someSelected;
+                }}
+                checked={allSelected}
+                onChange={(event) => onSelectCategory(itemIds, event.target.checked)}
+              />
+              <span>Select all {category.items.length} in this category</span>
+            </div>
+          )}
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+            {category.items.map((item) => (
+              <ItemRow
+                key={item.id}
+                item={item}
+                stations={stations}
+                categoryOptions={categoryOptions}
+                addOnGroups={groupsForItem(item.id)}
+                addOnPageLink={addOnPageLink}
+                extrasPageLink={extrasPageLink}
+                canEdit={canEdit}
+                canAdjustStock={canAdjustStock}
+                selected={selected.has(item.id)}
+                onToggleSelect={onToggleSelect}
+              />
+            ))}
+          </ul>
+        </>
       )}
 
       {adding && canEdit && (
@@ -377,12 +473,13 @@ function CategorySection({
           <NewItemForm
             categoryId={category.id}
             stations={stations}
+            stationScoped={!canEditCategories}
             onDone={() => setAdding(false)}
           />
         </div>
       )}
 
-      {canEdit && <CategoryDangerZone category={category} childCount={childCount} />}
+      {canEditCategories && <CategoryDangerZone category={category} childCount={childCount} />}
     </section>
   );
 }
@@ -394,6 +491,115 @@ function CategorySection({
  * irreversible control up there beside "Add item" is how a section gets lost by
  * accident while adding a dish to it.
  */
+/**
+ * The sticky bar with bulk actions for the ticked items (client request 2026-12-28).
+ *
+ * ## Why a sticky bar at the bottom and not a per-row button
+ *
+ * The complaint was that emptying a category meant deleting its dishes one at a time.
+ * The fix is to tick several and act once — and the action has to be reachable no matter
+ * how long the menu is, so the bar sticks to the bottom of the viewport while anything
+ * is selected. It is not rendered at all when nothing is ticked, so it never covers
+ * content for no reason.
+ *
+ * ## Why it asks for a confirm step
+ *
+ * `deleteItemsAction` removes rows permanently (there is no undo; an item with stock
+ * history is skipped instead). So the first click opens an inline confirmation naming
+ * the count, and the second submits. The destructive button is disabled while the form
+ * is in flight, and the result line stays until the bar is closed.
+ */
+function BulkActionBar({
+  selected,
+  onClear,
+}: {
+  selected: ReadonlySet<string>;
+  onClear: () => void;
+}) {
+  const [state, action, pending] = useActionState(deleteItemsAction, initialMenuState);
+  const [confirming, setConfirming] = useState(false);
+  const count = selected.size;
+
+  return (
+    <div
+      role="region"
+      aria-label="Bulk actions for selected items"
+      style={{
+        position: 'sticky',
+        bottom: '0.75rem',
+        zIndex: 30,
+        display: 'grid',
+        gap: '0.5rem',
+        padding: '0.75rem 1rem',
+        border: '1px solid var(--color-border-strong)',
+        borderRadius: 10,
+        background: 'var(--color-surface)',
+        boxShadow: '0 4px 16px rgba(30, 22, 12, 0.12)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+          {count} {count === 1 ? 'item' : 'items'} selected
+        </span>
+
+        {!confirming ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              style={{
+                padding: '0.375rem 0.75rem',
+                background: 'var(--color-danger-bg)',
+                color: 'var(--color-danger)',
+                border: '1px solid var(--color-danger-border)',
+                borderRadius: 6,
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Delete selected…
+            </button>
+            <button type="button" onClick={onClear} style={secondaryButtonStyle}>
+              Clear selection
+            </button>
+          </>
+        ) : (
+          <form action={action} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {[...selected].map((id) => (
+              <input key={id} type="hidden" name="itemIds" value={id} />
+            ))}
+            <span style={{ fontSize: '0.8125rem', color: 'var(--color-danger)' }}>
+              Delete {count} {count === 1 ? 'item' : 'items'} permanently? This cannot be undone.
+            </span>
+            <DangerButton disabled={pending}>{pending ? 'Deleting…' : 'Yes, delete'}</DangerButton>
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              style={secondaryButtonStyle}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+      </div>
+
+      {state.message !== null && (
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            fontSize: '0.8125rem',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
+          }}
+        >
+          {state.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function CategoryDangerZone({
   category,
   childCount,
@@ -502,6 +708,8 @@ function ItemRow({
   extrasPageLink,
   canEdit,
   canAdjustStock,
+  selected,
+  onToggleSelect,
 }: {
   item: MenuItemView;
   stations: readonly MenuStation[];
@@ -511,6 +719,9 @@ function ItemRow({
   extrasPageLink: MenuPageLink | null;
   canEdit: boolean;
   canAdjustStock: boolean;
+  /** Tick state for bulk selection. */
+  selected: boolean;
+  onToggleSelect: (itemId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -536,6 +747,15 @@ function ItemRow({
       >
         <div style={{ minWidth: 0 }}>
           <p style={{ margin: 0, fontWeight: 600, fontSize: '0.9375rem' }}>
+            {canEdit && (
+              <input
+                type="checkbox"
+                aria-label={`Select ${item.name} for bulk actions`}
+                checked={selected}
+                onChange={() => onToggleSelect(item.id)}
+                style={{ marginRight: '0.5rem', verticalAlign: 'middle' }}
+              />
+            )}
             {canEdit ? (
               <button
                 type="button"
@@ -837,10 +1057,13 @@ function NewCategoryForm({
 function NewItemForm({
   categoryId,
   stations,
+  stationScoped,
   onDone,
 }: {
   categoryId: string;
   stations: readonly MenuStation[];
+  /** True for a station-scoped editor: they must pick one of their own stations. */
+  stationScoped: boolean;
   onDone: () => void;
 }) {
   const [state, action, pending] = useActionState(createItemAction, initialMenuState);
@@ -924,10 +1147,10 @@ function NewItemForm({
             <select
               id={`item-station-${categoryId}`}
               name="stationId"
-              defaultValue=""
+              defaultValue={stationScoped ? (stations[0]?.id ?? '') : ''}
               style={inputStyle(false)}
             >
-              <option value="">Category default</option>
+              {!stationScoped && <option value="">Category default</option>}
               {stations.map((station) => (
                 <option key={station.id} value={station.id}>
                   {station.name}

@@ -3,7 +3,37 @@ import {
   decideVenueItemWrite,
   parsePriceOverrideNaira,
   PRICE_OVERRIDE_MAX_KOBO,
+  planVenueVisibilityWrites,
 } from './venue-pricing';
+
+describe('planVenueVisibilityWrites (client request 2026-12-28)', () => {
+  const items = [
+    { itemId: 'drink-1', priceOverrideKobo: null },
+    { itemId: 'drink-2', priceOverrideKobo: 250_000 },
+  ];
+
+  it('hides every dish in the group at this venue', () => {
+    const writes = planVenueVisibilityWrites(items, false);
+    expect(writes).toEqual([
+      { itemId: 'drink-1', offered: false, priceOverrideKobo: null },
+      { itemId: 'drink-2', offered: false, priceOverrideKobo: null },
+    ]);
+  });
+
+  it('shows every dish, keeping a venue price already set', () => {
+    const writes = planVenueVisibilityWrites(items, true);
+    expect(writes).toEqual([
+      // no price -> back to the sparse "business price everywhere" state
+      { itemId: 'drink-1', offered: true, priceOverrideKobo: null },
+      // the venue price survives being re-shown
+      { itemId: 'drink-2', offered: true, priceOverrideKobo: 250_000 },
+    ]);
+  });
+
+  it('returns no writes for an empty group', () => {
+    expect(planVenueVisibilityWrites([], false)).toEqual([]);
+  });
+});
 
 describe('decideVenueItemWrite (FR-013)', () => {
   it('deletes the row when the item is offered at the business price', () => {

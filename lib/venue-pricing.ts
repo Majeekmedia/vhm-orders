@@ -53,6 +53,38 @@ export function decideVenueItemWrite(state: VenueItemState): VenueItemWrite {
 export const PRICE_OVERRIDE_MAX_KOBO = 1_000_000_000; // ₦10,000,000
 
 /**
+ * The writes needed to offer or hide a whole set of (item, venue) pairs at once
+ * (client request 2026-12-28).
+ *
+ * ## Why this exists
+ *
+ * The owner asked for the bar's QR to show the bar's drinks and NOT the restaurant's
+ * food — and also to be able to say the opposite ("let the bar also show the restaurant
+ * menu"). Per-venue availability (`venue_items`) already supports both, but only one
+ * dish at a time: 60 exclusions for a restaurant/bar split.
+ *
+ * A bulk action is just `decideVenueItemWrite` applied to each dish, so this planner
+ * returns the list of writes and the caller issues them in one statement. `offered`
+ * means "show at this venue", matching the per-dish checkbox on the same screen.
+ *
+ * `keepPrice` is the price override already on each pair, so hiding a dish does not
+ * silently drop a venue price the manager set. Re-offering it restores that price.
+ */
+export function planVenueVisibilityWrites(
+  items: readonly { readonly itemId: string; readonly priceOverrideKobo: number | null }[],
+  offered: boolean,
+): { readonly itemId: string; readonly offered: boolean; readonly priceOverrideKobo: number | null }[] {
+  return items.map((item) => {
+    const write = decideVenueItemWrite({ offered, priceOverrideKobo: item.priceOverrideKobo });
+    // `delete` means "offered at the business price" — the sparse default state.
+    if (write.kind === 'delete') {
+      return { itemId: item.itemId, offered: true, priceOverrideKobo: null };
+    }
+    return { itemId: item.itemId, offered: write.isAvailable, priceOverrideKobo: write.priceOverrideKobo };
+  });
+}
+
+/**
  * Parse an override price typed in naira. Empty means "no override" (null).
  *
  * Uses the exact naira parser: `1500.555` is refused rather than rounded, because a

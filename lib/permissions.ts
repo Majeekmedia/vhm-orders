@@ -57,6 +57,20 @@ export const PERMISSIONS = {
     label: 'Edit the menu',
     description: 'Add, edit and remove categories, dishes, prices, options and add-ons.',
   },
+  /*
+   * Station-scoped menu editing (client request 2026-12-28, Alex / Blessing).
+   *
+   * `menu.edit` stays the whole-menu grant. This is the narrower one: a staff member may
+   * edit only the dishes made at the station(s) they work (Bar, Kitchen). The scope is
+   * their station assignment - the same `member_stations` the owner already sets - so
+   * there is one place to say "Blessing works the Bar". Categories and other stations
+   * stay read-only. See `lib/station-scope.ts`.
+   */
+  'menu.edit.station': {
+    label: 'Edit the menu for their station',
+    description:
+      'Add, edit, hide and delete the dishes made at the station(s) they work, such as Bar or Kitchen. Categories and other stations stay read-only.',
+  },
 
   // Orders
   'order.read.venue': {

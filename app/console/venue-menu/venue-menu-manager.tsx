@@ -12,7 +12,7 @@
 import { useActionState, useState } from 'react';
 import { formatNaira } from '@/lib/money';
 import { koboToNairaInput } from '@/lib/naira';
-import { saveVenueMenuItemAction } from './actions';
+import { saveVenueMenuItemAction, setVenueGroupVisibilityAction } from './actions';
 import { initialVenueMenuState } from './state';
 
 export interface VenueMenuDish {
@@ -20,6 +20,16 @@ export interface VenueMenuDish {
   readonly name: string;
   readonly basePriceKobo: number;
   readonly categoryName: string;
+  readonly categoryId: string;
+  readonly stationId: string | null;
+}
+
+/** A bulk visibility target: a whole category or a whole station's dishes. */
+export interface VenueMenuGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: 'category' | 'station';
+  readonly itemCount: number;
 }
 
 export interface VenueMenuVenue {
@@ -36,9 +46,11 @@ export interface VenueMenuVenue {
 export function VenueMenuManager({
   venues,
   dishes,
+  groups,
 }: {
   venues: readonly VenueMenuVenue[];
   dishes: readonly VenueMenuDish[];
+  groups: readonly VenueMenuGroup[];
 }) {
   const [venueId, setVenueId] = useState(venues[0]?.id ?? '');
   const venue = venues.find((candidate) => candidate.id === venueId) ?? venues[0];
@@ -73,6 +85,8 @@ export function VenueMenuManager({
         </select>
       </label>
 
+      {groups.length > 0 && <GroupVisibility venueId={venue.id} venueName={venue.name} groups={groups} />}
+
       <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
         {dishes.map((dish) => {
           const override = overrideFor(dish.id);
@@ -90,6 +104,108 @@ export function VenueMenuManager({
     </div>
   );
 }
+
+/**
+ * Show or hide a whole group of dishes at this venue in one go (client request
+ * 2026-12-28): "pick a category or a station, hide it from the bar", or the reverse,
+ * "also show the restaurant's menu at the bar".
+ *
+ * Each button submits the group and the direction; the action resolves the group to its
+ * dishes and writes the venue_items rows. The count says how many dishes it affects, so
+ * "Hide drinks from the bar (12)" is unambiguous before it is clicked.
+ */
+function GroupVisibility({
+  venueId,
+  venueName,
+  groups,
+}: {
+  venueId: string;
+  venueName: string;
+  groups: readonly VenueMenuGroup[];
+}) {
+  const [state, action, pending] = useActionState(setVenueGroupVisibilityAction, initialVenueMenuState);
+
+  return (
+    <section
+      style={{
+        display: 'grid',
+        gap: '0.5rem',
+        padding: '0.75rem 0.875rem',
+        border: '1px solid var(--color-border)',
+        borderRadius: 8,
+        background: 'var(--color-surface-tint)',
+      }}
+    >
+      <p style={{ margin: 0, fontSize: '0.8125rem', fontWeight: 600 }}>
+        Show or hide a whole group at {venueName}
+      </p>
+      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
+        Use this to hide the restaurant&apos;s food from the bar, or to show the bar&apos;s
+        menu there too. A group here is a category or every dish made at a station.
+      </p>
+
+      <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.375rem' }}>
+        {groups.map((group) => (
+          <li
+            key={`${group.kind}-${group.id}`}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}
+          >
+            <span style={{ fontSize: '0.8125rem' }}>
+              {group.label}
+              <span style={{ color: 'var(--color-text-subtle)' }}>
+                {' '}· {group.itemCount} {group.itemCount === 1 ? 'dish' : 'dishes'}
+              </span>
+            </span>
+            <span style={{ display: 'flex', gap: '0.375rem' }}>
+              <form action={action}>
+                <input type="hidden" name="venueId" value={venueId} />
+                <input type="hidden" name="mode" value={group.kind} />
+                <input type="hidden" name="targetId" value={group.id} />
+                <input type="hidden" name="offered" value="true" />
+                <button type="submit" disabled={pending} style={groupButtonStyle}>
+                  Show here
+                </button>
+              </form>
+              <form action={action}>
+                <input type="hidden" name="venueId" value={venueId} />
+                <input type="hidden" name="mode" value={group.kind} />
+                <input type="hidden" name="targetId" value={group.id} />
+                <input type="hidden" name="offered" value="false" />
+                <button type="submit" disabled={pending} style={{ ...groupButtonStyle, color: 'var(--color-danger)', borderColor: 'var(--color-danger-border)' }}>
+                  Hide here
+                </button>
+              </form>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {state.message !== null && (
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            fontSize: '0.75rem',
+            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
+          }}
+        >
+          {state.message}
+        </p>
+      )}
+    </section>
+  );
+}
+
+const groupButtonStyle: React.CSSProperties = {
+  padding: '0.2rem 0.5rem',
+  background: '#ffffff',
+  border: '1px solid var(--color-border-strong)',
+  borderRadius: 5,
+  fontSize: '0.75rem',
+  fontWeight: 600,
+  cursor: 'pointer',
+  color: 'var(--color-text)',
+};
 
 function DishRow({
   venueId,

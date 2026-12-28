@@ -22,6 +22,7 @@ import { getConsoleContext } from '@/lib/console-context';
 import { getServiceClient } from '@/lib/supabase';
 import { allows } from '@/lib/policy';
 import { validateVariantInput, parseVariantDeltaToKobo, nextDefaultAfterDelete } from '@/lib/variants';
+import { canEditItemInScope, menuEditScopeFor } from '@/lib/station-scope';
 
 export interface VariantActionState {
   readonly status: 'idle' | 'saved' | 'error';
@@ -30,13 +31,15 @@ export interface VariantActionState {
 }
 
 async function guard(): Promise<
-  { ok: true; businessId: string; slug: string } | { ok: false; state: VariantActionState }
+  | { ok: true; businessId: string; slug: string; scope: ReturnType<typeof menuEditScopeFor> }
+  | { ok: false; state: VariantActionState }
 > {
   const context = await getConsoleContext();
   if (!context) {
     return { ok: false, state: { status: 'error', message: 'Not signed in.', fieldErrors: {} } };
   }
-  if (!allows(context.actor, 'menu.edit')) {
+  const scope = menuEditScopeFor(context.actor);
+  if (!allows(context.actor, 'menu.edit') && scope.kind !== 'stations') {
     return {
       ok: false,
       state: {
@@ -46,7 +49,7 @@ async function guard(): Promise<
       },
     };
   }
-  return { ok: true, businessId: context.business.id, slug: context.business.slug };
+  return { ok: true, businessId: context.business.id, slug: context.business.slug, scope };
 }
 
 function revalidate(slug: string) {
@@ -60,17 +63,17 @@ async function loadItemAndVariants(
   itemId: string,
   businessId: string,
 ): Promise<{
-  item: { id: string; name: string } | null;
+  item: { id: string; name: string; stationId: string | null } | null;
   variants: { id: string; name: string; is_default: boolean; sort_order: number }[];
 }> {
   const supabase = getServiceClient();
 
   const { data: item } = await supabase
     .from('menu_items')
-    .select('id, name')
+    .select('id, name, station_id')
     .eq('id', itemId)
     .eq('business_id', businessId)
-    .maybeSingle<{ id: string; name: string }>();
+    .maybeSingle<{ id: string; name: string; station_id: string | null }>();
 
   if (!item) return { item: null, variants: [] };
 
@@ -81,7 +84,23 @@ async function loadItemAndVariants(
     .order('sort_order')
     .returns<{ id: string; name: string; is_default: boolean; sort_order: number }[]>();
 
-  return { item, variants: variants ?? [] };
+  return {
+    item: { id: item.id, name: item.name, stationId: item.station_id },
+    variants: variants ?? [],
+  };
+}
+
+/** Refuse a variant change on an item that is outside this editor's station scope. */
+function scopeRefusal(
+  scope: ReturnType<typeof menuEditScopeFor>,
+  item: { stationId: string | null; name: string },
+): VariantActionState | null {
+  if (canEditItemInScope(scope, item.stationId)) return null;
+  return {
+    status: 'error',
+    message: `“${item.name}” is not made at your station, so you cannot change its options.`,
+    fieldErrors: {},
+  };
 }
 
 /** Add a variant to an item (FR-011). */
@@ -101,6 +120,8 @@ export async function createVariantAction(
   if (!item) {
     return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
   }
+  const refused = scopeRefusal(guardResult.scope, item);
+  if (refused !== null) return refused;
 
   const delta = parseVariantDeltaToKobo(String(formData.get('priceDeltaNaira') ?? ''));
   const validation = validateVariantInput({
@@ -167,6 +188,8 @@ export async function deleteVariantAction(
 
   const { item, variants } = await loadItemAndVariants(variant.item_id, guardResult.businessId);
   if (!item) return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
+  const refused = scopeRefusal(guardResult.scope, item);
+  if (refused !== null) return refused;
 
   const { error } = await supabase
     .from('menu_variants')
@@ -228,6 +251,8 @@ export async function setDefaultVariantAction(
 
   const { item, variants } = await loadItemAndVariants(variant.item_id, guardResult.businessId);
   if (!item) return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
+  const refused = scopeRefusal(guardResult.scope, item);
+  if (refused !== null) return refused;
 
   /*
    * A partial unique index allows only one default per item. Demote the current
@@ -297,6 +322,8 @@ export async function updateVariantAction(
   if (!item) {
     return { status: 'error', message: 'That item does not exist.', fieldErrors: {} };
   }
+  const refused = scopeRefusal(guardResult.scope, item);
+  if (refused !== null) return refused;
 
   const delta = parseVariantDeltaToKobo(String(formData.get('priceDeltaNaira') ?? ''));
   const validation = validateVariantInput({

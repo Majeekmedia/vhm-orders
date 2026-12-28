@@ -17,7 +17,7 @@ import { RelatedLinks } from '../related-links';
 import { allows } from '@/lib/policy';
 import { canOpenConsolePage } from '@/lib/console-links';
 import { getServiceClient } from '@/lib/supabase';
-import { VenueMenuManager, type VenueMenuDish, type VenueMenuVenue } from './venue-menu-manager';
+import { VenueMenuManager, type VenueMenuDish, type VenueMenuGroup, type VenueMenuVenue } from './venue-menu-manager';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +30,8 @@ interface ItemRow {
   id: string;
   name: string;
   base_price_kobo: number;
+  category_id: string;
+  station_id: string | null;
   menu_categories: { name: string } | null;
 }
 
@@ -54,10 +56,10 @@ export default async function VenueMenuPage() {
   const { business, actor } = context;
   const supabase = getServiceClient();
 
-  const [{ data: itemRows }, { data: venueRows }, { data: overrideRows }] = await Promise.all([
+  const [{ data: itemRows }, { data: venueRows }, { data: overrideRows }, { data: categoryRows }, { data: stationRows }] = await Promise.all([
     supabase
       .from('menu_items')
-      .select('id, name, base_price_kobo, menu_categories ( name )')
+      .select('id, name, base_price_kobo, category_id, station_id, menu_categories ( name )')
       .eq('business_id', business.id)
       .neq('status', 'archived')
       .order('name')
@@ -72,6 +74,19 @@ export default async function VenueMenuPage() {
       .from('venue_items')
       .select('venue_id, item_id, is_available, price_override_kobo')
       .returns<OverrideRow[]>(),
+    supabase
+      .from('menu_categories')
+      .select('id, name')
+      .eq('business_id', business.id)
+      .neq('status', 'archived')
+      .order('sort_order')
+      .returns<{ id: string; name: string }[]>(),
+    supabase
+      .from('stations')
+      .select('id, name')
+      .eq('business_id', business.id)
+      .order('sort_order')
+      .returns<{ id: string; name: string }[]>(),
   ]);
 
   /* `venue_items` has no business_id, so filter to this business's own venues and items. */
@@ -104,7 +119,29 @@ export default async function VenueMenuPage() {
     name: row.name,
     basePriceKobo: row.base_price_kobo,
     categoryName: row.menu_categories?.name ?? 'Uncategorised',
+    categoryId: row.category_id,
+    stationId: row.station_id,
   }));
+
+  /*
+   * The groups a bulk visibility change can act on: a whole category or a whole
+   * station's dishes. Built from the same loaded rows, so a group can never name an id
+   * that is not on the screen.
+   */
+  const groups: VenueMenuGroup[] = [
+    ...(categoryRows ?? []).map((row) => ({
+      id: row.id,
+      label: row.name,
+      kind: 'category' as const,
+      itemCount: (itemRows ?? []).filter((item) => item.category_id === row.id).length,
+    })),
+    ...(stationRows ?? []).map((row) => ({
+      id: row.id,
+      label: `${row.name} dishes`,
+      kind: 'station' as const,
+      itemCount: (itemRows ?? []).filter((item) => item.station_id === row.id).length,
+    })),
+  ].filter((group) => group.itemCount > 0);
 
   return (
     <main
@@ -137,7 +174,7 @@ export default async function VenueMenuPage() {
           Add at least one venue and one dish to set per-venue availability.
         </p>
       ) : (
-        <VenueMenuManager venues={venues} dishes={dishes} />
+        <VenueMenuManager venues={venues} dishes={dishes} groups={groups} />
       )}
 
       <RelatedLinks current="/console/venue-menu" />
