@@ -119,21 +119,31 @@ Alex gave Blessing `menu.edit` and also assigned her to both the Bar and Restaur
 venues — and she could then edit *every* item, including the Restaurant's. That is
 because `menu.edit` is business-wide: menu items have a station, not a venue.
 
-Design agreed (2026-12-28): a **separate permission** `menu.edit.station` —
-"Edit the menu for their station": she can add/edit/hide/delete only the items whose
-**station** is Bar. Scope comes from her existing station assignment, so there is one
-place the owner says "Blessing works the Bar". Categories and other stations stay
-read-only, so a station editor cannot delete or restructure categories (they cannot move
-another station's items).
+Design agreed (2026-12-28) and **built in D25**: a **separate permission**
+`menu.edit.station` — "Edit the menu for their station": she can add/edit/hide/delete
+only the items whose **station** is Bar. Scope comes from her existing station
+assignment, so there is one place the owner says "Blessing works the Bar". Categories
+and other stations stay read-only, so a station editor cannot delete or restructure
+categories (they cannot move another station's items).
 
-**Not yet built** — the permission was drafted in the catalogue and held back, because a
-checkbox that grants nothing would mislead the owner. It lands together with the
-enforcement (and with **bulk delete items**, also requested 2026-12-28).
+The rule lives in `lib/station-scope.ts` (`menuEditScopeFor`, `canEditItemInScope`,
+`canEditCategories`) and every item-mutating action re-checks the loaded item's
+`station_id`, so posting another station's item id is refused. See
+`docs/station-scoped-menu-bulk-delete-and-venue-groups.md`.
 
-## Known limit to be aware of
+## Hiding a whole group from a venue
 
-The menu library is one list per business. Per-venue visibility is per *item*
-(`venue_items`): you exclude the dish from a venue one by one. There is no per-venue
-*category* yet, so a compound starting from a full shared library will toggle exclusions
-on the "Venue availability and pricing" screen rather than say "the Bar venue only shows
-the Drinks menu". That is recorded in `PILOT-PLAN.md` as a later build.
+The menu library is one list per business, and `venue_items` decides which dishes a
+venue offers. The "Venue availability and pricing" screen now lets the owner show or
+hide a **whole group** at one venue with a single press, grouped two ways:
+
+- **by category** (e.g. hide the whole Drinks category from the Restaurant venue), and
+- **by station** (e.g. keep everything the Bar makes off the Restaurant venue).
+
+Showing or hiding a group writes the same per-item `venue_items` rows, so there is
+only one rule the customer menu reads, and an existing per-venue **price override is
+kept** when a group is hidden and shown again. A group that a venue has no dishes from
+is simply not listed.
+
+So a business can leave the library shared (one list, dishes hidden where they are not
+sold) or split it by station (each venue only ever sees what its own station makes).
