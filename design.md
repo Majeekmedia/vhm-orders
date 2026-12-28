@@ -618,6 +618,16 @@ Business), with recorded exclusions (the brand link, Security, and `/console/ord
 which is an action on the board rather than a module). `lib/console-map.test.ts` guards
 the drift.
 
+**The phone tab bar is derived, not hand-written (fix, 2026-12-28).** The first cut
+carried its own hardcoded tab list and silently dropped "Take an order" — a waiter's
+whole day is Orders, Take and Tasks, so their bar fell to two tabs. The tabs are now
+`bottomNavHrefsFor(actor)` in `console-links.ts`: the permission-filtered
+`primaryNavFor` list, capped at `CONSOLE_BOTTOM_NAV_MAX` (5). When it overflows it is
+`/console/orders/take` that gives up its slot (an action on the board, not a
+destination), so an owner gets Orders/Tasks/Menu/Venues/Console and a shift worker keeps
+Orders/Take/Tasks. Anything left out of the bar is in the drawer, which lists every
+page. Four tests in `console-links.test.ts` hold this line.
+
 **Account actions are in every menu presentation (fix, 2026-12-28).** The first cut put
 "Sign out" only in the desktop top bar, and Security only in the sidebar foot — so a user
 who looked for logout *in the menu* found nothing (reported the same day). Now all three

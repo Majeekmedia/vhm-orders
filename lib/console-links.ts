@@ -308,6 +308,34 @@ export function primaryNavFor(actor: Actor): readonly ConsoleQuickLink[] {
   return links;
 }
 
+/** How many tabs the phone bar can carry at 360px before the labels stop fitting. */
+export const CONSOLE_BOTTOM_NAV_MAX = 5;
+
+/**
+ * Which primary pages become phone tabs, for this actor.
+ *
+ * ## Why this is a rule and not a hand-written list
+ *
+ * The first draft of the redesigned shell carried its own hardcoded tab list, and
+ * "Take an order" silently vanished from every phone - a waiter's whole day is Orders,
+ * Take and Tasks. So the tabs are derived from `primaryNavFor` (the same
+ * permission-filtered list the desktop uses) and only trimmed when it does not fit.
+ *
+ * An owner has six primary screens; a phone bar fits five. When it overflows,
+ * `/console/orders/take` gives up its slot first: it is an action ON the board rather
+ * than a destination in its own right, and the desktop bar is where it belongs. A
+ * shift worker never overflows, so they keep Take. Everything left out of the bar is
+ * in the drawer, which lists every page the member may open.
+ */
+export function bottomNavHrefsFor(actor: Actor): readonly string[] {
+  const primary = primaryNavFor(actor).map((link) => link.href);
+  const trimmed =
+    primary.length > CONSOLE_BOTTOM_NAV_MAX
+      ? primary.filter((href) => href !== '/console/orders/take')
+      : primary;
+  return trimmed.slice(0, CONSOLE_BOTTOM_NAV_MAX);
+}
+
 /**
  * The short label for a primary-nav tab.
  *

@@ -3,10 +3,12 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildActor, type Actor } from './policy';
 import {
+  CONSOLE_BOTTOM_NAV_MAX,
   CONSOLE_LINK_REQUIREMENTS,
   CONSOLE_PAGE_LABELS,
   CONSOLE_PRIMARY_NAV,
   CONSOLE_RELATED,
+  bottomNavHrefsFor,
   canOpenConsolePage,
   consoleHomeHref,
   consoleHomeLabel,
@@ -14,6 +16,7 @@ import {
   primaryNavFor,
   relatedLinksFor,
 } from './console-links';
+import { CONSOLE_NAV_GROUPS } from './console-map';
 import { isPermission } from './permissions';
 
 function actorWith(permissions: readonly string[], isOwner = false): Actor {
@@ -235,6 +238,56 @@ describe('primary navigation', () => {
       expect(short, href).toBeTruthy();
       expect(short.length, `${href} tab label "${short}" is too long for a tab`).toBeLessThanOrEqual(12);
       expect(short, `${href} tab label must not be a raw path`).not.toContain('/');
+    }
+  });
+});
+
+describe('phone tab bar (bottomNavHrefsFor)', () => {
+  const owner = actorWith([], true);
+
+  it('gives an owner five tabs: Orders, Tasks, Menu, Venues, Console', () => {
+    // The design reference's suggested primary bar, and the reason Take is trimmed:
+    // an owner has six primary screens and a 360px bar fits five.
+    expect(bottomNavHrefsFor(owner)).toEqual([
+      '/console/orders',
+      '/console/tasks',
+      '/console/menu',
+      '/console/venues',
+      '/console',
+    ]);
+  });
+
+  it('gives a shift worker Orders, Take and Tasks - the whole day', () => {
+    // The regression this rule exists for: a hardcoded tab list dropped "Take an
+    // order", and a waiter's bar fell to two tabs.
+    expect(bottomNavHrefsFor(waiter)).toEqual([
+      '/console/orders',
+      '/console/orders/take',
+      '/console/tasks',
+    ]);
+  });
+
+  it('never offers a tab the actor would 404 on', () => {
+    for (const actor of [owner, waiter]) {
+      for (const href of bottomNavHrefsFor(actor)) {
+        expect(canOpenConsolePage(actor, href), href).toBe(true);
+      }
+    }
+  });
+
+  it('never exceeds the cap, for any role', () => {
+    for (const actor of [owner, waiter, actorWith(['menu.read'], true)]) {
+      expect(bottomNavHrefsFor(actor).length).toBeLessThanOrEqual(CONSOLE_BOTTOM_NAV_MAX);
+    }
+  });
+
+  it('puts back every primary page the bar had to drop, in the drawer list', () => {
+    // The bar is a shortcut, not the whole map: anything trimmed must still be
+    // reachable from the grouped nav the drawer renders.
+    const grouped = CONSOLE_NAV_GROUPS.flatMap((group) => group.hrefs);
+    for (const link of primaryNavFor(owner)) {
+      if (bottomNavHrefsFor(owner).includes(link.href)) continue;
+      expect(grouped, `${link.href} is not in the bar AND not in the drawer`).toContain(link.href);
     }
   });
 });

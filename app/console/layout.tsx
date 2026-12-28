@@ -24,7 +24,12 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import './console.css';
 import { getConsoleContext } from '@/lib/console-context';
-import { canOpenConsolePage, consoleHomeHref, consoleShowsOverview, navShortLabel } from '@/lib/console-links';
+import {
+  bottomNavHrefsFor,
+  canOpenConsolePage,
+  consoleHomeHref,
+  navShortLabel,
+} from '@/lib/console-links';
 import { CONSOLE_NAV_GROUPS, consolePageMeta } from '@/lib/console-map';
 import { consoleMfaRequired, getAssuranceState } from '@/lib/mfa';
 import { loadNotices } from '@/lib/notices-loader';
@@ -41,20 +46,6 @@ import { ConsoleBell } from './console-bell';
 export const metadata = {
   robots: { index: false, follow: false },
 };
-
-/**
- * The phone tab bar: the screens a working day actually needs.
- *
- * Short labels only - a tab gets about a fifth of a 360px screen, so "Venues and QR
- * codes" would wrap and push its icon out of the bar. The long name stays on the page.
- */
-const BOTTOM_NAV_HREFS: readonly string[] = [
-  '/console/orders',
-  '/console/tasks',
-  '/console/menu',
-  '/console/venues',
-  '/console/reports',
-];
 
 /**
  * The full link list for this member, grouped for the sidebar and the drawer.
@@ -84,26 +75,24 @@ function navSectionsFor(actor: Parameters<typeof canOpenConsolePage>[0]): Consol
   return sections;
 }
 
-/** The bottom bar: at most five tabs, the same permission gate as the sidebar. */
+/**
+ * The phone tab bar.
+ *
+ * The list is decided by `bottomNavHrefsFor` in `console-links.ts` (pure, tested): the
+ * member's primary navigation, trimmed to five. This function only adds what the server
+ * knows and the pure rule cannot - the icon, the one-word label, and the task badge.
+ */
 function bottomNavFor(
   actor: Parameters<typeof canOpenConsolePage>[0],
   notices: number,
 ): ConsoleNavLink[] {
-  const items: ConsoleNavLink[] = [];
-
-  for (const href of BOTTOM_NAV_HREFS) {
-    // Reports is the owner's dashboard: a shift worker is redirected off it.
-    if (href === '/console/reports' && !consoleShowsOverview(actor)) continue;
-    if (!canOpenConsolePage(actor, href)) continue;
-    items.push({
-      href,
-      label: navShortLabel(href),
-      icon: consolePageMeta(href).icon,
-      ...(href === '/console/tasks' && notices > 0 ? { badge: notices } : {}),
-    });
-  }
-
-  return items;
+  return bottomNavHrefsFor(actor).map((href) => ({
+    href,
+    // Short label: "Venues and QR codes" would wrap and push its icon out of the bar.
+    label: navShortLabel(href),
+    icon: consolePageMeta(href).icon,
+    ...(href === '/console/tasks' && notices > 0 ? { badge: notices } : {}),
+  }));
 }
 
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
