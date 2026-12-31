@@ -298,6 +298,15 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
   human screen sign-off have not been run. See `.aidev/evidence/M5.5-verification.md`,
   which is still the pre-work placeholder and says NOT STARTED — it under-reports the
   delivered slice above and must be rewritten before the milestone can close.
+- **Owner console redesign (2026-12-28, commits `7b47d5d`, `cdc0fc0`):** the Business
+  Owner Dashboard (`/console`) only — forest-green/emerald tokens scoped to `.vhm-console`
+  (not `:root`, so `/admin` and the customer surfaces are untouched), desktop sidebar +
+  compact mobile header with grid drawer + bottom tab bar, real stats only (an unreadable
+  metric omits its card), Sign out in the sidebar/drawer. Measured 2026-12-31: 918 unit
+  tests, typecheck, build, 24/24 contrast pairs, 14/14 browser checks, no horizontal
+  overflow at 360–1440, zero console errors. Record:
+  `.aidev/evidence/M5.5-owner-console-redesign-verification.md`. **Admin, Staff and
+  Customer dashboards deliberately not started** — awaiting explicit approval.
 - **Why this milestone exists.** No functional requirement in `requirements.md` asks for
   appearance, and no NFR covers design quality — so nothing did. The screens were built with
   inline styles and the system font stack, which was the right call while the priority was
