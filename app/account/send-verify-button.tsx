@@ -16,28 +16,16 @@ export function SendVerifyButton({ email }: { email: string }) {
       <button
         type="submit"
         disabled={pending}
-        style={{
-          justifySelf: 'start',
-          padding: '0.5rem 0.875rem',
-          background: pending ? '#94a3b8' : '#0e1925',
-          color: '#ffffff',
-          border: 'none',
-          borderRadius: 8,
-          fontSize: '0.8125rem',
-          fontWeight: 700,
-          cursor: pending ? 'not-allowed' : 'pointer',
-        }}
+        className="vhu-btn vhu-btn-primary"
+        style={{ justifySelf: 'start' }}
       >
         {pending ? 'Sending...' : state.status === 'sent' ? 'Email sent' : 'Send verification email'}
       </button>
       {state.message !== null && (
         <p
+          className="vhu-state"
           role="status"
-          style={{
-            margin: 0,
-            fontSize: '0.75rem',
-            color: state.status === 'error' ? '#991b1b' : '#1f6f4a',
-          }}
+          data-tone={state.status === 'error' ? 'error' : 'ok'}
         >
           {state.message}
         </p>

@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, EmptyState } from '@/components/ui';
+import { Card } from '@/components/ui';
 import {
   GUEST_HISTORY_KEY,
   guestHistoryExpiryText,
@@ -50,48 +50,30 @@ export function GuestOrdersView() {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+      <p className="vhu-hint" style={{ fontSize: '0.8125rem' }}>
         {guestHistoryExpiryText()}
       </p>
 
-      <Card>
+      <Card style={{ overflow: 'hidden' }}>
         {entries.length === 0 ? (
-          <EmptyState>
-            <p style={{ margin: 0, fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)' }}>
-              No orders saved on this device
-            </p>
-            <p style={{ margin: 'var(--space-1) 0 0', fontSize: 'var(--text-base)' }}>
-              Orders you place here appear on this list for 6 hours.
-            </p>
-          </EmptyState>
+          <div className="vhu-empty">
+            <div style={{ maxWidth: '26rem' }}>
+              <strong>No orders saved on this device</strong>
+              <p>Orders you place here appear on this list for 6 hours.</p>
+            </div>
+          </div>
         ) : (
           <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-            {entries.map((entry, index) => (
-              <li
-                key={entry.statusToken}
-                style={{
-                  borderBottom:
-                    index === entries.length - 1 ? 'none' : '1px solid var(--color-border)',
-                }}
-              >
+            {entries.map((entry) => (
+              <li key={entry.statusToken} className="vhu-row">
                 <Link
                   href={`/${entry.businessSlug}/order/${entry.statusToken}`}
-                  className="focus-ring"
-                  style={{
-                    display: 'grid',
-                    gap: '0.125rem',
-                    padding: 'var(--space-3) var(--space-4)',
-                    textDecoration: 'none',
-                    color: 'inherit',
-                  }}
+                  className="vhu-row-link"
+                  style={{ display: 'grid', gap: '0.125rem' }}
                 >
-                  <span style={{ fontWeight: 'var(--weight-semibold)', fontSize: 'var(--text-md)' }}>
-                    {entry.reference}
-                  </span>
-                  <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-                    {entry.businessName}
-                  </span>
-                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-subtle)' }}>
+                  <span className="vhu-row-ref">{entry.reference}</span>
+                  <span className="vhu-row-meta">{entry.businessName}</span>
+                  <span className="vhu-row-meta">
                     Placed {new Date(entry.placedAt).toLocaleString()}
                   </span>
                 </Link>
@@ -105,18 +87,8 @@ export function GuestOrdersView() {
         <button
           type="button"
           onClick={clear}
-          className="focus-ring"
-          style={{
-            justifySelf: 'start',
-            padding: 'var(--space-2) var(--space-4)',
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border-strong)',
-            borderRadius: 'var(--radius-md)',
-            fontSize: 'var(--text-sm)',
-            fontWeight: 'var(--weight-semibold)',
-            color: 'var(--color-text)',
-            cursor: 'pointer',
-          }}
+          className="vhu-btn vhu-btn-secondary"
+          style={{ justifySelf: 'start' }}
         >
           Clear this history
         </button>

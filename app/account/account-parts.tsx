@@ -1,23 +1,19 @@
 /**
  * Shared presentational parts for the customer account pages.
  *
- * The dashboard (app/account/page.tsx) established a look: serif section headings
- * (`SectionTitle`), a row of label+value stat cards (`StatCard`), labelled detail
- * items and `Panel` sections with a tinted header strip. The order detail page had
- * its own hand-rolled copies of the same things, which is why it read as a different
- * screen. Everything below is that vocabulary in one place, used by every account
- * page, so a change is made once.
+ * The dashboard (`app/account/page.tsx`) and the order detail page both need the same
+ * vocabulary - a section title, label+value stat cards, definition detail items, a
+ * totals breakdown. One definition here means a restyle changes both at once.
  *
  * Server components only (no hooks): these are structure, not interaction.
  */
 
 import type { ReactNode } from 'react';
-import { Card } from '@/components/ui';
 
 /**
  * A section heading inside an account page.
  *
- * The page-level H1 lives in `AccountShell`'s navy band, so section titles are H2s -
+ * The page-level H1 lives in `AccountShell`'s green band, so section titles are H2s -
  * two H1s on one page is a heading-order error.
  */
 export function SectionTitle({
@@ -31,58 +27,18 @@ export function SectionTitle({
   readonly actions?: ReactNode | undefined;
 }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'baseline',
-        justifyContent: 'space-between',
-        gap: 'var(--space-3)',
-        flexWrap: 'wrap',
-      }}
-    >
-      <h2
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-serif)',
-          fontSize: 'var(--text-lg)',
-          fontWeight: 'var(--weight-bold)',
-          color: 'var(--color-text)',
-        }}
-      >
+    <div className="vhu-section-title">
+      <h2>
         {children}
-        {count !== undefined && (
-          <span
-            style={{
-              marginLeft: 'var(--space-2)',
-              fontFamily: 'inherit',
-              fontSize: 'var(--text-sm)',
-              fontWeight: 'var(--weight-normal)',
-              color: 'var(--color-text-subtle)',
-            }}
-          >
-            {count}
-          </span>
-        )}
+        {count !== undefined && <span className="vhu-count">{count}</span>}
       </h2>
-      {actions !== undefined && (
-        <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}>{actions}</div>
-      )}
+      {actions !== undefined && <div className="vhu-section-actions">{actions}</div>}
     </div>
   );
 }
 
-/** The small uppercase label that sits above a value in stat cards and detail rows. */
-export const accountLabelStyle: React.CSSProperties = {
-  margin: 0,
-  fontSize: 'var(--text-xs)',
-  fontWeight: 'var(--weight-semibold)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.08em',
-  color: 'var(--color-text-subtle)',
-};
-
 /**
- * One label + value card, as used in the dashboard's summary row.
+ * One label + value card in the dashboard's summary row.
  *
  * `hint` is an optional supporting sentence under the value (the order detail page
  * uses it for the status explanation); without it the card is the compact KPI shape.
@@ -97,25 +53,11 @@ export function StatCard({
   readonly hint?: ReactNode | undefined;
 }) {
   return (
-    <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: '0.25rem', alignContent: 'start' }}>
-      <p style={accountLabelStyle}>{label}</p>
-      <div
-        className="tabular-nums"
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-serif)',
-          fontSize: 'var(--text-xl)',
-          fontWeight: 'var(--weight-bold)',
-          lineHeight: 1.1,
-          color: 'var(--color-text)',
-        }}
-      >
-        {value}
-      </div>
-      {hint !== undefined && (
-        <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>{hint}</p>
-      )}
-    </Card>
+    <div className="vhu-stat">
+      <p className="vhu-stat-label">{label}</p>
+      <div className="vhu-stat-value">{value}</div>
+      {hint !== undefined && <p className="vhu-stat-hint">{hint}</p>}
+    </div>
   );
 }
 
@@ -128,26 +70,9 @@ export function DetailItem({
   readonly children: ReactNode;
 }) {
   return (
-    <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
-      <dt style={accountLabelStyle}>{label}</dt>
-      <dd
-        style={{
-          margin: 0,
-          fontSize: 'var(--text-md)',
-          fontWeight: 'var(--weight-semibold)',
-          color: 'var(--color-text)',
-          /*
-           * A long unbroken value (an email address, a reference) must wrap inside its
-           * column. Without this it overflows the grid cell and paints behind the
-           * neighbouring card on a narrow screen - found on /account/details at 360px.
-           */
-          minWidth: 0,
-          overflowWrap: 'anywhere',
-          wordBreak: 'break-word',
-        }}
-      >
-        {children}
-      </dd>
+    <div className="vhu-detail">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }
@@ -168,14 +93,14 @@ export function AmountRow({
       style={{
         display: 'flex',
         justifyContent: 'space-between',
-        gap: 'var(--space-3)',
-        fontSize: emphasis ? 'var(--text-md)' : 'var(--text-sm)',
-        fontWeight: emphasis ? 'var(--weight-bold)' : 'var(--weight-normal)',
-        borderTop: emphasis ? '1px solid var(--color-border)' : 'none',
-        paddingTop: emphasis ? 'var(--space-2)' : 0,
+        gap: '0.75rem',
+        fontSize: emphasis ? '0.9375rem' : '0.8125rem',
+        fontWeight: emphasis ? 700 : 400,
+        borderTop: emphasis ? '1px solid var(--vhu-border)' : 'none',
+        paddingTop: emphasis ? '0.5rem' : 0,
       }}
     >
-      <dt style={{ color: emphasis ? 'var(--color-text)' : 'var(--color-text-muted)' }}>{label}</dt>
+      <dt style={{ color: emphasis ? 'var(--vhu-text)' : 'var(--vhu-text-muted)' }}>{label}</dt>
       <dd className="tabular-nums" style={{ margin: 0 }}>
         {children}
       </dd>
@@ -183,29 +108,17 @@ export function AmountRow({
   );
 }
 
-/** The row layout shared by order lists (dashboard recent orders, orders history). */
-export function orderRowStyle(): React.CSSProperties {
-  return {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 'var(--space-4)',
-    flexWrap: 'wrap',
-    padding: 'var(--space-4)',
-  };
+/** A status badge: word + colour, never colour alone. */
+export function StatusBadge({
+  tone,
+  children,
+}: {
+  readonly tone: 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+  readonly children: ReactNode;
+}) {
+  return (
+    <span className="vhu-badge" data-tone={tone}>
+      {children}
+    </span>
+  );
 }
-
-/** The secondary "ghost" action button used beside a primary link on account pages. */
-export const accountGhostLink: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  padding: '0.5625rem 1rem',
-  borderRadius: 8,
-  border: '1px solid var(--color-border-strong)',
-  background: 'var(--color-surface)',
-  color: 'var(--color-text)',
-  fontSize: 'var(--text-sm)',
-  fontWeight: 600,
-  textDecoration: 'none',
-  whiteSpace: 'nowrap',
-};

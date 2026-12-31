@@ -30,7 +30,7 @@ function isActive(pathname: string, href: string): boolean {
 export function AccountTabs({ tabs = ACCOUNT_TABS }: { readonly tabs?: readonly AccountTab[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Account sections" className="account-tabs">
+    <nav aria-label="Account sections" className="vhu-tabs">
       {tabs.map((tab) => {
         const active = isActive(pathname, tab.href);
         return (
@@ -38,7 +38,7 @@ export function AccountTabs({ tabs = ACCOUNT_TABS }: { readonly tabs?: readonly 
             key={tab.href}
             href={tab.href}
             aria-current={active ? 'page' : undefined}
-            className="focus-ring account-tab"
+            className="vhu-tab"
           >
             {tab.label}
           </Link>

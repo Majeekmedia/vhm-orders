@@ -1,0 +1,842 @@
+/*
+ * Customer account area (/account/**) tokens + primitives.
+ *
+ * ## Scope: /account ONLY - and NOT the storefront
+ *
+ * There are two customer surfaces, and they are not the same thing:
+ *
+ *   - `/account/**`          - the signed-in account area. It belongs to US: Village
+ *                              Headmaster chrome, our colours, our density.
+ *   - `/<slug>` and `/t/**`  - the customer MENU. It is white-label: every business's
+ *                              own published colours (FR-007), its own type. Out of
+ *                              scope here and untouched.
+ *
+ * So these tokens are bound to the `.vhm-account` wrapper the account shell renders -
+ * not to `:root` and not to `.vhm-console` / `.vhm-admin`. That keeps the storefront
+ * and the two consoles exactly as they were.
+ *
+ * The palette MATCHES the owner/staff console and the platform admin: deep forest
+ * green, emerald, off-white page, navy ink. The account area is the third place a
+ * signed-in person meets Village Headmaster, and it should look like the same company.
+ *
+ * NO backtick characters in this file.
+ */
+
+.vhm-account {
+  /* Chrome */
+  --vhu-primary: #0d2f21;
+  --vhu-on-primary: #ffffff;
+  --vhu-gold: #e8c65a;
+
+  /* Emerald action */
+  --vhu-accent: #15803d;
+  --vhu-accent-hover: #116832;
+  --vhu-accent-soft: #e9f7ee;
+  --vhu-on-accent: #ffffff;
+
+  /* Surfaces */
+  --vhu-bg: #f4f7f9;
+  --vhu-surface: #ffffff;
+  --vhu-surface-tint: #fbfdfc;
+  --vhu-muted: #f2f6f5;
+
+  /* Text */
+  --vhu-text: #172b3a;
+  --vhu-text-muted: #4d6473;
+  --vhu-text-subtle: #667085;
+
+  /* Lines */
+  --vhu-border: #e3eaee;
+  --vhu-border-strong: #cfdae1;
+
+  /* State */
+  --vhu-success: #15803d;
+  --vhu-success-bg: #e9f7ee;
+  --vhu-success-border: #a7d7bf;
+  --vhu-warning: #7a5c07;
+  --vhu-warning-bg: #fdf3d7;
+  --vhu-warning-border: #e6cf8a;
+  --vhu-danger: #b42318;
+  --vhu-danger-bg: #fef3f2;
+  --vhu-danger-border: #fda29b;
+
+  /* Radius + elevation */
+  --vhu-radius-sm: 8px;
+  --vhu-radius-md: 12px;
+  --vhu-radius-lg: 16px;
+  --vhu-radius-full: 999px;
+  --vhu-shadow-sm: 0 1px 2px rgba(13, 47, 33, 0.05);
+  --vhu-shadow-md: 0 4px 16px rgba(13, 47, 33, 0.07);
+
+  /* Focus */
+  --vhu-ring: 0 0 0 3px rgba(22, 163, 74, 0.45);
+
+  /* Layout */
+  --vhu-gutter: 1rem;
+
+  background: var(--vhu-bg);
+  color: var(--vhu-text);
+  font-family: var(--font-console), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.vhm-account :where(h1, h2, h3) {
+  font-family: var(--font-console), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+.vhm-account :where(a, button, input, select, textarea):focus-visible {
+  outline: none;
+  box-shadow: var(--vhu-ring);
+}
+
+@media (min-width: 48rem) {
+  .vhm-account {
+    --vhu-gutter: 1.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .vhm-account {
+    --vhu-gutter: 2rem;
+  }
+}
+
+/* ── Header band ───────────────────────────────────────────────────────── */
+
+.vhu-band {
+  background: var(--vhu-primary);
+  color: var(--vhu-on-primary);
+  box-shadow: var(--vhu-shadow-md);
+}
+
+.vhu-band-inner {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 0.875rem var(--vhu-gutter) 1.25rem;
+  display: grid;
+  gap: 0.875rem;
+}
+
+.vhu-band-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.vhu-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--vhu-on-primary);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.vhu-brand-mark {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.vhu-brand-text {
+  display: grid;
+  line-height: 1.05;
+}
+
+.vhu-brand-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.vhu-brand-tag {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--vhu-gold);
+}
+
+/* Pill buttons on the dark band (Sign out). */
+.vhu-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem; /* 44px: this band is used on a phone */
+  padding: 0 0.875rem;
+  border-radius: var(--vhu-radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: var(--vhu-on-primary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.vhu-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.vhu-eyebrow {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--vhu-gold);
+}
+
+.vhu-band h1 {
+  margin: 0;
+  font-size: clamp(1.375rem, 3.4vw, 1.75rem);
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+.vhu-band-sub {
+  margin: 0;
+  max-width: 42rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #cfdfe7;
+}
+
+.vhu-band-email {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #9fb0bb;
+}
+
+/* ── Section tabs ──────────────────────────────────────────────────────── */
+
+.vhu-tabs {
+  display: none;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.vhu-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border-radius: var(--vhu-radius-full);
+  border: 1px solid transparent;
+  color: #cfdfe7;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.vhu-tab:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.vhu-tab[aria-current='page'] {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(232, 198, 90, 0.55);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+@media (min-width: 40.01rem) {
+  .vhu-tabs {
+    display: flex;
+  }
+}
+
+/* ── Page body ─────────────────────────────────────────────────────────── */
+
+.vhu-body {
+  flex: 1;
+  width: 100%;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: var(--vhu-gutter);
+  /* On a phone the bottom tab bar is fixed; keep the last row clear of it. */
+  padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px) + 1.25rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-content: start;
+}
+
+@media (min-width: 40.01rem) {
+  .vhu-body {
+    padding-bottom: calc(var(--vhu-gutter) + 0.5rem);
+  }
+}
+
+/* ── Section heading ───────────────────────────────────────────────────── */
+
+.vhu-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.vhu-section-title h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.vhu-section-title .vhu-count {
+  margin-left: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--vhu-text-subtle);
+}
+
+.vhu-section-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+
+.vhu-card {
+  background: var(--vhu-surface);
+  border: 1px solid var(--vhu-border);
+  border-radius: var(--vhu-radius-lg);
+  box-shadow: var(--vhu-shadow-sm);
+}
+
+/* ── Summary stat cards ────────────────────────────────────────────────── */
+
+.vhu-stats {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.vhu-stat {
+  background: var(--vhu-surface);
+  border: 1px solid var(--vhu-border);
+  border-radius: var(--vhu-radius-lg);
+  padding: 0.9375rem 1rem;
+  box-shadow: var(--vhu-shadow-sm);
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.vhu-stat-label {
+  display: block;
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--vhu-text-subtle);
+}
+
+.vhu-stat-value {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--vhu-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.vhu-stat-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--vhu-text-muted);
+  line-height: 1.4;
+}
+
+/* ── Empty state ───────────────────────────────────────────────────────── */
+
+.vhu-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--vhu-text-muted);
+}
+
+.vhu-empty strong {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--vhu-text);
+}
+
+.vhu-empty p {
+  margin: 0.25rem 0 0;
+  max-width: 26rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* ── Order rows ────────────────────────────────────────────────────────── */
+
+.vhu-row-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.875rem 1rem;
+  text-decoration: none;
+  color: inherit;
+  transition: background 150ms ease;
+}
+
+.vhu-row-link:hover {
+  background: var(--vhu-muted);
+}
+
+.vhu-row-link + .vhu-row-link,
+.vhu-row + .vhu-row {
+  border-top: 1px solid var(--vhu-border);
+}
+
+.vhu-row-main {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.vhu-row-ref {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vhu-row-meta {
+  font-size: 0.75rem;
+  color: var(--vhu-text-muted);
+}
+
+.vhu-row-side {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.vhu-row-total {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── Status badge ──────────────────────────────────────────────────────── */
+
+.vhu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5625rem;
+  border-radius: var(--vhu-radius-full);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.vhu-badge[data-tone='success'] {
+  background: var(--vhu-success-bg);
+  color: var(--vhu-success);
+}
+
+.vhu-badge[data-tone='warning'] {
+  background: var(--vhu-warning-bg);
+  color: var(--vhu-warning);
+}
+
+.vhu-badge[data-tone='danger'] {
+  background: var(--vhu-danger-bg);
+  color: var(--vhu-danger);
+}
+
+.vhu-badge[data-tone='neutral'],
+.vhu-badge[data-tone='info'] {
+  background: var(--vhu-muted);
+  color: var(--vhu-text-muted);
+}
+
+/* ── Detail list (name / value pairs) ──────────────────────────────────── */
+
+.vhu-details {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  margin: 0;
+}
+
+.vhu-detail {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.vhu-detail dt {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vhu-text-subtle);
+}
+
+.vhu-detail dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--vhu-text);
+  overflow-wrap: anywhere;
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+
+.vhu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: var(--vhu-radius-md);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.vhu-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vhu-btn-primary {
+  background: var(--vhu-accent);
+  color: var(--vhu-on-accent);
+}
+
+.vhu-btn-primary:hover:not(:disabled) {
+  background: var(--vhu-accent-hover);
+}
+
+.vhu-btn-secondary {
+  background: var(--vhu-surface);
+  color: var(--vhu-text);
+  border-color: var(--vhu-border-strong);
+}
+
+.vhu-btn-secondary:hover:not(:disabled) {
+  background: var(--vhu-muted);
+}
+
+/* ── Forms (account details, verify) ───────────────────────────────────── */
+
+.vhu-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.125rem;
+  max-width: 34rem;
+}
+
+.vhu-field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--vhu-text);
+}
+
+.vhu-input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: var(--vhu-radius-md);
+  border: 1px solid var(--vhu-border-strong);
+  background: var(--vhu-surface);
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: var(--vhu-text);
+}
+
+.vhu-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--vhu-text-subtle);
+}
+
+.vhu-state {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.vhu-state[data-tone='ok'] {
+  color: var(--vhu-success);
+}
+
+.vhu-state[data-tone='error'] {
+  color: var(--vhu-danger);
+}
+
+/* ── Auth pages (sign in / sign up / verify) ───────────────────────────── */
+
+.vhu-auth {
+  width: 100%;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 1.75rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.vhu-auth h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.vhu-auth p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--vhu-text-muted);
+  line-height: 1.5;
+}
+
+/* ── Bottom tab bar (phone) ────────────────────────────────────────────── */
+
+.vhu-bottomnav {
+  display: flex;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  background: var(--vhu-surface);
+  border-top: 1px solid var(--vhu-border);
+  box-shadow: 0 -4px 18px rgba(13, 47, 33, 0.08);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 40.01rem) {
+  .vhu-bottomnav {
+    display: none;
+  }
+}
+
+.vhu-bottomtab {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  gap: 0.125rem;
+  min-height: 4.25rem;
+  padding: 0.4375rem 0.25rem;
+  text-decoration: none;
+  color: var(--vhu-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  position: relative;
+}
+
+.vhu-bottomtab[aria-current='page'] {
+  color: var(--vhu-accent);
+  font-weight: 700;
+}
+
+.vhu-bottomtab[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2rem;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--vhu-accent);
+}
+
+.vhu-bottomtab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .vhu-pill,
+  .vhu-tab,
+  .vhu-btn,
+  .vhu-row-link {
+    transition: none !important;
+  }
+}
+
+/* ── Ghost link (secondary action beside a primary one) ────────────────── */
+
+.vhu-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: var(--vhu-radius-md);
+  border: 1px solid var(--vhu-border-strong);
+  background: var(--vhu-surface);
+  color: var(--vhu-text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/*
+ * The shared UI kit (`components/ui` - Card, Panel, Badge, Banner) reads the --color-*
+ * names from globals.css. The account pages use those primitives, so the SAME names are
+ * re-pointed at the green palette here - on .vhm-account only, exactly as the console
+ * does on .vhm-console. Nothing on :root changes, so /admin, the console and the
+ * white-label storefront keep the palette they had.
+ */
+.vhm-account {
+  --color-primary: #0d2f21;
+  --color-on-primary: #ffffff;
+  --color-secondary: #16a34a;
+  --color-accent: #15803d;
+  --color-accent-hover: #116832;
+  --color-accent-soft: #e9f7ee;
+  --color-on-accent: #ffffff;
+  --color-gold: #e8c65a;
+
+  --color-bg: #f4f7f9;
+  --color-surface: #ffffff;
+  --color-surface-tint: #fbfdfc;
+  --color-muted: #f2f6f5;
+
+  --color-text: #172b3a;
+  --color-text-muted: #4d6473;
+  --color-text-subtle: #667085;
+
+  --color-border: #e3eaee;
+  --color-border-strong: #cfdae1;
+
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-danger-border: #fda29b;
+  --color-success: #15803d;
+  --color-success-bg: #e9f7ee;
+  --color-success-border: #a7d7bf;
+  --color-warning: #7a5c07;
+  --color-warning-bg: #fdf3d7;
+  --color-warning-border: #e6cf8a;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(13, 47, 33, 0.05);
+  --shadow-md: 0 4px 16px rgba(13, 47, 33, 0.07);
+  --shadow-lg: 0 14px 34px rgba(13, 47, 33, 0.16);
+
+  --focus-ring: 0 0 0 3px rgba(22, 163, 74, 0.45);
+
+  /* The UI kit's Card/Panel read --color-surface / --color-border already re-pointed. */
+  --console-max-width: 90rem;
+}
+
+/* A label-left / value-right info line (per-business profile facts). */
+.vhu-info-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.vhu-info-row span {
+  color: var(--vhu-text-muted);
+}
+
+.vhu-info-row strong {
+  font-weight: 700;
+  color: var(--vhu-text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ── Order progress steps ──────────────────────────────────────────────── */
+
+.vhu-progress {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.vhu-progress-step {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--vhu-text-subtle);
+}
+
+.vhu-progress-step[data-reachable='true'] {
+  color: var(--vhu-text);
+}
+
+.vhu-progress-step[data-current='true'] {
+  font-weight: 700;
+}
+
+.vhu-progress-dot {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background: var(--vhu-muted);
+  color: var(--vhu-text-subtle);
+}
+
+.vhu-progress-step[data-reachable='true'] .vhu-progress-dot {
+  background: var(--vhu-success);
+  color: #ffffff;
+}
+

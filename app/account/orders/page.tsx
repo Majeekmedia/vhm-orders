@@ -5,10 +5,9 @@ import { getSignedInUser } from '@/lib/auth';
 import { formatNaira } from '@/lib/money';
 import { presentFulfilment } from '@/lib/order-status';
 import { listCustomerOrders } from '@/lib/customer-accounts';
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { Card } from '@/components/ui';
 import { AccountShell } from '../account-shell';
-import { ACCOUNT_PRIMARY_LINK } from '../account-ui';
-import { SectionTitle } from '../account-parts';
+import { SectionTitle, StatusBadge } from '../account-parts';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,82 +38,40 @@ export default async function AccountOrdersPage() {
       <SectionTitle count={orders.length > 0 ? orders.length : undefined}>Order history</SectionTitle>
 
       {orders.length === 0 ? (
-        <Card style={{ padding: 'var(--space-4)' }}>
-          <EmptyState
-            action={
-              <Link href="/" style={ACCOUNT_PRIMARY_LINK}>
-                Find a menu
-              </Link>
-            }
-          >
-            <p style={{ margin: 0, fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)' }}>
-              No orders yet
-            </p>
-            <p style={{ margin: 'var(--space-1) 0 0' }}>
-              Orders you place while signed in appear here, and stay here across visits.
-            </p>
-          </EmptyState>
+        <Card>
+          <div className="vhu-empty">
+            <div style={{ maxWidth: '26rem' }}>
+              <strong>No orders yet</strong>
+              <p>Orders you place while signed in appear here, and stay here across visits.</p>
+            </div>
+            <Link href="/" className="vhu-btn vhu-btn-primary">
+              Find a menu
+            </Link>
+          </div>
         </Card>
       ) : (
-        <Card>
+        <Card style={{ overflow: 'hidden' }}>
           <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-            {orders.map((order, index) => {
+            {orders.map((order) => {
               const status = presentFulfilment(order.fulfilmentStatus);
               const detailUrl = `/account/orders/${order.id}`;
-              const row = (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 'var(--space-4)',
-                    flexWrap: 'wrap',
-                    padding: 'var(--space-4)',
-                  }}
-                >
-                  <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
-                    <span
-                      style={{
-                        fontWeight: 'var(--weight-semibold)',
-                        fontSize: 'var(--text-md)',
-                        color: 'var(--color-text)',
-                      }}
-                    >
-                      {order.reference}
-                    </span>
-                    <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-                      {order.businessName}
-                      {order.venueName ? ` \u00b7 ${order.venueName}` : ''}
-                    </span>
-                    <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-subtle)' }}>
-                      {new Date(order.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-                    <Badge tone={toneFor(status.tone)}>{status.label}</Badge>
-                    <span
-                      className="tabular-nums"
-                      style={{ fontWeight: 'var(--weight-semibold)', fontSize: 'var(--text-md)' }}
-                    >
-                      {formatNaira(order.totalKobo)}
-                    </span>
-                  </div>
-                </div>
-              );
               return (
-                <li
-                  key={order.id}
-                  style={{
-                    borderBottom:
-                      index === orders.length - 1 ? 'none' : '1px solid var(--color-border)',
-                  }}
-                >
-                  <Link
-                    href={detailUrl}
-                    className="focus-ring vh-lift"
-                    style={{ display: 'block', textDecoration: 'none', color: 'inherit', borderRadius: 'var(--radius-md)' }}
-                  >
-                    {row}
+                <li key={order.id} className="vhu-row">
+                  <Link href={detailUrl} className="vhu-row-link">
+                    <span className="vhu-row-main">
+                      <span className="vhu-row-ref">{order.reference}</span>
+                      <span className="vhu-row-meta">
+                        {order.businessName}
+                        {order.venueName ? ` · ${order.venueName}` : ''}
+                      </span>
+                      <span className="vhu-row-meta">
+                        {new Date(order.createdAt).toLocaleString()}
+                      </span>
+                    </span>
+                    <span className="vhu-row-side">
+                      <StatusBadge tone={toneFor(status.tone)}>{status.label}</StatusBadge>
+                      <span className="vhu-row-total">{formatNaira(order.totalKobo)}</span>
+                    </span>
                   </Link>
                 </li>
               );

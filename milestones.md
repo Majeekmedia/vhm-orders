@@ -325,8 +325,17 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
   owner), zero admin styles on the console/staff/storefront, 6/6 route+width combos
   200 with no overflow and no console errors. Also fixed a 1.62:1 disabled-confirm
   button. Record: `.aidev/evidence/M5.5-admin-console-redesign-verification.md`.
-  **Customer dashboard still untouched.**
-- **Why this milestone exists.** No functional requirement in `requirements.md` asks for
+  **Customer dashboard still untouched.**- **Customer account area redesign (2026-12-31):** `/account`, `/account/orders`,
+  `/account/orders/[id]`, `/account/details` and `/account/guest-orders`. New `.vhu-*`
+  layer in `app/account/account.css` scoped to `.vhm-account`, which also mirrors the
+  console `--color-*` names so the shared UI kit paints green without editing
+  `globals.css`. `account-ui.ts` deleted; inline styles across the 11 changed files
+  125 → 34. Measured 2026-12-31: 918 unit tests, typecheck, build, 83/83 contrast pairs,
+  6/6 account routes 200 at 390 + 1440 with no overflow and no console errors, every
+  control ≥44px. **The white-label storefront was NOT touched** (0 `vhu-*` classes, no
+  `.vhm-account` wrapper on `/zema`; its `--sf-gutter` and cream body unchanged), and the
+  public auth pages were left on the shared `app/auth-shell.tsx`. Record:
+  `.aidev/evidence/M5.5-customer-account-redesign-verification.md`.- **Why this milestone exists.** No functional requirement in `requirements.md` asks for
   appearance, and no NFR covers design quality — so nothing did. The screens were built with
   inline styles and the system font stack, which was the right call while the priority was
   proving the logic. It is now the largest visible gap: the console looks unfinished to a

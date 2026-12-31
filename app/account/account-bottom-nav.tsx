@@ -24,15 +24,6 @@ export const ACCOUNT_NAV_ITEMS: readonly AccountNavItem[] = [
   { href: '/account/details', label: 'Details', icon: 'details' },
 ];
 
-const CSS = `
-  .account-bottom-nav { display: none; }
-  @media (max-width: 40rem) {
-    .account-bottom-nav { display: flex; }
-    .account-bottom-nav-spacer { height: 4.5rem; }
-    .account-tabs { display: none !important; }
-  }
-`;
-
 function isActive(pathname: string, href: string): boolean {
   if (href === '/account') return pathname === '/account';
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -42,53 +33,22 @@ export function AccountBottomNav({ items = ACCOUNT_NAV_ITEMS }: { readonly items
   const pathname = usePathname();
 
   return (
-    <>
-      <style>{CSS}</style>
-      <div aria-hidden="true" className="account-bottom-nav-spacer" />
-      <nav
-        className="account-bottom-nav"
-        aria-label="Account"
-        style={{
-          position: 'fixed',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 60,
-          background: 'var(--color-surface)',
-          borderTop: '1px solid var(--color-border)',
-          boxShadow: '0 -4px 16px rgba(14, 25, 37, 0.08)',
-          paddingBottom: 'env(safe-area-inset-bottom, 0)',
-        }}
-      >
-        {items.map((item) => {
-          const active = isActive(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? 'page' : undefined}
-              className="focus-ring"
-              style={{
-                flex: 1,
-                display: 'grid',
-                placeItems: 'center',
-                gap: '0.125rem',
-                minHeight: '3.25rem',
-                padding: '0.4375rem 0.25rem',
-                textDecoration: 'none',
-                color: active ? 'var(--color-accent)' : 'var(--color-text-muted)',
-                fontSize: '0.6875rem',
-                fontWeight: active ? 'var(--weight-bold)' : 'var(--weight-medium)',
-                letterSpacing: '0.01em',
-              }}
-            >
-              <Icon name={item.icon} />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-    </>
+    <nav className="vhu-bottomnav" aria-label="Account">
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            className="vhu-bottomtab"
+          >
+            <Icon name={item.icon} />
+            <span className="vhu-bottomtab-label">{item.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 

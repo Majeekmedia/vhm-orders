@@ -15,10 +15,7 @@ export function OrderProgress({ status }: { status: string }) {
   if (step < 0) return null;
 
   return (
-    <ol
-      aria-label="Progress"
-      style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 'var(--space-2)' }}
-    >
+    <ol aria-label="Progress" className="vhu-progress">
       {STATUS_STEPS.map((entry, index) => {
         const done = isStepComplete(index, step);
         const current = index === step && !done;
@@ -27,30 +24,11 @@ export function OrderProgress({ status }: { status: string }) {
           <li
             key={entry.status}
             aria-current={current ? 'step' : undefined}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 'var(--space-3)',
-              fontSize: 'var(--text-base)',
-              fontWeight: current ? 'var(--weight-bold)' : 'var(--weight-normal)',
-              color: reachable ? 'var(--color-text)' : 'var(--color-text-subtle)',
-            }}
+            className="vhu-progress-step"
+            data-reachable={reachable}
+            data-current={current}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                width: '1.375rem',
-                height: '1.375rem',
-                borderRadius: 'var(--radius-full)',
-                display: 'grid',
-                placeItems: 'center',
-                fontSize: '0.6875rem',
-                fontWeight: 'var(--weight-bold)',
-                background: reachable ? 'var(--color-success)' : 'var(--color-muted)',
-                color: reachable ? 'var(--color-on-primary)' : 'var(--color-text-subtle)',
-                flexShrink: 0,
-              }}
-            >
+            <span aria-hidden="true" className="vhu-progress-dot">
               {done ? '\u2713' : index + 1}
             </span>
             {entry.label}

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Measure contrast for every colour pair the console design uses.
  *
  * ## Why measure rather than eyeball
@@ -51,7 +51,7 @@ const DEEP_GREEN = '#0d2f21';
 const SIDEBAR_ACTIVE = '#1c7a55';
 
 const pairs = [
-  // ── On the console chrome ───────────────────────────────────────────────
+  // â”€â”€ On the console chrome â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   { name: 'white on deep green (header, sidebar)', fg: hexToRgb(WHITE), bg: hexToRgb(DEEP_GREEN) },
   { name: 'white on sidebar active (current page)', fg: hexToRgb(WHITE), bg: hexToRgb(SIDEBAR_ACTIVE) },
   { name: 'sidebar link at 0.82 over green', fg: composite(WHITE, 0.82, DEEP_GREEN), bg: hexToRgb(DEEP_GREEN) },
@@ -59,19 +59,19 @@ const pairs = [
   { name: 'sidebar group label at 0.62 over green', fg: composite(WHITE, 0.62, DEEP_GREEN), bg: hexToRgb(DEEP_GREEN) },
   { name: 'gold eyebrow on deep green', fg: hexToRgb('#e8c65a'), bg: hexToRgb(DEEP_GREEN) },
 
-  // ── On cards ────────────────────────────────────────────────────────────
+  // â”€â”€ On cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   { name: 'primary text on white card', fg: hexToRgb('#172b3a'), bg: hexToRgb(WHITE) },
   { name: 'secondary text (#4d6473) on white card', fg: hexToRgb('#4d6473'), bg: hexToRgb(WHITE) },
   { name: 'subtle text (#667085) on white card', fg: hexToRgb('#667085'), bg: hexToRgb(WHITE) },
   { name: 'primary text on page background', fg: hexToRgb('#172b3a'), bg: hexToRgb(PAGE) },
   { name: 'subtle text on page background', fg: hexToRgb('#667085'), bg: hexToRgb(PAGE) },
 
-  // ── Actions ─────────────────────────────────────────────────────────────
+  // â”€â”€ Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   { name: 'emerald CTA white text', fg: hexToRgb(WHITE), bg: hexToRgb('#15803d') },
   { name: 'emerald CTA hover white text', fg: hexToRgb(WHITE), bg: hexToRgb('#116832') },
   { name: 'emerald link text on white', fg: hexToRgb('#15803d'), bg: hexToRgb(WHITE) },
 
-  // ── Icon tiles (non-text: 3:1) ──────────────────────────────────────────
+  // â”€â”€ Icon tiles (non-text: 3:1) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   { name: 'icon green on its tint', fg: hexToRgb('#15803d'), bg: hexToRgb('#e9f7ee'), nonText: true },
   { name: 'icon blue on its tint', fg: hexToRgb('#1d4ed8'), bg: hexToRgb('#e8f1fd'), nonText: true },
   { name: 'icon amber on its tint', fg: hexToRgb('#b45309'), bg: hexToRgb('#fdf1de'), nonText: true },
@@ -80,15 +80,15 @@ const pairs = [
   { name: 'icon rose on its tint', fg: hexToRgb('#b3401f'), bg: hexToRgb('#fdeadf'), nonText: true },
   { name: 'icon slate on its tint', fg: hexToRgb('#3f5866'), bg: hexToRgb('#eef2f5'), nonText: true },
 
-  // ── State callouts ──────────────────────────────────────────────────────
+  // â”€â”€ State callouts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   { name: 'warning text on warning bg', fg: hexToRgb('#7a5c07'), bg: hexToRgb('#fdf3d7') },
   { name: 'danger text on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
 
-  // ── Bottom tab bar ──────────────────────────────────────────────────────
+  // â”€â”€ Bottom tab bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   { name: 'inactive tab (#4d6473) on white', fg: hexToRgb('#4d6473'), bg: hexToRgb(WHITE) },
   { name: 'active tab emerald on white', fg: hexToRgb('#15803d'), bg: hexToRgb(WHITE) },
 
-  // ── Staff surfaces (order board, take order, tasks) ─────────────────────
+  // â”€â”€ Staff surfaces (order board, take order, tasks) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // The NEW ticket badge: white on the dark amber, and the ticket surface behind it.
   { name: 'NEW badge white on #b45309', fg: hexToRgb(WHITE), bg: hexToRgb('#b45309') },
   { name: 'NEW ticket text on warning bg', fg: hexToRgb('#172b3a'), bg: hexToRgb('#fdf3d7') },
@@ -113,7 +113,7 @@ const pairs = [
   // Reject / cancel label on the danger-tinted form.
   { name: 'staff danger label on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
 
-  // ── Platform admin (/admin) ─────────────────────────────────────────────
+  // â”€â”€ Platform admin (/admin) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // The dark band: white text and the gold eyebrow over the green.
   { name: 'admin eyebrow gold on green band', fg: hexToRgb('#e8c65a'), bg: hexToRgb('#0d2f21') },
   { name: 'admin subtitle #cfdfe7 on green band', fg: hexToRgb('#cfdfe7'), bg: hexToRgb('#0d2f21') },
@@ -150,6 +150,29 @@ const pairs = [
   // Provision form bits.
   { name: 'admin prefix text on muted', fg: hexToRgb('#4d6473'), bg: hexToRgb('#f2f6f5') },
   { name: 'admin invite title emerald on white', fg: hexToRgb('#15803d'), bg: hexToRgb(WHITE) },
+
+  // â”€â”€ Customer account (/account) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { name: 'account eyebrow gold on green band', fg: hexToRgb('#e8c65a'), bg: hexToRgb('#0d2f21') },
+  { name: 'account subtitle #cfdfe7 on green band', fg: hexToRgb('#cfdfe7'), bg: hexToRgb('#0d2f21') },
+  { name: 'account signed-in #9fb0bb on green band', fg: hexToRgb('#9fb0bb'), bg: hexToRgb('#0d2f21') },
+  { name: 'account tab #cfdfe7 on green band', fg: hexToRgb('#cfdfe7'), bg: hexToRgb('#0d2f21') },
+  { name: 'account pill white on green band', fg: hexToRgb(WHITE), bg: hexToRgb('#0d2f21') },
+  { name: 'account body text on page bg', fg: hexToRgb('#172b3a'), bg: hexToRgb('#f4f7f9') },
+  { name: 'account muted text on page bg', fg: hexToRgb('#4d6473'), bg: hexToRgb('#f4f7f9') },
+  { name: 'account subtle text on page bg', fg: hexToRgb('#667085'), bg: hexToRgb('#f4f7f9') },
+  { name: 'account text on white card', fg: hexToRgb('#172b3a'), bg: hexToRgb(WHITE) },
+  { name: 'account subtle text on white card', fg: hexToRgb('#667085'), bg: hexToRgb(WHITE) },
+  { name: 'account stat label subtle on white', fg: hexToRgb('#667085'), bg: hexToRgb(WHITE) },
+  { name: 'account link emerald on white', fg: hexToRgb('#15803d'), bg: hexToRgb(WHITE) },
+  { name: 'account primary button white on emerald', fg: hexToRgb(WHITE), bg: hexToRgb('#15803d') },
+  { name: 'account primary button hover white on deep emerald', fg: hexToRgb(WHITE), bg: hexToRgb('#116832') },
+  { name: 'account status success pill', fg: hexToRgb('#15803d'), bg: hexToRgb('#e9f7ee') },
+  { name: 'account status warning pill', fg: hexToRgb('#7a5c07'), bg: hexToRgb('#fdf3d7') },
+  { name: 'account status danger pill', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
+  { name: 'account status neutral pill', fg: hexToRgb('#4d6473'), bg: hexToRgb('#f2f6f5') },
+  { name: 'account progress dot white on emerald', fg: hexToRgb(WHITE), bg: hexToRgb('#15803d') },
+  { name: 'account row hover text on muted', fg: hexToRgb('#172b3a'), bg: hexToRgb('#f2f6f5') },
+
 ];
 
 let failures = 0;

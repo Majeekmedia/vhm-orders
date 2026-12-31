@@ -5,14 +5,13 @@ import { getSignedInUser } from '@/lib/auth';
 import { formatNaira } from '@/lib/money';
 import { presentFulfilment, presentPayment } from '@/lib/order-status';
 import { loadCustomerOrder } from '@/lib/customer-accounts';
-import { Badge, Card } from '@/components/ui';
+import { Card } from '@/components/ui';
 import { AccountShell } from '../../account-shell';
-import { ACCOUNT_PRIMARY_LINK } from '../../account-ui';
 import {
   AmountRow,
   SectionTitle,
   StatCard,
-  accountGhostLink,
+  StatusBadge,
 } from '../../account-parts';
 import { OrderProgress } from '../order-progress';
 
@@ -85,11 +84,10 @@ export default async function AccountOrderDetailPage({
       subtitle={placeLine}
       email={user.email ?? undefined}
     >
-      <p style={{ margin: 0, fontSize: 'var(--text-sm)' }}>
+      <p style={{ margin: 0, fontSize: '0.8125rem' }}>
         <Link
           href="/account/orders"
-          className="focus-ring"
-          style={{ color: 'var(--color-accent)', textDecoration: 'none', fontWeight: 600 }}
+          style={{ color: 'var(--vhu-accent)', textDecoration: 'none', fontWeight: 600 }}
         >
           {'\u2190'} All orders
         </Link>
@@ -97,28 +95,21 @@ export default async function AccountOrderDetailPage({
 
       {/*
         The same summary row the dashboard opens with: four label-and-value stat
-        cards, same padding, same serif numerals. The status explanation sits under the
+        cards, same padding, same tabular numerals. The status explanation sits under the
         Status card as its `hint` rather than as a separate paragraph.
       */}
-      <section
-        aria-label="Order summary"
-        style={{
-          display: 'grid',
-          gap: 'var(--space-3)',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
-        }}
-      >
+      <section aria-label="Order summary" className="vhu-stats">
         <StatCard
           label="Status"
-          value={<Badge tone={toneFor(status.tone)}>{status.label}</Badge>}
+          value={<StatusBadge tone={toneFor(status.tone)}>{status.label}</StatusBadge>}
           hint={status.detail}
         />
         <StatCard
           label="Payment"
           value={
             <>
-              <Badge tone={paymentTone(order.paymentStatus)}>{payment}</Badge>
-              <span style={{ display: 'block', marginTop: 'var(--space-2)' }}>
+              <StatusBadge tone={paymentTone(order.paymentStatus)}>{payment}</StatusBadge>
+              <span style={{ display: 'block', marginTop: '0.5rem' }}>
                 {formatNaira(order.totalKobo)}
               </span>
             </>
@@ -128,47 +119,44 @@ export default async function AccountOrderDetailPage({
         <StatCard label="Items" value={String(order.items.reduce((sum, item) => sum + item.qty, 0))} />
       </section>
 
-      <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+      <section style={{ display: 'grid', gap: '0.75rem' }}>
         <SectionTitle>Items</SectionTitle>
-        <Card style={{ padding: 'var(--space-4)' }}>
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 'var(--space-3)' }}>
+        <Card style={{ padding: '1rem' }}>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.75rem' }}>
             {order.items.map((item, index) => (
               <li
                 key={`${item.name}-${index}`}
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  gap: 'var(--space-4)',
+                  gap: '1rem',
                   flexWrap: 'wrap',
                   borderBottom:
-                    index === order.items.length - 1 ? 'none' : '1px solid var(--color-border)',
-                  paddingBottom: index === order.items.length - 1 ? 0 : 'var(--space-3)',
+                    index === order.items.length - 1 ? 'none' : '1px solid var(--vhu-border)',
+                  paddingBottom: index === order.items.length - 1 ? 0 : '0.75rem',
                 }}
               >
                 <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
-                  <span style={{ fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)', fontSize: 'var(--text-md)' }}>
+                  <span style={{ fontWeight: 700, color: 'var(--vhu-text)', fontSize: '0.9375rem' }}>
                     {item.qty}&times; {item.name}
                   </span>
                   {item.variantName !== null && (
-                    <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                    <span style={{ fontSize: '0.8125rem', color: 'var(--vhu-text-muted)' }}>
                       {item.variantName}
                     </span>
                   )}
                   {item.modifierNames.length > 0 && (
-                    <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                    <span style={{ fontSize: '0.8125rem', color: 'var(--vhu-text-muted)' }}>
                       {item.modifierNames.join(', ')}
                     </span>
                   )}
                   {item.notes !== null && item.notes.trim() !== '' && (
-                    <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-subtle)' }}>
+                    <span style={{ fontSize: '0.8125rem', color: 'var(--vhu-text-subtle)' }}>
                       Note: {item.notes}
                     </span>
                   )}
                 </div>
-                <span
-                  className="tabular-nums"
-                  style={{ fontWeight: 'var(--weight-semibold)', whiteSpace: 'nowrap' }}
-                >
+                <span className="tabular-nums" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                   {formatNaira(item.unitPriceKobo * item.qty)}
                 </span>
               </li>
@@ -180,15 +168,15 @@ export default async function AccountOrderDetailPage({
       <div
         style={{
           display: 'grid',
-          gap: 'var(--space-4)',
+          gap: '1rem',
           gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))',
           alignItems: 'start',
         }}
       >
-        <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+        <section style={{ display: 'grid', gap: '0.75rem' }}>
           <SectionTitle>Order total</SectionTitle>
-          <Card style={{ padding: 'var(--space-4)', display: 'grid', gap: 'var(--space-3)' }}>
-            <dl style={{ margin: 0, display: 'grid', gap: 'var(--space-2)' }}>
+          <Card style={{ padding: '1rem', display: 'grid', gap: '0.75rem' }}>
+            <dl style={{ margin: 0, display: 'grid', gap: '0.5rem' }}>
               {moneyRows
                 .filter((row) => row.show)
                 .map((row) => (
@@ -201,7 +189,7 @@ export default async function AccountOrderDetailPage({
               </AmountRow>
             </dl>
             {order.notes.trim() !== '' && (
-              <p style={{ margin: 'var(--space-3) 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+              <p style={{ margin: '0.75rem 0 0', fontSize: '0.8125rem', color: 'var(--vhu-text-muted)' }}>
                 Notes: {order.notes}
               </p>
             )}
@@ -209,23 +197,23 @@ export default async function AccountOrderDetailPage({
         </section>
 
         {!stopped && (
-          <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+          <section style={{ display: 'grid', gap: '0.75rem' }}>
             <SectionTitle>Progress</SectionTitle>
-            <Card style={{ padding: 'var(--space-4)' }}>
+            <Card style={{ padding: '1rem' }}>
               <OrderProgress status={order.fulfilmentStatus} />
             </Card>
           </section>
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
         {publicStatusUrl !== null && (
-          <Link href={publicStatusUrl} style={ACCOUNT_PRIMARY_LINK}>
+          <Link href={publicStatusUrl} className="vhu-btn vhu-btn-primary">
             {status.terminal ? 'View order receipt' : 'Track this order live'}
           </Link>
         )}
         {orderMoreUrl !== null && (
-          <Link href={orderMoreUrl} className="focus-ring" style={accountGhostLink}>
+          <Link href={orderMoreUrl} className="vhu-btn vhu-btn-secondary">
             Order more from {order.businessName}
           </Link>
         )}

@@ -6,10 +6,9 @@ import { formatNaira } from '@/lib/money';
 import { presentFulfilment } from '@/lib/order-status';
 import { verificationStatus, UNVERIFIED_NOTICE, firstNonEmpty } from '@/lib/customer-auth';
 import { listCustomerOrders, listCustomerRecords } from '@/lib/customer-accounts';
-import { Banner, Badge, Card, Panel } from '@/components/ui';
+import { Banner, Card, Panel } from '@/components/ui';
 import { AccountShell } from './account-shell';
-import { ACCOUNT_PRIMARY_LINK } from './account-ui';
-import { DetailItem, SectionTitle, StatCard } from './account-parts';
+import { DetailItem, SectionTitle, StatCard, StatusBadge } from './account-parts';
 import { SendVerifyButton } from './send-verify-button';
 
 export const dynamic = 'force-dynamic';
@@ -55,91 +54,45 @@ export default async function AccountPage() {
         </Banner>
       )}
 
-      <section
-        aria-label="Account summary"
-        style={{
-          display: 'grid',
-          gap: 'var(--space-3)',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
-        }}
-      >
+      <section aria-label="Account summary" className="vhu-stats">
         <StatCard label="Orders placed" value={String(orders.length)} />
         <StatCard label="Total spent" value={formatNaira(spent)} />
         <StatCard label="Businesses" value={String(records.length)} />
         <StatCard label="Email" value={verified ? 'Verified' : 'Not verified'} />
       </section>
 
-      <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+      <section style={{ display: 'grid', gap: '0.75rem' }}>
         <SectionTitle>Recent orders</SectionTitle>
-        <Card>
+        <Card style={{ overflow: 'hidden' }}>
           {recent.length === 0 ? (
-            <div
-              style={{
-                padding: 'var(--space-8) var(--space-4)',
-                display: 'grid',
-                gap: 'var(--space-3)',
-                justifyItems: 'center',
-                textAlign: 'center',
-                color: 'var(--color-text-muted)',
-              }}
-            >
+            <div className="vhu-empty">
               <div style={{ maxWidth: '26rem' }}>
-                <p style={{ margin: 0, fontWeight: 'var(--weight-semibold)', color: 'var(--color-text)' }}>
-                  No orders yet
-                </p>
-                <p style={{ margin: 'var(--space-1) 0 0', fontSize: 'var(--text-base)' }}>
-                  Scan a table QR or open a menu while signed in and your orders will show here.
-                </p>
+                <strong>No orders yet</strong>
+                <p>Scan a table QR or open a menu while signed in and your orders will show here.</p>
               </div>
-              <Link href="/" style={ACCOUNT_PRIMARY_LINK}>
+              <Link href="/" className="vhu-btn vhu-btn-primary">
                 Find a menu
               </Link>
             </div>
           ) : (
             <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-              {recent.map((order, index) => {
+              {recent.map((order) => {
                 const status = presentFulfilment(order.fulfilmentStatus);
                 const detailUrl = `/account/orders/${order.id}`;
-                const inner = (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 'var(--space-4)',
-                      flexWrap: 'wrap',
-                      padding: 'var(--space-3) var(--space-4)',
-                    }}
-                  >
-                    <div style={{ display: 'grid', gap: '0.125rem', minWidth: 0 }}>
-                      <span style={{ fontWeight: 'var(--weight-semibold)' }}>{order.reference}</span>
-                      <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-                        {order.businessName}
-                        {order.venueName ? ` \u00b7 ${order.venueName}` : ''}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-                      <Badge tone={toneFor(status.tone)}>{status.label}</Badge>
-                      <span className="tabular-nums" style={{ fontWeight: 'var(--weight-semibold)' }}>
-                        {formatNaira(order.totalKobo)}
-                      </span>
-                    </div>
-                  </div>
-                );
                 return (
-                  <li
-                    key={order.id}
-                    style={{
-                      borderBottom:
-                        index === recent.length - 1 ? 'none' : '1px solid var(--color-border)',
-                    }}
-                  >
-                    <Link
-                      href={detailUrl}
-                      className="focus-ring"
-                      style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}
-                    >
-                      {inner}
+                  <li key={order.id} className="vhu-row">
+                    <Link href={detailUrl} className="vhu-row-link">
+                      <span className="vhu-row-main">
+                        <span className="vhu-row-ref">{order.reference}</span>
+                        <span className="vhu-row-meta">
+                          {order.businessName}
+                          {order.venueName ? ` · ${order.venueName}` : ''}
+                        </span>
+                      </span>
+                      <span className="vhu-row-side">
+                        <StatusBadge tone={toneFor(status.tone)}>{status.label}</StatusBadge>
+                        <span className="vhu-row-total">{formatNaira(order.totalKobo)}</span>
+                      </span>
                     </Link>
                   </li>
                 );
@@ -148,15 +101,15 @@ export default async function AccountPage() {
           )}
         </Card>
         {orders.length > recent.length && (
-          <p style={{ margin: 0, fontSize: 'var(--text-sm)' }}>
-            <Link href="/account/orders" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+          <p style={{ margin: 0, fontSize: '0.875rem' }}>
+            <Link href="/account/orders" style={{ color: 'var(--vhu-accent)', fontWeight: 600 }}>
               See all {orders.length} orders
             </Link>
           </p>
         )}
       </section>
 
-      <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
+      <section style={{ display: 'grid', gap: '0.75rem' }}>
         <SectionTitle>Your details</SectionTitle>
         <Panel
           title="Saved profile"
@@ -164,33 +117,21 @@ export default async function AccountPage() {
           actions={
             <Link
               href="/account/details"
-              style={{
-                color: 'var(--color-accent)',
-                fontWeight: 600,
-                fontSize: 'var(--text-sm)',
-                textDecoration: 'none',
-              }}
+              style={{ color: 'var(--vhu-accent)', fontWeight: 600, fontSize: '0.8125rem', textDecoration: 'none' }}
             >
               View details
             </Link>
           }
         >
-          <dl
-            style={{
-              margin: 0,
-              display: 'grid',
-              gap: 'var(--space-3)',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(10rem, 1fr))',
-            }}
-          >
-            <DetailItem label="Name">{user.name ?? records[0]?.name ?? '\u2014'}</DetailItem>
+          <dl className="vhu-details">
+            <DetailItem label="Name">{user.name ?? records[0]?.name ?? '—'}</DetailItem>
             <DetailItem label="Phone">
               {firstNonEmpty(
                 ...records.map((r) => r.phone),
                 user.phone,
-              ) ?? '\u2014'}
+              ) ?? '—'}
             </DetailItem>
-            <DetailItem label="Email">{user.email ?? '\u2014'}</DetailItem>
+            <DetailItem label="Email">{user.email ?? '—'}</DetailItem>
           </dl>
         </Panel>
       </section>

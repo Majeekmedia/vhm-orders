@@ -581,6 +581,32 @@ amateur.
 at build, no runtime request — NFR-001 is a 1.5 s TTFB on Fast 3G). `display: swap`. Do not use
 `@import` in a stylesheet in production.
 
+### Customer account area redesign (2026-12-31, `/account/**`)
+
+The signed-in account area now wears the same identity as the two consoles — deep
+forest-green band, emerald, off-white page, navy ink — **scoped to `.vhm-account`** in a
+new `app/account/account.css`.
+
+**The storefront is NOT this surface.** `/<slug>` and `/t/**` are the white-label customer
+menu (each business's own published theme, FR-007); they were left untouched. This slice
+styles only `/account`, `/account/orders`, `/account/orders/[id]`, `/account/details` and
+`/account/guest-orders`.
+
+- **Token mirror, not a global edit.** The account pages render shared
+  `@/components/ui` primitives whose tokens come from `globals.css`. Editing `globals.css`
+  would move the white-label storefront and the admin console, so the console palette is
+  **re-pointed on `.vhm-account` only**. Probe: zero `vhu-*` classes and no `.vhm-account`
+  wrapper on `/zema` and `/console`.
+- **`account-ui.ts` deleted** (127 lines of inline style objects, zero consumers).
+  Inline styles across the 11 changed files fell **125 → 34**.
+- **Same shell shape**: green band with crest, Sign out (POST), eyebrow, H1, subtitle,
+  signed-in email, tabs on desktop and a fixed bottom tab bar on a phone.
+- **Public auth pages were deliberately left alone** — `/account/signin`, signup and verify
+  use the shared `app/auth-shell.tsx` (also `/login`, `/signup`, `/forgot-password`), a
+  different surface that a restyle here must not drag along.
+
+Record: `.aidev/evidence/M5.5-customer-account-redesign-verification.md`.
+
 ### Platform admin console redesign (2026-12-31, `/admin`)
 
 The platform admin console now wears the same visual identity as the owner and staff
