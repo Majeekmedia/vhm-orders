@@ -316,6 +316,16 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
   routes HTTP 200 with no overflow and no console errors, every staff control ≥44px.
   Record: `.aidev/evidence/M5.5-staff-console-redesign-verification.md`. **Admin and
   Customer dashboards still untouched.**
+- **Platform admin console redesign (2026-12-31):** `/admin`, `/admin/payouts`,
+  `/admin/businesses/new` and the standalone two-factor pages. New `.vha-*` layer in
+  `app/admin/admin.css` scoped to `.vhm-admin`; a persistent admin nav (Console · Payouts ·
+  New business); `admin-ui.ts` deleted so inline styles fell 168 → 32 and hardcoded hexes
+  to 2. Measured 2026-12-31: 918 unit tests, typecheck, build, 63/63 contrast pairs,
+  7/7 guard checks (every admin route still 404 for anonymous + a signed-in business
+  owner), zero admin styles on the console/staff/storefront, 6/6 route+width combos
+  200 with no overflow and no console errors. Also fixed a 1.62:1 disabled-confirm
+  button. Record: `.aidev/evidence/M5.5-admin-console-redesign-verification.md`.
+  **Customer dashboard still untouched.**
 - **Why this milestone exists.** No functional requirement in `requirements.md` asks for
   appearance, and no NFR covers design quality — so nothing did. The screens were built with
   inline styles and the system font stack, which was the right call while the priority was

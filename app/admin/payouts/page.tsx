@@ -13,8 +13,7 @@ import { getPlatformActor, getSignedInUser } from '@/lib/auth';
 import { getAssuranceState, isAssuranceSatisfied, mfaApplies } from '@/lib/mfa';
 import { getServiceClient } from '@/lib/supabase';
 import { formatNaira } from '@/lib/money';
-import { AdminShell } from '../admin-shell';
-import { adminCard } from '../admin-ui';
+import { AdminShell, ADMIN_HEADER_LINK } from '../admin-shell';
 import { PayoutRow, type PayoutRowView } from './payout-row';
 
 export const dynamic = 'force-dynamic';
@@ -65,31 +64,17 @@ export default async function PayoutsPage() {
       title="Payouts"
       eyebrow="Money out"
       subtitle="Approve a requested payout to send it by Paystack transfer. Approval is recorded against the ledger and cannot be undone - a failure is reversed as a compensating entry."
+      current="/admin/payouts"
       actions={
-        <Link
-          href="/admin"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            padding: '0.4375rem 0.8125rem',
-            borderRadius: 999,
-            border: '1px solid rgba(255,255,255,0.28)',
-            color: '#ffffff',
-            textDecoration: 'none',
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-          }}
-        >
+        <Link href="/admin" className={ADMIN_HEADER_LINK}>
           Back to console
         </Link>
       }
     >
       {payouts.length === 0 ? (
-        <div style={{ ...adminCard, background: '#fffdf9', borderStyle: 'dashed' }}>
-          <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700 }}>No payouts yet</p>
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: '#5c503d' }}>
-            When a business requests a payout from its wallet, it appears here for approval.
-          </p>
+        <div className="vha-empty">
+          <strong>No payouts yet</strong>
+          <p>When a business requests a payout from its wallet, it appears here for approval.</p>
         </div>
       ) : (
         <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.75rem' }}>

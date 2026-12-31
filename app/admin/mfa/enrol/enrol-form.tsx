@@ -87,25 +87,12 @@ export function EnrolForm() {
 
   if (qr === null) {
     return (
-      <div style={{ display: 'grid', gap: '1rem' }}>
-        <p style={{ margin: 0, fontSize: '0.875rem', color: '#475569' }}>
+      <div className="vha-mfa">
+        <p>
           Set up an authenticator app (Google Authenticator, 1Password, Authy) before
           continuing. You will need it every time you sign in.
         </p>
-        <button
-          onClick={startEnrolment}
-          disabled={busy}
-          style={{
-            padding: '0.75rem 1rem',
-            background: busy ? '#94a3b8' : '#0f172a',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 6,
-            fontSize: '1rem',
-            fontWeight: 600,
-            cursor: busy ? 'not-allowed' : 'pointer',
-          }}
-        >
+        <button onClick={startEnrolment} disabled={busy} className="vha-btn vha-btn-primary">
           {busy ? 'Starting…' : 'Set up authenticator'}
         </button>
         {error !== null && <ErrorBox message={error} />}
@@ -114,22 +101,20 @@ export function EnrolForm() {
   }
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
-      <p style={{ margin: 0, fontSize: '0.875rem' }}>
-        Scan this with your authenticator app, then enter the 6-digit code.
-      </p>
+    <div className="vha-mfa">
+      <p>Scan this with your authenticator app, then enter the 6-digit code.</p>
 
       {/* The QR is an SVG data URI from Supabase; it encodes a TOTP secret. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={qr} alt="Authenticator QR code" width={180} height={180} />
+      <img src={qr} alt="Authenticator QR code" width={180} height={180} className="vha-qr" />
 
       {secret !== null && (
-        <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', wordBreak: 'break-all' }}>
+        <p style={{ fontSize: '0.75rem', wordBreak: 'break-all' }}>
           Cannot scan? Enter this key manually: <code>{secret}</code>
         </p>
       )}
 
-      <label htmlFor="code" style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+      <label htmlFor="code" className="vha-field">
         6-digit code
       </label>
       <input
@@ -138,29 +123,14 @@ export function EnrolForm() {
         autoComplete="one-time-code"
         value={code}
         onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-        style={{
-          padding: '0.625rem 0.75rem',
-          border: '1px solid #cbd5e1',
-          borderRadius: 6,
-          fontSize: '1.25rem',
-          letterSpacing: '0.25em',
-          maxWidth: '10rem',
-        }}
+        className="vha-input vha-code-input"
       />
 
       <button
         onClick={confirm}
         disabled={busy || code.length !== 6}
-        style={{
-          padding: '0.75rem 1rem',
-          background: busy || code.length !== 6 ? '#94a3b8' : '#0f172a',
-          color: '#fff',
-          border: 'none',
-          borderRadius: 6,
-          fontSize: '1rem',
-          fontWeight: 600,
-          cursor: busy || code.length !== 6 ? 'not-allowed' : 'pointer',
-        }}
+        className="vha-btn vha-btn-primary"
+        style={{ justifySelf: 'start' }}
       >
         {busy ? 'Verifying…' : 'Verify and continue'}
       </button>
@@ -172,18 +142,7 @@ export function EnrolForm() {
 
 function ErrorBox({ message }: { message: string }) {
   return (
-    <p
-      role="alert"
-      style={{
-        margin: 0,
-        padding: '0.625rem 0.75rem',
-        background: '#fef2f2',
-        border: '1px solid #fecaca',
-        borderRadius: 6,
-        color: '#991b1b',
-        fontSize: '0.875rem',
-      }}
-    >
+    <p role="alert" className="vha-error-box">
       {message}
     </p>
   );

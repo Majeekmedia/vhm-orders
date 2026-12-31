@@ -24,7 +24,6 @@
  */
 
 import { useActionState, useState } from 'react';
-import { ADMIN_UI } from './admin-ui';
 import { setBusinessStatusAction } from './actions';
 import { initialAdminState } from './state';
 
@@ -83,17 +82,7 @@ export function BusinessStatusControl({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        style={{
-          padding: '0.5rem 0.875rem',
-          background: t.tone === 'go' ? ADMIN_UI.emerald : '#ffffff',
-          color: t.tone === 'go' ? '#ffffff' : ADMIN_UI.danger,
-          border: `1px solid ${t.tone === 'go' ? ADMIN_UI.emerald : ADMIN_UI.dangerBorder}`,
-          borderRadius: 8,
-          fontSize: '0.8125rem',
-          fontWeight: 700,
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-        }}
+        className={t.tone === 'go' ? 'vha-btn vha-btn-primary' : 'vha-btn vha-btn-danger'}
       >
         {t.label}
       </button>
@@ -101,65 +90,28 @@ export function BusinessStatusControl({
   }
 
   return (
-    <form
-      action={action}
-      style={{
-        display: 'grid',
-        gap: '0.5rem',
-        padding: '0.75rem',
-        border: `1px solid ${ADMIN_UI.border}`,
-        borderRadius: 10,
-        background: ADMIN_UI.surfaceTint,
-        minWidth: '15rem',
-        maxWidth: '22rem',
-      }}
-    >
+    <form action={action} className="vha-panel">
       <input type="hidden" name="businessId" value={businessId} />
       <input type="hidden" name="status" value={t.next} />
-      <p style={{ margin: 0, fontSize: '0.75rem', lineHeight: 1.45, color: ADMIN_UI.inkMuted }}>{t.confirm}</p>
-      <div style={{ display: 'flex', gap: '0.375rem' }}>
+      <p>{t.confirm}</p>
+      <div className="vha-panel-row">
         <button
           type="submit"
           disabled={pending}
-          style={{
-            padding: '0.4375rem 0.75rem',
-            background: t.tone === 'go' ? ADMIN_UI.emerald : ADMIN_UI.dangerTint,
-            color: t.tone === 'go' ? '#ffffff' : ADMIN_UI.danger,
-            border: t.tone === 'go' ? 'none' : `1px solid ${ADMIN_UI.dangerBorder}`,
-            borderRadius: 8,
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            cursor: pending ? 'not-allowed' : 'pointer',
-          }}
+          className={t.tone === 'go' ? 'vha-btn vha-btn-primary vha-btn-sm' : 'vha-btn vha-btn-danger vha-btn-sm'}
         >
           {pending ? '…' : t.label}
         </button>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          style={{
-            padding: '0.4375rem 0.75rem',
-            background: '#ffffff',
-            border: `1px solid ${ADMIN_UI.border}`,
-            borderRadius: 8,
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            color: ADMIN_UI.inkMuted,
-            cursor: 'pointer',
-          }}
+          className="vha-btn vha-btn-secondary vha-btn-sm"
         >
           Back
         </button>
       </div>
       {state.message !== null && (
-        <p
-          role="status"
-          style={{
-            margin: 0,
-            fontSize: '0.75rem',
-            color: state.status === 'error' ? ADMIN_UI.danger : ADMIN_UI.emeraldDeep,
-          }}
-        >
+        <p className="vha-state" role="status" data-tone={state.status === 'error' ? 'error' : 'ok'}>
           {state.message}
         </p>
       )}

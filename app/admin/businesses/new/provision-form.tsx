@@ -31,29 +31,19 @@ export function ProvisionForm() {
 
   if (state.status === 'created' && state.createdSlug !== null) {
     return (
-      <div
-        role="status"
-        style={{
-          padding: '1rem 1.25rem',
-          background: '#f0fdf4',
-          border: '1px solid #bbf7d0',
-          borderRadius: 8,
-          color: '#166534',
-          fontSize: '0.9375rem',
-        }}
-      >
-        <p style={{ margin: '0 0 0.5rem', fontWeight: 600 }}>{state.message}</p>
-        <p style={{ margin: 0, fontSize: '0.875rem' }}>
+      <div role="status" className="vha-success">
+        <strong>{state.message}</strong>
+        <p style={{ margin: '0 0 0.5rem' }}>
           {state.createdSlug} is created as <strong>pending</strong> — customers cannot order
           until you activate it and the owner sets up their menu.
         </p>
         {state.ownerInviteLink !== null && <OwnerInviteCopy link={state.ownerInviteLink} />}
-        <p style={{ margin: '0.5rem 0 0', fontSize: '0.875rem' }}>
-          <a href={`/${state.createdSlug}`} style={{ color: '#166534', textDecoration: 'underline' }}>
+        <p style={{ margin: '0.5rem 0 0' }}>
+          <a href={`/${state.createdSlug}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
             Preview /{state.createdSlug}
           </a>
           {' · '}
-          <a href="/admin" style={{ color: '#166534', textDecoration: 'underline' }}>
+          <a href="/admin" style={{ color: 'inherit', textDecoration: 'underline' }}>
             Back to businesses
           </a>
         </p>
@@ -62,25 +52,14 @@ export function ProvisionForm() {
   }
 
   return (
-    <form action={formAction} style={{ display: 'grid', gap: '1.25rem', maxWidth: '34rem' }}>
+    <form action={formAction} className="vha-form">
       {hasErrors && (
-        <div
-          role="alert"
-          tabIndex={-1}
-          style={{
-            padding: '0.875rem 1rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            borderRadius: 8,
-            color: '#991b1b',
-            fontSize: '0.875rem',
-          }}
-        >
+        <div role="alert" tabIndex={-1} className="vha-danger-note">
           <strong style={{ display: 'block', marginBottom: '0.375rem' }}>There is a problem</strong>
           <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
             {Object.entries(state.fieldErrors).map(([field, message]) => (
               <li key={field}>
-                <a href={`#${field}`} style={{ color: '#991b1b' }}>
+                <a href={`#${field}`} style={{ color: 'inherit' }}>
                   {message}
                 </a>
               </li>
@@ -102,7 +81,8 @@ export function ProvisionForm() {
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Zema Global"
-          style={inputStyle(Boolean(state.fieldErrors['name']))}
+          className="vha-input"
+          aria-invalid={state.fieldErrors['name'] !== undefined ? true : undefined}
         />
       </Field>
 
@@ -117,19 +97,7 @@ export function ProvisionForm() {
         error={state.fieldErrors['slug']}
       >
         <div style={{ display: 'flex', alignItems: 'stretch' }}>
-          <span
-            aria-hidden="true"
-            style={{
-              padding: '0.625rem 0.5rem 0.625rem 0.75rem',
-              background: '#f1f5f9',
-              border: '1px solid #cbd5e1',
-              borderRight: 'none',
-              borderRadius: '6px 0 0 6px',
-              fontSize: '0.875rem',
-              color: '#64748b',
-              whiteSpace: 'nowrap',
-            }}
-          >
+          <span aria-hidden="true" className="vha-prefix">
             order.vhm.ng/
           </span>
           <input
@@ -141,10 +109,8 @@ export function ProvisionForm() {
               setSlug(event.target.value);
             }}
             placeholder="zema"
-            style={{
-              ...inputStyle(Boolean(state.fieldErrors['slug'])),
-              borderRadius: '0 6px 6px 0',
-            }}
+            className="vha-input vha-input-joined"
+            aria-invalid={state.fieldErrors['slug'] !== undefined ? true : undefined}
           />
         </div>
       </Field>
@@ -162,7 +128,8 @@ export function ProvisionForm() {
           required
           autoComplete="off"
           placeholder="owner@example.com"
-          style={inputStyle(Boolean(state.fieldErrors['ownerEmail']))}
+          className="vha-input"
+          aria-invalid={state.fieldErrors['ownerEmail'] !== undefined ? true : undefined}
         />
       </Field>
 
@@ -177,11 +144,12 @@ export function ProvisionForm() {
           name="ownerName"
           required
           placeholder="Zema Owner"
-          style={inputStyle(Boolean(state.fieldErrors['ownerName']))}
+          className="vha-input"
+          aria-invalid={state.fieldErrors['ownerName'] !== undefined ? true : undefined}
         />
       </Field>
 
-      <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b' }}>
+      <p className="vha-hint">
         The business is created <strong>pending</strong> with five preset roles. It will not
         take customer orders until it is activated.
       </p>
@@ -189,23 +157,14 @@ export function ProvisionForm() {
       <button
         type="submit"
         disabled={pending}
-        style={{
-          padding: '0.75rem 1.125rem',
-          background: pending ? '#94a3b8' : '#2563eb',
-          color: '#ffffff',
-          border: 'none',
-          borderRadius: 6,
-          fontSize: '0.9375rem',
-          fontWeight: 600,
-          cursor: pending ? 'not-allowed' : 'pointer',
-          justifySelf: 'start',
-        }}
+        className="vha-btn vha-btn-primary"
+        style={{ justifySelf: 'start' }}
       >
         {pending ? 'Creating…' : 'Create business'}
       </button>
 
       {state.message !== null && state.status === 'error' && (
-        <p role="status" style={{ margin: 0, fontSize: '0.875rem', color: '#991b1b' }}>
+        <p role="status" className="vha-state" data-tone="error">
           {state.message}
         </p>
       )}
@@ -237,71 +196,26 @@ export function OwnerInviteCopy({ link, note }: { link: string; note?: string })
   }
 
   return (
-    <div
-      style={{
-        marginTop: '0.875rem',
-        padding: '0.875rem 1rem',
-        background: '#ffffff',
-        border: '1px solid #86efac',
-        borderRadius: 8,
-        display: 'grid',
-        gap: '0.5rem',
-      }}
-    >
-      <p style={{ margin: 0, fontSize: '0.8125rem', fontWeight: 700, color: '#166534' }}>
-        Send this link to the owner
-      </p>
-      <p style={{ margin: 0, fontSize: '0.8125rem', color: '#166534' }}>
+    <div className="vha-invite">
+      <p className="vha-invite-title">Send this link to the owner</p>
+      <p className="vha-invite-text">
         {note ??
           'They open it, set a password, and become the owner of this business. The link works once and expires in 7 days.'}
       </p>
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <code
-          style={{
-            flex: '1 1 16rem',
-            minWidth: 0,
-            padding: '0.5rem 0.625rem',
-            background: '#f8fafc',
-            border: '1px solid #cbd5e1',
-            borderRadius: 6,
-            fontSize: '0.8125rem',
-            wordBreak: 'break-all',
-            color: '#0f172a',
-          }}
-        >
+      <div className="vha-link-row">
+        <code className="vha-code" style={{ flex: '1 1 16rem', minWidth: 0 }}>
           {link}
         </code>
         <button
           type="button"
           onClick={() => void copy()}
-          style={{
-            padding: '0.5rem 0.875rem',
-            border: '1px solid #16a34a',
-            borderRadius: 6,
-            background: copied ? '#16a34a' : '#ffffff',
-            color: copied ? '#ffffff' : '#166534',
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            fontFamily: 'inherit',
-          }}
+          className="vha-btn vha-btn-secondary"
         >
           {copied ? 'Copied' : 'Copy link'}
         </button>
       </div>
     </div>
   );
-}
-
-function inputStyle(invalid: boolean): React.CSSProperties {
-  return {
-    padding: '0.625rem 0.75rem',
-    border: `1px solid ${invalid ? '#dc2626' : '#cbd5e1'}`,
-    borderRadius: 6,
-    fontSize: '0.9375rem',
-    width: '100%',
-    fontFamily: 'inherit',
-  };
 }
 
 function Field({
@@ -319,16 +233,16 @@ function Field({
 }) {
   return (
     <div style={{ display: 'grid', gap: '0.375rem' }}>
-      <label htmlFor={id} style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+      <label htmlFor={id} className="vha-field">
         {label}
       </label>
       {children}
       {error === undefined ? (
-        <p id={`${id}-hint`} style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+        <p id={`${id}-hint`} className="vha-hint">
           {hint}
         </p>
       ) : (
-        <p id={`${id}-error`} style={{ margin: 0, fontSize: '0.8125rem', color: '#dc2626' }}>
+        <p id={`${id}-error`} className="vha-state" data-tone="error">
           {error}
         </p>
       )}

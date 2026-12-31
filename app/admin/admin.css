@@ -1,0 +1,984 @@
+/*
+ * Platform console (/admin) design tokens + layout primitives.
+ *
+ * ## Scope: /admin ONLY
+ *
+ * Every token below is bound to the `.vhm-admin` wrapper the admin shell renders -
+ * NOT to `:root`, and NOT to `.vhm-console`. The owner and staff console keeps its
+ * own token set in app/console/console.css, and the customer storefront keeps the
+ * business's published theme. Restyling the admin area therefore cannot move a pixel
+ * on any other surface.
+ *
+ * The values MATCH the owner/staff console (same deep forest green, emerald, off-white
+ * page, navy ink, muted slate, 14-18px radii, soft shadows) because the platform now
+ * has one visual identity - while the admin area keeps its own denser, data-first
+ * layout, which is what its job needs.
+ *
+ * NO backtick characters in this file (see LESSONS).
+ */
+
+.vhm-admin {
+  /* Chrome */
+  --vha-primary: #0d2f21;
+  --vha-primary-soft: #143c2d;
+  --vha-on-primary: #ffffff;
+
+  /* Emerald action */
+  --vha-accent: #15803d;
+  --vha-accent-hover: #116832;
+  --vha-accent-soft: #e9f7ee;
+  --vha-on-accent: #ffffff;
+
+  /* Surfaces */
+  --vha-bg: #f4f7f9;
+  --vha-surface: #ffffff;
+  --vha-surface-tint: #fbfdfc;
+  --vha-muted: #f2f6f5;
+
+  /* Text */
+  --vha-text: #172b3a;
+  --vha-text-muted: #4d6473;
+  --vha-text-subtle: #667085;
+
+  /* Lines */
+  --vha-border: #e3eaee;
+  --vha-border-strong: #cfdae1;
+
+  /* State */
+  --vha-success: #15803d;
+  --vha-success-bg: #e9f7ee;
+  --vha-success-border: #a7d7bf;
+  --vha-warning: #7a5c07;
+  --vha-warning-bg: #fdf3d7;
+  --vha-warning-border: #e6cf8a;
+  --vha-danger: #b42318;
+  --vha-danger-bg: #fef3f2;
+  --vha-danger-border: #fda29b;
+
+  /* Radius + elevation */
+  --vha-radius-sm: 8px;
+  --vha-radius-md: 12px;
+  --vha-radius-lg: 16px;
+  --vha-radius-full: 999px;
+  --vha-shadow-sm: 0 1px 2px rgba(13, 47, 33, 0.05);
+  --vha-shadow-md: 0 4px 16px rgba(13, 47, 33, 0.07);
+  --vha-shadow-lg: 0 14px 34px rgba(13, 47, 33, 0.16);
+
+  /* Focus */
+  --vha-ring: 0 0 0 3px rgba(22, 163, 74, 0.45);
+
+  /* Layout */
+  --vha-gutter: 1rem;
+
+  background: var(--vha-bg);
+  color: var(--vha-text);
+  font-family: var(--font-console), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100svh;
+}
+
+.vhm-admin :where(h1, h2, h3) {
+  font-family: var(--font-console), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+.vhm-admin :where(a):focus-visible,
+.vhm-admin :where(button):focus-visible,
+.vhm-admin :where(input, select, textarea):focus-visible {
+  outline: none;
+  box-shadow: var(--vha-ring);
+}
+
+@media (min-width: 48rem) {
+  .vhm-admin {
+    --vha-gutter: 1.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .vhm-admin {
+    --vha-gutter: 2rem;
+  }
+}
+
+/* ── Top band ──────────────────────────────────────────────────────────── */
+
+.vha-topbar {
+  background: var(--vha-primary);
+  color: var(--vha-on-primary);
+  box-shadow: var(--vha-shadow-md);
+}
+
+.vha-topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 0.75rem var(--vha-gutter);
+}
+
+.vha-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--vha-on-primary);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.vha-brand-mark {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.vha-brand-text {
+  display: grid;
+  line-height: 1.05;
+}
+
+.vha-brand-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.vha-brand-tag {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--vha-gold);
+}
+
+.vha-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* The gold eyebrow in the dark band keeps its own token (it is a brand accent). */
+.vhm-admin {
+  --vha-gold: #e8c65a;
+}
+
+.vha-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  /* 44px: the admin console is used on a phone too (approve / suspend decisions). */
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border-radius: var(--vha-radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: var(--vha-on-primary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.vha-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ── Page heading block ────────────────────────────────────────────────── */
+
+.vha-page-head {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 1.125rem var(--vha-gutter) 1.5rem;
+  display: grid;
+  gap: 0.375rem;
+}
+
+.vha-eyebrow {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--vha-gold);
+}
+
+.vha-page-head h1 {
+  margin: 0;
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+.vha-page-head p {
+  margin: 0;
+  max-width: 42rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #cfdfe7;
+}
+
+.vha-page-head .vha-signed-in {
+  font-size: 0.75rem;
+  color: #9fb0bb;
+}
+
+/* ── Body ──────────────────────────────────────────────────────────────── */
+
+.vha-body {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 0 var(--vha-gutter) 3rem;
+  display: grid;
+  gap: 1.75rem;
+}
+
+.vha-section {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.vha-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.vha-section-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.vha-section-head .vha-count {
+  color: var(--vha-text-subtle);
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+
+.vha-section-eyebrow {
+  margin: 0 0 0.125rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--vha-accent);
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+
+.vha-card {
+  background: var(--vha-surface);
+  border: 1px solid var(--vha-border);
+  border-radius: var(--vha-radius-lg);
+  padding: 1.125rem;
+  box-shadow: var(--vha-shadow-sm);
+}
+
+@media (min-width: 48rem) {
+  .vha-card {
+    padding: 1.25rem;
+  }
+}
+
+.vha-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.vha-card-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.vha-card-meta {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--vha-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.vha-card-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+
+/* A business card is a grid item: the name, the slug, the date, the controls. */
+.vha-grid {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 48rem) {
+  .vha-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 75rem) {
+  .vha-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.vha-card-stack {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+@media (min-width: 64rem) {
+  .vha-card-stack {
+    gap: 0.75rem;
+  }
+}
+
+.vha-slug {
+  color: var(--vha-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.vha-created {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--vha-text-subtle);
+}
+
+/* ── Summary tiles ─────────────────────────────────────────────────────── */
+
+.vha-stats {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+
+.vha-stat {
+  background: var(--vha-surface);
+  border: 1px solid var(--vha-border);
+  border-radius: var(--vha-radius-lg);
+  padding: 0.9375rem 1rem;
+  box-shadow: var(--vha-shadow-sm);
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.vha-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--vha-text-subtle);
+}
+
+.vha-stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vha-stat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+/* ── Status pills + chips ──────────────────────────────────────────────── */
+
+.vha-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5625rem;
+  border-radius: var(--vha-radius-full);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vha-badge[data-status='active'] {
+  background: var(--vha-success-bg);
+  color: var(--vha-success);
+}
+.vha-badge[data-status='pending'] {
+  background: var(--vha-warning-bg);
+  color: var(--vha-warning);
+}
+.vha-badge[data-status='suspended'] {
+  background: var(--vha-danger-bg);
+  color: var(--vha-danger);
+}
+.vha-badge[data-status='paid'] {
+  background: var(--vha-success-bg);
+  color: var(--vha-success);
+}
+.vha-badge[data-status='failed'] {
+  background: var(--vha-danger-bg);
+  color: var(--vha-danger);
+}
+.vha-badge[data-status='other'] {
+  background: var(--vha-muted);
+  color: var(--vha-text-muted);
+}
+
+.vha-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+.vha-chips {
+  display: flex;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.vha-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1875rem 0.5rem;
+  border-radius: var(--vha-radius-full);
+  background: var(--vha-muted);
+  border: 1px solid var(--vha-border);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--vha-text-muted);
+  text-transform: capitalize;
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+
+.vha-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0 0.9375rem;
+  border-radius: var(--vha-radius-md);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.vha-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vha-btn-primary {
+  background: var(--vha-accent);
+  color: var(--vha-on-accent);
+}
+.vha-btn-primary:hover:not(:disabled) {
+  background: var(--vha-accent-hover);
+}
+
+.vha-btn-secondary {
+  background: var(--vha-surface);
+  color: var(--vha-text);
+  border-color: var(--vha-border-strong);
+}
+.vha-btn-secondary:hover:not(:disabled) {
+  background: var(--vha-muted);
+}
+
+.vha-btn-danger {
+  background: var(--vha-surface);
+  color: var(--vha-danger);
+  border-color: var(--vha-danger-border);
+}
+.vha-btn-danger:hover:not(:disabled) {
+  background: var(--vha-danger-bg);
+}
+
+.vha-btn-sm {
+  /* Small in text, not in hit area: 44px keeps the touch minimum on a phone. */
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* ── Confirm / decision panels ─────────────────────────────────────────── */
+
+.vha-panel {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--vha-radius-md);
+  border: 1px solid var(--vha-border);
+  background: var(--vha-surface-tint);
+  max-width: 24rem;
+}
+
+.vha-panel p {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--vha-text-muted);
+}
+
+.vha-panel-row {
+  display: flex;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.vha-field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--vha-text);
+}
+
+.vha-input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 0.625rem;
+  border-radius: var(--vha-radius-md);
+  border: 1px solid var(--vha-border-strong);
+  background: var(--vha-surface);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  color: var(--vha-text);
+}
+
+textarea.vha-input {
+  min-height: 6rem;
+  padding: 0.5rem 0.625rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.vha-hint {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--vha-text-subtle);
+}
+
+.vha-state {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.vha-state[data-tone='ok'] {
+  color: var(--vha-success);
+}
+.vha-state[data-tone='error'] {
+  color: var(--vha-danger);
+}
+
+/* ── Empty states ──────────────────────────────────────────────────────── */
+
+.vha-empty {
+  display: grid;
+  gap: 0.375rem;
+  padding: 1.125rem;
+  border-radius: var(--vha-radius-lg);
+  border: 1px dashed var(--vha-border-strong);
+  background: var(--vha-surface-tint);
+}
+
+.vha-empty strong {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.vha-empty p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--vha-text-muted);
+  line-height: 1.45;
+}
+
+/* ── Payout rows ───────────────────────────────────────────────────────── */
+
+.vha-payout {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--vha-radius-lg);
+  border: 1px solid var(--vha-border);
+  background: var(--vha-surface);
+  box-shadow: var(--vha-shadow-sm);
+}
+
+.vha-payout-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.vha-payout-name {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.vha-payout-date {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--vha-text-subtle);
+}
+
+.vha-payout-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vha-payout-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vha-payout-form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.vha-payout-reason {
+  width: 12rem;
+  min-height: 2.5rem;
+}
+
+.vha-payout-failure {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--vha-danger);
+}
+
+/* ── Standalone card pages (two-factor) ────────────────────────────────── */
+
+.vha-standalone {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--vha-bg);
+  color: var(--vha-text);
+  font-family: var(--font-console), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.vha-standalone-card {
+  width: 100%;
+  max-width: 26rem;
+  padding: 2rem;
+  border-radius: var(--vha-radius-lg);
+  border: 1px solid var(--vha-border);
+  background: var(--vha-surface);
+  box-shadow: var(--vha-shadow-md);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.vha-standalone-card h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.vha-standalone-card p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--vha-text-muted);
+  line-height: 1.5;
+}
+
+.vha-standalone-card .vha-back {
+  margin-top: 1rem;
+  font-size: 0.75rem;
+}
+
+.vha-standalone-card .vha-back a {
+  color: var(--vha-text-muted);
+  font-weight: 600;
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .vha-pill,
+  .vha-btn {
+    transition: none !important;
+  }
+}
+
+/* ── Dialog (delete a business) ────────────────────────────────────────── */
+
+.vha-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--vha-danger-border);
+  border-radius: var(--vha-radius-lg);
+  background: var(--vha-surface);
+  color: var(--vha-text);
+  width: calc(100vw - 2rem);
+  max-width: min(30rem, calc(100vw - 2rem));
+  box-shadow: 0 24px 64px rgba(13, 47, 33, 0.35);
+  font-family: var(--font-console), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.vha-dialog::backdrop {
+  background: rgba(9, 25, 18, 0.55);
+}
+
+.vha-dialog-body {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1.25rem;
+}
+
+.vha-dialog-eyebrow {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--vha-danger);
+}
+
+.vha-dialog-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.vha-dialog-text {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--vha-text-muted);
+}
+
+.vha-dialog-note {
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--vha-radius-sm);
+  border: 1px solid var(--vha-border);
+  background: var(--vha-surface-tint);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--vha-text-muted);
+}
+
+.vha-dialog-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.vha-input[aria-invalid='true'] {
+  border-color: var(--vha-danger-border);
+}
+
+/* ── Code + invite-link blocks (provisioning result) ──────────────────── */
+
+.vha-code {
+  display: block;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--vha-radius-sm);
+  border: 1px solid var(--vha-border);
+  background: var(--vha-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  color: var(--vha-text);
+}
+
+.vha-link-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.vha-form {
+  display: grid;
+  gap: 0.625rem;
+  max-width: 32rem;
+}
+
+.vha-form-row {
+  display: grid;
+  gap: 0.625rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+.vha-success {
+  padding: 0.875rem 1rem;
+  border-radius: var(--vha-radius-lg);
+  border: 1px solid var(--vha-success-border);
+  background: var(--vha-success-bg);
+  color: var(--vha-success);
+  font-size: 0.8125rem;
+}
+
+.vha-success strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+
+.vha-danger-note {
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--vha-radius-sm);
+  border: 1px solid var(--vha-danger-border);
+  background: var(--vha-danger-bg);
+  font-size: 0.75rem;
+  color: var(--vha-danger);
+}
+
+/* ── Provisioning form pieces ──────────────────────────────────────────── */
+
+.vha-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5rem 0 0.75rem;
+  background: var(--vha-muted);
+  border: 1px solid var(--vha-border-strong);
+  border-right: none;
+  border-radius: var(--vha-radius-md) 0 0 var(--vha-radius-md);
+  font-size: 0.8125rem;
+  color: var(--vha-text-muted);
+  white-space: nowrap;
+}
+
+/* The input that sits to the right of a fixed prefix, sharing its border. */
+.vha-input-joined {
+  border-radius: 0 var(--vha-radius-md) var(--vha-radius-md) 0;
+}
+
+.vha-invite {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--vha-radius-md);
+  border: 1px solid var(--vha-success-border);
+  background: var(--vha-surface);
+}
+
+.vha-invite-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--vha-success);
+}
+
+.vha-invite-text {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--vha-text-muted);
+  line-height: 1.45;
+}
+
+/* ── MFA forms (standalone admin pages) ────────────────────────────────── */
+
+.vha-mfa {
+  display: grid;
+  gap: 1rem;
+}
+
+.vha-mfa p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--vha-text-muted);
+  line-height: 1.5;
+}
+
+.vha-code-input {
+  max-width: 10rem;
+  font-size: 1.25rem;
+  letter-spacing: 0.25em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vha-error-box {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--vha-radius-sm);
+  border: 1px solid var(--vha-danger-border);
+  background: var(--vha-danger-bg);
+  color: var(--vha-danger);
+  font-size: 0.875rem;
+}
+
+.vha-qr {
+  width: 180px;
+  height: 180px;
+  border: 1px solid var(--vha-border);
+  border-radius: var(--vha-radius-sm);
+  background: #ffffff;
+}
+
+/*
+ * A destructive confirm: solid danger fill while armed, and a readable "not armed yet"
+ * state when disabled.
+ *
+ * The old disabled state was white text on #e5c4c0 - measured 1.62:1, which is a button
+ * label nobody can read. Disabled controls are exempt from the contrast rule, but a
+ * confirm button whose label disappears before it is armed is a bad trade. The disabled
+ * state now uses the danger tint with danger text (6.05:1) and no opacity: it reads as
+ * "safe to look at, not yet armed" and still says DELETE PERMANENTLY.
+ */
+.vha-confirm-delete {
+  background: var(--vha-danger);
+  color: #ffffff;
+}
+
+.vha-confirm-delete:disabled {
+  background: var(--vha-danger-bg);
+  color: var(--vha-danger);
+  border: 1px solid var(--vha-danger-border);
+  opacity: 1;
+}

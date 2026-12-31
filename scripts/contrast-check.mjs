@@ -112,6 +112,44 @@ const pairs = [
   { name: 'staff input placeholder-ish subtle on white', fg: hexToRgb('#667085'), bg: hexToRgb(WHITE) },
   // Reject / cancel label on the danger-tinted form.
   { name: 'staff danger label on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
+
+  // ── Platform admin (/admin) ─────────────────────────────────────────────
+  // The dark band: white text and the gold eyebrow over the green.
+  { name: 'admin eyebrow gold on green band', fg: hexToRgb('#e8c65a'), bg: hexToRgb('#0d2f21') },
+  { name: 'admin subtitle #cfdfe7 on green band', fg: hexToRgb('#cfdfe7'), bg: hexToRgb('#0d2f21') },
+  { name: 'admin signed-in #9fb0bb on green band', fg: hexToRgb('#9fb0bb'), bg: hexToRgb('#0d2f21') },
+  // Pills on the band (white text on transparent-over-green + a hover tint).
+  { name: 'admin pill white on green band', fg: hexToRgb(WHITE), bg: hexToRgb('#0d2f21') },
+  // Page text on the off-white admin page.
+  { name: 'admin body text on page bg', fg: hexToRgb('#172b3a'), bg: hexToRgb('#f4f7f9') },
+  { name: 'admin muted text on page bg', fg: hexToRgb('#4d6473'), bg: hexToRgb('#f4f7f9') },
+  { name: 'admin subtle text on page bg', fg: hexToRgb('#667085'), bg: hexToRgb('#f4f7f9') },
+  // Cards + chips.
+  { name: 'admin text on white card', fg: hexToRgb('#172b3a'), bg: hexToRgb(WHITE) },
+  { name: 'admin subtle text on white card', fg: hexToRgb('#667085'), bg: hexToRgb(WHITE) },
+  { name: 'admin chip text #4d6473 on muted chip', fg: hexToRgb('#4d6473'), bg: hexToRgb('#f2f6f5') },
+  { name: 'admin eyebrow emerald on page bg', fg: hexToRgb('#15803d'), bg: hexToRgb('#f4f7f9') },
+  // Status pills (word + colour, so text must clear AA).
+  { name: 'admin active pill on success bg', fg: hexToRgb('#15803d'), bg: hexToRgb('#e9f7ee') },
+  { name: 'admin pending pill on warning bg', fg: hexToRgb('#7a5c07'), bg: hexToRgb('#fdf3d7') },
+  { name: 'admin suspended pill on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
+  { name: 'admin paid pill on success bg', fg: hexToRgb('#15803d'), bg: hexToRgb('#e9f7ee') },
+  { name: 'admin failed pill on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
+  // Buttons.
+  { name: 'admin primary button white on emerald', fg: hexToRgb(WHITE), bg: hexToRgb('#15803d') },
+  { name: 'admin primary hover white on deep emerald', fg: hexToRgb(WHITE), bg: hexToRgb('#116832') },
+  { name: 'admin danger button on white card', fg: hexToRgb('#b42318'), bg: hexToRgb(WHITE) },
+  { name: 'admin danger button on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
+  // Dialog.
+  { name: 'admin dialog body text on white', fg: hexToRgb('#172b3a'), bg: hexToRgb(WHITE) },
+  { name: 'admin dialog muted text on white', fg: hexToRgb('#4d6473'), bg: hexToRgb(WHITE) },
+  { name: 'admin dialog eyebrow danger on white', fg: hexToRgb('#b42318'), bg: hexToRgb(WHITE) },
+  // Disabled confirm: the old white-on-#e5c4c0 was 1.62:1 (unreadable). Now danger
+  // text on the danger tint, which clears AA like the rest of the surface.
+  { name: 'admin disabled confirm danger text on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
+  // Provision form bits.
+  { name: 'admin prefix text on muted', fg: hexToRgb('#4d6473'), bg: hexToRgb('#f2f6f5') },
+  { name: 'admin invite title emerald on white', fg: hexToRgb('#15803d'), bg: hexToRgb(WHITE) },
 ];
 
 let failures = 0;

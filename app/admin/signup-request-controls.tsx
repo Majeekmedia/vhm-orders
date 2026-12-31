@@ -18,7 +18,6 @@
 
 import { useActionState, useState } from 'react';
 import { suggestSlug } from '@/lib/slug';
-import { ADMIN_UI, adminInput } from './admin-ui';
 import { approveSignupAction, rejectSignupAction } from './actions';
 import { initialAdminState } from './state';
 
@@ -48,12 +47,9 @@ export function SignupRequestControls({
     return (
       <div style={{ display: 'grid', gap: '0.5rem' }}>
         <p
+          className="vha-state"
           role="status"
-          style={{
-            margin: 0,
-            fontSize: '0.75rem',
-            color: approveState.status === 'ok' ? '#166534' : '#991b1b',
-          }}
+          data-tone={approveState.status === 'ok' ? 'ok' : 'error'}
         >
           {approveState.status === 'ok' ? approveState.message : rejectState.message}
         </p>
@@ -64,69 +60,38 @@ export function SignupRequestControls({
 
   if (open === 'approve') {
     return (
-      <form
-        action={approveAction}
-        style={{
-          display: 'grid',
-          gap: '0.5rem',
-          padding: '0.75rem',
-          border: `1px solid ${ADMIN_UI.border}`,
-          borderRadius: 10,
-          background: ADMIN_UI.surfaceTint,
-          maxWidth: '24rem',
-        }}
-      >
+      <form action={approveAction} className="vha-panel">
         <input type="hidden" name="requestId" value={requestId} />
-        <label htmlFor={`slug-${requestId}`} style={{ fontSize: '0.75rem', fontWeight: 700, color: ADMIN_UI.ink }}>
+        <label htmlFor={`slug-${requestId}`} className="vha-field">
           Web address for {businessName}
+          <input
+            id={`slug-${requestId}`}
+            name="slug"
+            value={slug}
+            onChange={(event) => setSlug(event.target.value)}
+            required
+            className="vha-input"
+          />
         </label>
-        <input
-          id={`slug-${requestId}`}
-          name="slug"
-          value={slug}
-          onChange={(event) => setSlug(event.target.value)}
-          required
-          style={{ ...adminInput }}
-        />
-        <p style={{ margin: 0, fontSize: '0.6875rem', color: ADMIN_UI.inkSoft }}>
-          Customers will visit order.vhm.ng/{slug || '...'}
-        </p>
-        <div style={{ display: 'flex', gap: '0.375rem' }}>
+        <p className="vha-hint">Customers will visit order.vhm.ng/{slug || '...'}</p>
+        <div className="vha-panel-row">
           <button
             type="submit"
             disabled={approving || !canApprove}
-            style={{
-              padding: '0.4375rem 0.75rem',
-              background: approving || !canApprove ? '#94a3b8' : ADMIN_UI.emerald,
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              cursor: approving ? 'not-allowed' : 'pointer',
-            }}
+            className="vha-btn vha-btn-primary vha-btn-sm"
           >
             {approving ? '...' : 'Approve and provision'}
           </button>
           <button
             type="button"
             onClick={() => setOpen('none')}
-            style={{
-              padding: '0.4375rem 0.75rem',
-              background: '#fff',
-              border: `1px solid ${ADMIN_UI.border}`,
-              borderRadius: 8,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              color: ADMIN_UI.inkMuted,
-              cursor: 'pointer',
-            }}
+            className="vha-btn vha-btn-secondary vha-btn-sm"
           >
             Back
           </button>
         </div>
         {approveState.message !== null && (
-          <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: ADMIN_UI.danger }}>
+          <p className="vha-state" role="alert" data-tone="error">
             {approveState.message}
           </p>
         )}
@@ -136,69 +101,40 @@ export function SignupRequestControls({
 
   if (open === 'reject') {
     return (
-      <form
-        action={rejectAction}
-        style={{
-          display: 'grid',
-          gap: '0.5rem',
-          padding: '0.75rem',
-          border: `1px solid ${ADMIN_UI.border}`,
-          borderRadius: 10,
-          background: ADMIN_UI.surfaceTint,
-          maxWidth: '24rem',
-        }}
-      >
+      <form action={rejectAction} className="vha-panel">
         <input type="hidden" name="requestId" value={requestId} />
-        <label htmlFor={`reason-${requestId}`} style={{ fontSize: '0.75rem', fontWeight: 700, color: ADMIN_UI.ink }}>
+        <label htmlFor={`reason-${requestId}`} className="vha-field">
           Reason for rejecting {businessName}
+          <textarea
+            id={`reason-${requestId}`}
+            name="reason"
+            rows={2}
+            required
+            maxLength={500}
+            className="vha-input"
+          />
         </label>
-        <textarea
-          id={`reason-${requestId}`}
-          name="reason"
-          rows={2}
-          required
-          maxLength={500}
-          style={{ ...adminInput }}
-        />
-        <p style={{ margin: 0, fontSize: '0.6875rem', color: ADMIN_UI.inkSoft }}>
+        <p className="vha-hint">
           This reason is included in the notice sent to the applicant.
         </p>
-        <div style={{ display: 'flex', gap: '0.375rem' }}>
+        <div className="vha-panel-row">
           <button
             type="submit"
             disabled={rejecting}
-            style={{
-              padding: '0.4375rem 0.75rem',
-              background: ADMIN_UI.danger,
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              cursor: rejecting ? 'not-allowed' : 'pointer',
-            }}
+            className="vha-btn vha-btn-danger vha-btn-sm"
           >
             {rejecting ? '...' : 'Reject request'}
           </button>
           <button
             type="button"
             onClick={() => setOpen('none')}
-            style={{
-              padding: '0.4375rem 0.75rem',
-              background: '#fff',
-              border: `1px solid ${ADMIN_UI.border}`,
-              borderRadius: 8,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              color: ADMIN_UI.inkMuted,
-              cursor: 'pointer',
-            }}
+            className="vha-btn vha-btn-secondary vha-btn-sm"
           >
             Back
           </button>
         </div>
         {rejectState.message !== null && (
-          <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: ADMIN_UI.danger }}>
+          <p className="vha-state" role="alert" data-tone="error">
             {rejectState.message}
           </p>
         )}
@@ -207,37 +143,19 @@ export function SignupRequestControls({
   }
 
   return (
-    <div style={{ display: 'flex', gap: '0.375rem' }}>
+    <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>
       <button
         type="button"
         onClick={() => setOpen('approve')}
         disabled={!canApprove}
-        style={{
-          padding: '0.25rem 0.5rem',
-          background: '#fff',
-          color: ADMIN_UI.emeraldDeep,
-          border: '1px solid #86efac',
-          borderRadius: 5,
-          fontSize: '0.75rem',
-          fontWeight: 600,
-          cursor: canApprove ? 'pointer' : 'not-allowed',
-        }}
+        className="vha-btn vha-btn-primary vha-btn-sm"
       >
         Approve
       </button>
       <button
         type="button"
         onClick={() => setOpen('reject')}
-        style={{
-          padding: '0.25rem 0.5rem',
-          background: '#fff',
-          color: ADMIN_UI.danger,
-          border: '1px solid #fca5a5',
-          borderRadius: 5,
-          fontSize: '0.75rem',
-          fontWeight: 600,
-          cursor: 'pointer',
-        }}
+        className="vha-btn vha-btn-danger vha-btn-sm"
       >
         Reject
       </button>
@@ -266,48 +184,16 @@ function AdminInviteLink({ link }: { link: string }) {
   }
 
   return (
-    <div
-      style={{
-        display: 'grid',
-        gap: '0.375rem',
-        padding: '0.5rem',
-        border: '1px solid #86efac',
-        borderRadius: 6,
-        background: '#f0fdf4',
-        maxWidth: '24rem',
-      }}
-    >
-      <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: ADMIN_UI.emeraldDeep }}>
-        Owner invitation link
-      </span>
-      <code
-        style={{
-          padding: '0.375rem',
-          background: '#fff',
-          border: '1px solid #cbd5e1',
-          borderRadius: 5,
-          fontSize: '0.6875rem',
-          wordBreak: 'break-all',
-          color: '#0f172a',
-        }}
-      >
+    <div className="vha-success" style={{ display: 'grid', gap: '0.375rem', maxWidth: '24rem' }}>
+      <strong>Owner invitation link</strong>
+      <code className="vha-code" style={{ background: '#ffffff' }}>
         {link}
       </code>
       <button
         type="button"
         onClick={() => void copy()}
-        style={{
-          justifySelf: 'start',
-          padding: '0.25rem 0.5rem',
-          border: '1px solid #16a34a',
-          borderRadius: 5,
-          background: copied ? '#16a34a' : '#fff',
-          color: copied ? '#fff' : '#166534',
-          fontSize: '0.6875rem',
-          fontWeight: 600,
-          cursor: 'pointer',
-          fontFamily: 'inherit',
-        }}
+        className="vha-btn vha-btn-secondary vha-btn-sm"
+        style={{ justifySelf: 'start' }}
       >
         {copied ? 'Copied' : 'Copy link'}
       </button>

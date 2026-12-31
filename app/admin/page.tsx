@@ -29,14 +29,6 @@ import { BusinessStatusControl } from './business-status';
 import { DeleteBusinessControl } from './delete-business';
 import { SignupRequestControls } from './signup-request-controls';
 import { AdminShell, ADMIN_HEADER_LINK, ADMIN_PRIMARY_LINK } from './admin-shell';
-import {
-  ADMIN_UI,
-  adminCard,
-  adminHeading,
-  adminEyebrow,
-  badgeStyle,
-  statusTone,
-} from './admin-ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -134,19 +126,15 @@ export default async function PlatformConsolePage() {
       title="Platform Console"
       subtitle="Review signup requests, provision businesses and keep every customer site in shape."
       email={user.email ?? 'unknown'}
+      current="/admin"
       actions={
-        <>
-          <Link href="/admin/mfa/enrol" style={ADMIN_HEADER_LINK}>
-            {mfaApplies(assurance) ? 'Two-factor: on' : 'Turn on two-factor'}
-          </Link>
-          <Link href="/admin/payouts" style={ADMIN_HEADER_LINK}>
-            Payouts
-          </Link>
-        </>
+        <Link href="/admin/mfa/enrol" className={ADMIN_HEADER_LINK}>
+          {mfaApplies(assurance) ? 'Two-factor: on' : 'Turn on two-factor'}
+        </Link>
       }
     >
-      {/* -- Summary cards ------------------------------------------------ */}
-      <section aria-label="Summary" style={{ display: 'grid', gap: '0.875rem', gridTemplateColumns: 'repeat(auto-fit, minmax(9.5rem, 1fr))' }}>
+      {/* -- Summary tiles ------------------------------------------------- */}
+      <section aria-label="Summary" className="vha-stats">
         <StatCard label="Businesses" value={businesses.length} tone="ink" />
         <StatCard label="Active" value={activeCount} tone="emerald" />
         <StatCard label="Pending" value={pendingCount} tone="gold" />
@@ -155,13 +143,12 @@ export default async function PlatformConsolePage() {
       </section>
 
       {/* -- Signup requests ---------------------------------------------- */}
-      <section aria-labelledby="signup-requests-heading" style={{ display: 'grid', gap: '0.875rem' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'grid', gap: '0.25rem' }}>
-            <p style={adminEyebrow}>Waiting for a decision</p>
-            <h2 id="signup-requests-heading" style={adminHeading}>
-              Signup requests{' '}
-              <span style={{ color: ADMIN_UI.inkSoft, fontWeight: 400 }}>({signupRequests.length})</span>
+      <section aria-labelledby="signup-requests-heading" className="vha-section">
+        <div className="vha-section-head">
+          <div>
+            <p className="vha-section-eyebrow">Waiting for a decision</p>
+            <h2 id="signup-requests-heading">
+              Signup requests <span className="vha-count">({signupRequests.length})</span>
             </h2>
           </div>
         </div>
@@ -172,26 +159,23 @@ export default async function PlatformConsolePage() {
             body="When a business asks to join through order.vhm.ng/signup, the request lands here for review."
           />
         ) : (
-          <div style={{ display: 'grid', gap: '0.875rem' }}>
+          <div className="vha-card-stack">
             {signupRequests.map((request) => (
-              <article key={request.id} style={adminCard}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+              <article key={request.id} className="vha-card">
+                <div className="vha-card-head">
                   <div style={{ display: 'grid', gap: '0.25rem', minWidth: 0 }}>
-                    <h3 style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 700, color: ADMIN_UI.ink }}>
-                      {request.business_name}
-                    </h3>
-                    <p style={{ margin: 0, fontSize: '0.8125rem', color: ADMIN_UI.inkMuted }}>
-                      {request.contact_name} - {request.email}
+                    <h3 className="vha-card-title">{request.business_name}</h3>
+                    <p className="vha-card-meta">
+                      {request.contact_name} · {request.email} · {request.phone}
                     </p>
-                    <p style={{ margin: 0, fontSize: '0.8125rem', color: ADMIN_UI.inkMuted }}>{request.phone}</p>
                   </div>
-                  <span style={badgeStyle('pending')}>
-                    <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: ADMIN_UI.gold }} />
+                  <span className="vha-badge" data-status="pending">
+                    <span aria-hidden="true" className="vha-badge-dot" />
                     Pending review
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
+                <div className="vha-chips" style={{ marginTop: '0.75rem' }}>
                   <Chips
                     items={
                       request.venue_types !== null && request.venue_types.length > 0
@@ -200,11 +184,11 @@ export default async function PlatformConsolePage() {
                     }
                   />
                   {request.venue_count !== null && (
-                    <span style={chipStyle}>
+                    <span className="vha-chip">
                       {request.venue_count} venue{request.venue_count === 1 ? '' : 's'}
                     </span>
                   )}
-                  <span style={chipStyle}>Received {shortDate(request.created_at)}</span>
+                  <span className="vha-chip">Received {shortDate(request.created_at)}</span>
                 </div>
 
                 <div style={{ marginTop: '0.9375rem' }}>
@@ -221,16 +205,15 @@ export default async function PlatformConsolePage() {
       </section>
 
       {/* -- Businesses ---------------------------------------------------- */}
-      <section aria-labelledby="businesses-heading" style={{ display: 'grid', gap: '0.875rem' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'grid', gap: '0.25rem' }}>
-            <p style={adminEyebrow}>Customer sites</p>
-            <h2 id="businesses-heading" style={adminHeading}>
-              Businesses{' '}
-              <span style={{ color: ADMIN_UI.inkSoft, fontWeight: 400 }}>({businesses.length})</span>
+      <section aria-labelledby="businesses-heading" className="vha-section">
+        <div className="vha-section-head">
+          <div>
+            <p className="vha-section-eyebrow">Customer sites</p>
+            <h2 id="businesses-heading">
+              Businesses <span className="vha-count">({businesses.length})</span>
             </h2>
           </div>
-          <Link href="/admin/businesses/new" style={ADMIN_PRIMARY_LINK}>
+          <Link href="/admin/businesses/new" className={ADMIN_PRIMARY_LINK}>
             New business
           </Link>
         </div>
@@ -241,48 +224,38 @@ export default async function PlatformConsolePage() {
             body="Use New business to set up the first one - it creates the roles, the owner and the customer site."
           />
         ) : (
-          <div style={{ display: 'grid', gap: '0.875rem', gridTemplateColumns: 'repeat(auto-fill, minmax(17rem, 1fr))' }}>
-            {businesses.map((business) => {
-              const tone = statusTone(business.status);
-              return (
-                <article key={business.id} style={{ ...adminCard, display: 'grid', gap: '0.625rem', alignContent: 'start' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                    <h3 style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 700, color: ADMIN_UI.ink }}>
-                      {business.name}
-                    </h3>
-                    <span style={badgeStyle(business.status)}>
-                      <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: tone.dot }} />
-                      {tone.label}
-                    </span>
-                  </div>
+          <div className="vha-grid">
+            {businesses.map((business) => (
+              <article key={business.id} className="vha-card" style={{ display: 'grid', gap: '0.625rem', alignContent: 'start' }}>
+                <div className="vha-card-head">
+                  <h3 className="vha-card-title">{business.name}</h3>
+                  <span className="vha-badge" data-status={business.status}>
+                    <span aria-hidden="true" className="vha-badge-dot" />
+                    {STATUS_LABEL[business.status] ?? business.status}
+                  </span>
+                </div>
 
-                  <Link
-                    href={`/${business.slug}`}
-                    style={{ color: ADMIN_UI.emeraldDeep, fontSize: '0.8125rem', fontWeight: 600, textDecoration: 'underline', wordBreak: 'break-all' }}
-                  >
-                    /{business.slug}
-                  </Link>
+                <Link href={`/${business.slug}`} className="vha-slug">
+                  /{business.slug}
+                </Link>
 
-                  <p style={{ margin: 0, fontSize: '0.75rem', color: ADMIN_UI.inkSoft }}>
-                    Created {shortDate(business.created_at)}
-                  </p>
+                <p className="vha-created">Created {shortDate(business.created_at)}</p>
 
-                  <div style={{ marginTop: '0.125rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                    <BusinessStatusControl
-                      businessId={business.id}
-                      businessName={business.name}
-                      status={business.status}
-                    />
-                    <DeleteBusinessControl
-                      businessId={business.id}
-                      businessName={business.name}
-                      slug={business.slug}
-                      status={business.status}
-                    />
-                  </div>
-                </article>
-              );
-            })}
+                <div className="vha-card-foot">
+                  <BusinessStatusControl
+                    businessId={business.id}
+                    businessName={business.name}
+                    status={business.status}
+                  />
+                  <DeleteBusinessControl
+                    businessId={business.id}
+                    businessName={business.name}
+                    slug={business.slug}
+                    status={business.status}
+                  />
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>
@@ -290,7 +263,14 @@ export default async function PlatformConsolePage() {
   );
 }
 
-/** One summary number card. */
+/** The readable label for a business status, so colour never carries it alone. */
+const STATUS_LABEL: Readonly<Record<string, string>> = {
+  active: 'Active',
+  pending: 'Pending',
+  suspended: 'Suspended',
+};
+
+/** One summary number tile. */
 function StatCard({
   label,
   value,
@@ -302,52 +282,39 @@ function StatCard({
 }) {
   const colour =
     tone === 'emerald'
-      ? ADMIN_UI.emeraldDeep
+      ? 'var(--vha-success)'
       : tone === 'gold'
-        ? ADMIN_UI.goldTyped
+        ? 'var(--vha-warning)'
         : tone === 'danger'
-          ? ADMIN_UI.danger
-          : ADMIN_UI.ink;
+          ? 'var(--vha-danger)'
+          : 'var(--vha-text)';
   const dot =
     tone === 'emerald'
-      ? ADMIN_UI.emerald
+      ? 'var(--vha-success)'
       : tone === 'gold'
-        ? ADMIN_UI.gold
+        ? 'var(--vha-warning)'
         : tone === 'danger'
-          ? ADMIN_UI.danger
-          : ADMIN_UI.inkSoft;
+          ? 'var(--vha-danger)'
+          : 'var(--vha-text-subtle)';
 
   return (
-    <div style={{ ...adminCard, padding: '0.9375rem 1rem', display: 'grid', gap: '0.25rem' }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: ADMIN_UI.inkSoft }}>
-        <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: dot }} />
+    <div className="vha-stat">
+      <span className="vha-stat-label">
+        <span aria-hidden="true" className="vha-stat-dot" style={{ background: dot }} />
         {label}
       </span>
-      <span style={{ fontFamily: ADMIN_UI.serif, fontSize: '1.75rem', fontWeight: 700, color: colour, lineHeight: 1 }}>
+      <span className="vha-stat-value" style={{ color: colour }}>
         {value}
       </span>
     </div>
   );
 }
 
-const chipStyle: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  padding: '0.1875rem 0.5rem',
-  borderRadius: 999,
-  background: ADMIN_UI.cream,
-  border: `1px solid ${ADMIN_UI.border}`,
-  fontSize: '0.6875rem',
-  fontWeight: 600,
-  color: ADMIN_UI.inkMuted,
-  textTransform: 'capitalize',
-};
-
 function Chips({ items }: { items: readonly string[] }) {
   return (
     <>
       {items.map((item) => (
-        <span key={item} style={chipStyle}>
+        <span key={item} className="vha-chip">
           {item}
         </span>
       ))}
@@ -357,19 +324,9 @@ function Chips({ items }: { items: readonly string[] }) {
 
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div
-      style={{
-        ...adminCard,
-        display: 'grid',
-        gap: '0.375rem',
-        justifyItems: 'start',
-        background: ADMIN_UI.surfaceTint,
-        borderStyle: 'dashed',
-        boxShadow: 'none',
-      }}
-    >
-      <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: ADMIN_UI.ink }}>{title}</p>
-      <p style={{ margin: 0, fontSize: '0.8125rem', color: ADMIN_UI.inkMuted }}>{body}</p>
+    <div className="vha-empty">
+      <strong>{title}</strong>
+      <p>{body}</p>
     </div>
   );
 }

@@ -581,6 +581,29 @@ amateur.
 at build, no runtime request — NFR-001 is a 1.5 s TTFB on Fast 3G). `display: swap`. Do not use
 `@import` in a stylesheet in production.
 
+### Platform admin console redesign (2026-12-31, `/admin`)
+
+The platform admin console now wears the same visual identity as the owner and staff
+console — deep forest green band, emerald action, off-white page, navy ink — so the
+platform reads as one product. **Scoped to `.vhm-admin`** via a new `app/admin/admin.css`
+(not `:root`, not `.vhm-console`), so the owner/staff console and the customer storefront
+are untouched (verified: zero `vha-*` classes on either surface).
+
+- **A new persistent admin nav** in the shell — Console · Payouts · New business, marked
+  with `aria-current`. Previously Payouts/New business were reachable only from buttons
+  inside the dashboard body, and each page had to remember a "Back to console" pill.
+- **Admin keeps its own density**: smaller cards, tighter type, data-first.
+- **`admin-ui.ts` deleted.** All 168 inline style objects became `.vha-*` classes (32 inline
+  styles remain for one-off layout). Hardcoded hex colours fell to 2.
+- **44px touch minimum** on every `.vha-btn` / `.vha-pill` (5 header pills measured 36px in
+  the first pass and were raised).
+- **One colour fix on the way**: the disabled delete-confirm button was white text on
+  `#e5c4c0` — measured **1.62:1**, a label nobody can read. Now danger text on the danger
+  tint (6.05:1) with no opacity.
+
+Record: `.aidev/evidence/M5.5-admin-console-redesign-verification.md`. **Customer
+dashboard still untouched.**
+
 ### Staff console redesign (2026-12-31, order board / take an order / tasks)
 
 The screens a **shift worker** opens were restyled on top of the owner token set, with a
