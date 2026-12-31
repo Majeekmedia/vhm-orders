@@ -176,23 +176,25 @@ export default async function TasksPage() {
   }));
 
   return (
-    <main
-      style={{ display: 'grid', gap: 'var(--space-4)' }}
-    >
-      <nav style={{ marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', gap: '1rem' }}>
+    <main style={{ display: 'grid', gap: 'var(--space-4)' }}>
+      <nav style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.875rem' }}>
         <ConsoleBackLink actor={actor} current="/console/tasks" />
-        {canOpenConsolePage(context.actor, '/console/checklists') && (
-          <Link href="/console/checklists" style={{ color: 'var(--color-accent)' }}>
-            Manage checklists
-          </Link>
-        )}
       </nav>
 
-      <header style={{ marginBottom: '1.75rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Tasks</h1>
-        <p style={{ margin: '0.375rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-          Today&apos;s checklists and any one-off tasks assigned to you ({today}).
-        </p>
+      <header className="vhs-head">
+        <div style={{ minWidth: 0 }}>
+          <h1>Tasks</h1>
+          <p>
+            Today&apos;s checklists and any one-off tasks assigned to you ({today}).
+          </p>
+        </div>
+        {canOpenConsolePage(context.actor, '/console/checklists') && (
+          <div className="vhs-head-actions">
+            <Link href="/console/checklists" className="vhs-btn vhs-btn-secondary">
+              Manage checklists
+            </Link>
+          </div>
+        )}
       </header>
 
       <TasksManager

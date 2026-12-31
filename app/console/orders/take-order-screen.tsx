@@ -206,36 +206,19 @@ export function TakeOrder({
 
   if (state.status === 'ok') {
     return (
-      <div style={{ display: 'grid', gap: '1rem', maxWidth: '32rem' }}>
-        <div
-          role="status"
-          style={{
-            padding: '1.25rem',
-            background: 'var(--color-success-bg)',
-            border: '1px solid var(--color-success-border)',
-            borderRadius: 10,
-          }}
-        >
-          <p style={{ margin: 0, fontWeight: 600, color: 'var(--color-success)' }}>{state.message}</p>
-          <p
-            style={{
-              margin: '0.5rem 0 0',
-              fontSize: '1.5rem',
-              fontFamily: 'ui-monospace, monospace',
-              color: '#14532d',
-            }}
-          >
-            {state.reference}
-          </p>
+      <div className="vhs-take">
+        <div className="vhs-take-success" role="status">
+          <p>{state.message}</p>
+          <p className="vhs-take-ref">{state.reference}</p>
           {state.totalFormatted !== null && (
-            <p style={{ margin: '0.25rem 0 0', color: 'var(--color-success)' }}>Total {state.totalFormatted}</p>
+            <p>Total {state.totalFormatted}</p>
           )}
         </div>
-        <button type="button" onClick={clearOrder} style={primaryButton}>
+        <button type="button" onClick={clearOrder} className="vhs-btn vhs-btn-primary">
           Take another order
         </button>
         {/* A full reload shows the board, which now includes the order just taken. */}
-        <a href="/console/orders" style={secondaryLink}>
+        <a href="/console/orders" className="vhs-btn vhs-btn-secondary">
           Back to the board
         </a>
       </div>
@@ -243,20 +226,10 @@ export function TakeOrder({
   }
 
   return (
-    <div style={{ display: 'grid', gap: '1.25rem' }}>
+    <div className="vhs-take">
       {state.status === 'error' && state.errors.length > 0 && (
-        <div
-          role="alert"
-          style={{
-            padding: '0.75rem 1rem',
-            background: 'var(--color-danger-bg)',
-            border: '1px solid var(--color-danger-border)',
-            borderRadius: 8,
-            fontSize: '0.875rem',
-            color: 'var(--color-danger)',
-          }}
-        >
-          <ul style={{ margin: 0, paddingLeft: '1.125rem' }}>
+        <div className="vhs-take-errors" role="alert">
+          <ul>
             {state.errors.map((error) => (
               <li key={error}>{error}</li>
             ))}
@@ -266,7 +239,7 @@ export function TakeOrder({
 
       {/* Table first: the order cannot be filed against the wrong one. */}
       <div style={{ display: 'grid', gap: '0.375rem', minWidth: 0 }}>
-        <label htmlFor="servicePointId" style={labelStyle}>
+        <label htmlFor="servicePointId" className="vhs-field">
           Table
         </label>
         <select
@@ -275,7 +248,8 @@ export function TakeOrder({
           form="take-order-form"
           value={servicePointId}
           onChange={(event) => setServicePointId(event.target.value)}
-          style={{ ...inputStyle, width: '100%', maxWidth: '22rem', minWidth: 0 }}
+          className="vhs-input"
+          style={{ maxWidth: '22rem', minWidth: 0 }}
         >
           {points.map((point) => (
             <option key={point.id} value={point.id}>
@@ -287,31 +261,16 @@ export function TakeOrder({
         </select>
       </div>
 
-      <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <div>
         {categories.map((category) => (
-          <section key={category.id} style={{ marginLeft: (category.depth ?? 0) > 0 ? '1.25rem' : 0 }}>
-            <h3
-              style={{
-                margin: '0 0 0.5rem',
-                fontSize: (category.depth ?? 0) > 0 ? '0.8125rem' : '0.9375rem',
-                fontWeight: (category.depth ?? 0) > 0 ? 600 : 700,
-                color: (category.depth ?? 0) > 0 ? 'var(--color-text-subtle)' : 'var(--color-text)',
-                letterSpacing: (category.depth ?? 0) > 0 ? '0.1em' : undefined,
-                textTransform: (category.depth ?? 0) > 0 ? 'uppercase' : undefined,
-              }}
-            >
-              {category.name}
-            </h3>
-            <ul
-              style={{
-                margin: 0,
-                padding: 0,
-                listStyle: 'none',
-                display: 'grid',
-                gap: '0.375rem',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(15rem, 1fr))',
-              }}
-            >
+          <section
+            key={category.id}
+            className="vhs-cat"
+            data-depth={(category.depth ?? 0) > 0 ? 'child' : 'top'}
+            style={{ marginLeft: (category.depth ?? 0) > 0 ? '1.25rem' : 0 }}
+          >
+            <h3 className="vhs-cat-title">{category.name}</h3>
+            <ul className="vhs-dish-grid">
               {category.items.map((item) => {
                 const unavailable = item.priceKobo === null;
                 return (
@@ -320,21 +279,10 @@ export function TakeOrder({
                       type="button"
                       onClick={() => quickAdd(item)}
                       disabled={unavailable}
-                      style={{
-                        width: '100%',
-                        textAlign: 'left',
-                        padding: '0.625rem 0.75rem',
-                        background: unavailable ? 'var(--color-bg)' : '#fff',
-                        border: '1px solid var(--color-border)',
-                        borderRadius: 8,
-                        cursor: unavailable ? 'not-allowed' : 'pointer',
-                        color: unavailable ? 'var(--color-text-subtle)' : 'var(--color-text)',
-                        display: 'grid',
-                        gap: '0.125rem',
-                      }}
+                      className="vhs-dish"
                     >
-                      <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{item.name}</span>
-                      <span style={{ fontSize: '0.75rem', color: unavailable ? 'var(--color-text-subtle)' : 'var(--color-text-subtle)' }}>
+                      <span className="vhs-dish-name">{item.name}</span>
+                      <span className="vhs-dish-price">
                         {unavailable ? 'Unavailable' : formatNaira(item.priceKobo)}
                       </span>
                     </button>
@@ -347,84 +295,55 @@ export function TakeOrder({
       </div>
 
       {/* The order so far. Sticky, because the waiter reads the total to the guest. */}
-      <section
-        style={{
-          border: '1px solid var(--color-border)',
-          borderRadius: 10,
-          background: '#fff',
-          overflow: 'hidden',
-        }}
-      >
-        <header
-          style={{
-            padding: '0.625rem 1rem',
-            background: 'var(--color-bg)',
-            borderBottom: '1px solid var(--color-border)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-          }}
-        >
-          <h3 style={{ margin: 0, fontSize: '0.9375rem' }}>
+      <section className="vhs-ticket">
+        <header className="vhs-ticket-head">
+          <h3>
             This order
-            <span style={{ marginLeft: '0.5rem', fontSize: '0.8125rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
+            <span>
               {itemCount} {itemCount === 1 ? 'item' : 'items'}
             </span>
           </h3>
           {basket.length > 0 && (
-            <button type="button" onClick={clearOrder} style={linkButton}>
+            <button type="button" onClick={clearOrder} className="vhs-link-button">
               Clear
             </button>
           )}
         </header>
 
         {basket.length === 0 ? (
-          <p style={{ margin: 0, padding: '1rem', fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
+          <p className="vhs-ticket-empty">
             Tap an item above to start. Items with choices will ask for them.
           </p>
         ) : (
           <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
             {basket.map((line) => (
-              <li
-                key={line.key}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem',
-                  padding: '0.625rem 1rem',
-                  borderBottom: '1px solid var(--color-border)',
-                }}
-              >
+              <li key={line.key} className="vhs-ticket-line">
                 <div style={{ minWidth: 0 }}>
-                  <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>{line.name}</p>
+                  <p>{line.name}</p>
                   {(line.variantName !== null || line.modifierNames.length > 0) && (
-                    <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+                    <p className="vhs-ticket-sub">
                       {[line.variantName, ...line.modifierNames].filter(Boolean).join(' · ')}
                     </p>
                   )}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.375rem' }}>
+                  <div className="vhs-stepper">
                     <button
                       type="button"
                       onClick={() => changeQuantity(line.key, -1)}
                       aria-label={`Remove one ${line.name}`}
-                      style={stepperButton}
                     >
                       −
                     </button>
-                    <span style={{ fontSize: '0.875rem', minWidth: '1.25rem', textAlign: 'center' }}>
-                      {line.quantity}
-                    </span>
+                    <span className="vhs-stepper-count">{line.quantity}</span>
                     <button
                       type="button"
                       onClick={() => changeQuantity(line.key, 1)}
                       aria-label={`Add one ${line.name}`}
-                      style={stepperButton}
                     >
                       +
                     </button>
                   </div>
                 </div>
-                <span style={{ fontSize: '0.875rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <span className="vhs-line-total">
                   {formatNaira(line.unitPriceKobo * line.quantity)}
                 </span>
               </li>
@@ -432,16 +351,12 @@ export function TakeOrder({
           </ul>
         )}
 
-        <form
-          id="take-order-form"
-          action={formAction}
-          style={{ display: 'grid', gap: '0.75rem', padding: '1rem' }}
-        >
+        <form id="take-order-form" action={formAction} className="vhs-ticket-form">
           <input type="hidden" name="servicePointId" value={servicePointId} />
           <input type="hidden" name="cart" value={cartPayload} />
           <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
-          <div style={{ display: 'grid', gap: '0.25rem', fontSize: '0.875rem' }}>
+          <div className="vhs-totals">
             <Row label="Subtotal" value={formatNaira(subtotalKobo)} />
             {/*
               The fee only exists once there is something to charge it on. Showing
@@ -451,41 +366,26 @@ export function TakeOrder({
             {basket.length > 0 && serviceFeeKobo > 0 && (
               <Row label="Service fee" value={formatNaira(serviceFeeKobo)} />
             )}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                paddingTop: '0.375rem',
-                borderTop: '1px solid var(--color-border)',
-                fontWeight: 700,
-                fontSize: '1rem',
-              }}
-            >
+            <div className="vhs-total-row-final">
               <span>Total</span>
-              <span>{formatNaira(basket.length > 0 ? totalKobo : 0)}</span>
+              <span className="tabular-nums">{formatNaira(basket.length > 0 ? totalKobo : 0)}</span>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))' }}>
-            <div style={{ display: 'grid', gap: '0.25rem' }}>
-              <label htmlFor="customerName" style={labelStyle}>
-                Guest name
-                <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}> (optional)</span>
-              </label>
+          <div className="vhs-take-fields">
+            <label htmlFor="customerName" className="vhs-field">
+              Guest name <span className="vhs-hint">(optional)</span>
               <input
                 id="customerName"
                 name="customerName"
                 value={customerName}
                 onChange={(event) => setCustomerName(event.target.value)}
                 placeholder="e.g. Ada"
-                style={inputStyle}
+                className="vhs-input"
               />
-            </div>
-            <div style={{ display: 'grid', gap: '0.25rem' }}>
-              <label htmlFor="guestCount" style={labelStyle}>
-                Guests
-                <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}> (optional)</span>
-              </label>
+            </label>
+            <label htmlFor="guestCount" className="vhs-field">
+              Guests <span className="vhs-hint">(optional)</span>
               <input
                 id="guestCount"
                 name="guestCount"
@@ -493,43 +393,31 @@ export function TakeOrder({
                 value={guestCount}
                 onChange={(event) => setGuestCount(event.target.value)}
                 placeholder="e.g. 4"
-                style={inputStyle}
+                className="vhs-input"
               />
-            </div>
+            </label>
           </div>
 
-          <div style={{ display: 'grid', gap: '0.25rem' }}>
-            <label htmlFor="notes" style={labelStyle}>
-              Notes for the kitchen
-              <span style={{ fontWeight: 400, color: 'var(--color-text-subtle)' }}> (optional)</span>
-            </label>
+          <label htmlFor="notes" className="vhs-field">
+            Notes for the kitchen <span className="vhs-hint">(optional)</span>
             <input
               id="notes"
               name="notes"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               placeholder="No pepper, one bill, birthday…"
-              style={inputStyle}
+              className="vhs-input"
             />
-          </div>
+          </label>
 
           <button
             type="submit"
+            className="vhs-send"
             disabled={pending || basket.length === 0 || servicePointId === ''}
-            style={{
-              padding: '0.875rem 1rem',
-              background: pending || basket.length === 0 ? 'var(--color-text-subtle)' : 'var(--color-text)',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 10,
-              fontSize: '1rem',
-              fontWeight: 600,
-              cursor: pending || basket.length === 0 ? 'not-allowed' : 'pointer',
-            }}
           >
             {pending ? 'Sending…' : basket.length === 0 ? 'Send order' : `Send order · ${formatNaira(totalKobo)}`}
           </button>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+          <p className="vhs-hint">
             The guest pays separately. Under this business&apos;s setting the kitchen only
             accepts the order once payment is recorded on the board.
           </p>
@@ -609,54 +497,30 @@ function ConfigureSheet({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={item.name}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(15, 23, 42, 0.45)',
-        display: 'flex',
-        alignItems: 'flex-end',
-        zIndex: 60,
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxHeight: '88vh',
-          overflowY: 'auto',
-          background: '#fff',
-          borderTopLeftRadius: 16,
-          borderTopRightRadius: 16,
-          padding: '1.25rem 1.25rem 1.5rem',
-          display: 'grid',
-          gap: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h3 style={{ margin: 0, fontSize: '1.0625rem' }}>{item.name}</h3>
-          <button type="button" onClick={onCancel} style={linkButton}>
+    <div className="vhs-sheet-scrim" role="dialog" aria-modal="true" aria-label={item.name}>
+      <div className="vhs-sheet">
+        <div className="vhs-sheet-head">
+          <h3>{item.name}</h3>
+          <button type="button" onClick={onCancel} className="vhs-link-button">
             Cancel
           </button>
         </div>
 
         {item.variants.length > 0 && (
           <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
-            <legend style={legendStyle}>Size</legend>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <legend className="vhs-sheet-legend">Size</legend>
+            <div className="vhs-chips">
               {item.variants.map((option) => (
                 <button
                   key={option.id}
                   type="button"
                   onClick={() => setVariantId(option.id)}
                   aria-pressed={variantId === option.id}
-                  style={chipButton(variantId === option.id)}
+                  className="vhs-chip"
                 >
                   {option.name}
                   {option.priceDeltaKobo !== 0 && (
-                    <span style={{ marginLeft: '0.25rem', fontWeight: 400 }}>
+                    <span className="vhs-chip-delta">
                       {option.priceDeltaKobo > 0 ? '+' : '−'}
                       {formatNaira(Math.abs(option.priceDeltaKobo))}
                     </span>
@@ -669,10 +533,10 @@ function ConfigureSheet({
 
         {item.modifierGroups.map((group) => (
           <fieldset key={group.id} style={{ border: 'none', padding: 0, margin: 0 }}>
-            <legend style={legendStyle}>
+            <legend className="vhs-sheet-legend">
               {group.name}
-              {group.isRequired && <span style={{ color: '#b91c1c' }}> *</span>}
-              <span style={{ marginLeft: '0.375rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
+              {group.isRequired && <span className="vhs-req"> *</span>}
+              <span className="vhs-optional">
                 {group.maxSelect > 1 ? `up to ${group.maxSelect}` : 'choose one'}
               </span>
             </legend>
@@ -682,44 +546,35 @@ function ConfigureSheet({
                 return (
                   <div
                     key={option.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.75rem',
-                      padding: '0.375rem 0.5rem',
-                      border: `1px solid ${qty > 0 ? 'var(--color-text)' : 'var(--color-border)'}`,
-                      borderRadius: 8,
-                    }}
+                    className="vhs-option"
+                    data-selected={qty > 0}
                   >
-                    <span style={{ fontSize: '0.875rem' }}>
+                    <span className="vhs-option-name">
                       {option.name}
                       {option.priceDeltaKobo > 0 && (
-                        <span style={{ marginLeft: '0.375rem', color: 'var(--color-text-subtle)', fontSize: '0.8125rem' }}>
+                        <span className="vhs-option-delta">
                           +{formatNaira(option.priceDeltaKobo)}
                         </span>
                       )}
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => bump(option.id, -1, option.maxQuantity)}
-                        aria-label={`Remove one ${option.name}`}
-                        style={stepperButton}
-                      >
-                        −
-                      </button>
-                      <span style={{ fontSize: '0.875rem', minWidth: '1.25rem', textAlign: 'center' }}>
-                        {qty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => bump(option.id, 1, option.maxQuantity)}
-                        aria-label={`Add one ${option.name}`}
-                        style={stepperButton}
-                      >
-                        +
-                      </button>
+                      <div className="vhs-stepper" style={{ marginTop: 0 }}>
+                        <button
+                          type="button"
+                          onClick={() => bump(option.id, -1, option.maxQuantity)}
+                          aria-label={`Remove one ${option.name}`}
+                        >
+                          −
+                        </button>
+                        <span className="vhs-stepper-count">{qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => bump(option.id, 1, option.maxQuantity)}
+                          aria-label={`Add one ${option.name}`}
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -730,6 +585,7 @@ function ConfigureSheet({
 
         <button
           type="button"
+          className="vhs-send"
           disabled={!groupsSatisfied}
           onClick={() =>
             onAdd({
@@ -747,16 +603,6 @@ function ConfigureSheet({
               unitPriceKobo,
             })
           }
-          style={{
-            padding: '0.75rem 1rem',
-            background: groupsSatisfied ? 'var(--color-text)' : 'var(--color-text-subtle)',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 10,
-            fontSize: '0.9375rem',
-            fontWeight: 600,
-            cursor: groupsSatisfied ? 'pointer' : 'not-allowed',
-          }}
         >
           Add · {formatNaira(unitPriceKobo)}
         </button>
@@ -767,88 +613,9 @@ function ConfigureSheet({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--color-text-muted)' }}>
+    <div className="vhs-total-row">
       <span>{label}</span>
-      <span>{value}</span>
+      <span className="tabular-nums">{value}</span>
     </div>
   );
-}
-
-const labelStyle: React.CSSProperties = { fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-text)' };
-
-const legendStyle: React.CSSProperties = {
-  fontSize: '0.8125rem',
-  fontWeight: 600,
-  marginBottom: '0.375rem',
-  padding: 0,
-};
-
-const inputStyle: React.CSSProperties = {
-  padding: '0.5rem 0.625rem',
-  border: '1px solid var(--color-border-strong)',
-  borderRadius: 8,
-  fontSize: '0.875rem',
-  fontFamily: 'inherit',
-  background: '#fff',
-  color: 'var(--color-text)',
-};
-
-const primaryButton: React.CSSProperties = {
-  padding: '0.75rem 1rem',
-  background: 'var(--color-text)',
-  color: '#fff',
-  border: 'none',
-  borderRadius: 10,
-  fontSize: '0.9375rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const secondaryLink: React.CSSProperties = {
-  display: 'inline-block',
-  padding: '0.625rem 1rem',
-  border: '1px solid var(--color-border-strong)',
-  borderRadius: 10,
-  color: 'var(--color-text)',
-  textDecoration: 'none',
-  fontSize: '0.875rem',
-  fontWeight: 600,
-  textAlign: 'center',
-};
-
-const linkButton: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  padding: 0,
-  fontSize: '0.8125rem',
-  color: 'var(--color-text-subtle)',
-  cursor: 'pointer',
-  textDecoration: 'underline',
-};
-
-const stepperButton: React.CSSProperties = {
-  width: '1.75rem',
-  height: '1.75rem',
-  display: 'grid',
-  placeItems: 'center',
-  border: '1px solid var(--color-border-strong)',
-  borderRadius: 6,
-  background: '#fff',
-  fontSize: '1rem',
-  lineHeight: 1,
-  cursor: 'pointer',
-  color: 'var(--color-text)',
-};
-
-function chipButton(active: boolean): React.CSSProperties {
-  return {
-    padding: '0.375rem 0.75rem',
-    borderRadius: 999,
-    border: `1px solid ${active ? 'var(--color-text)' : 'var(--color-border-strong)'}`,
-    background: active ? 'var(--color-text)' : '#fff',
-    color: active ? '#fff' : 'var(--color-text)',
-    fontSize: '0.8125rem',
-    fontWeight: 600,
-    cursor: 'pointer',
-  };
 }

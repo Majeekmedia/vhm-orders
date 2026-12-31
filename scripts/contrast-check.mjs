@@ -87,6 +87,31 @@ const pairs = [
   // ── Bottom tab bar ──────────────────────────────────────────────────────
   { name: 'inactive tab (#4d6473) on white', fg: hexToRgb('#4d6473'), bg: hexToRgb(WHITE) },
   { name: 'active tab emerald on white', fg: hexToRgb('#15803d'), bg: hexToRgb(WHITE) },
+
+  // ── Staff surfaces (order board, take order, tasks) ─────────────────────
+  // The NEW ticket badge: white on the dark amber, and the ticket surface behind it.
+  { name: 'NEW badge white on #b45309', fg: hexToRgb(WHITE), bg: hexToRgb('#b45309') },
+  { name: 'NEW ticket text on warning bg', fg: hexToRgb('#172b3a'), bg: hexToRgb('#fdf3d7') },
+  // Item note text on the ticket surface.
+  { name: 'item note #b45309 on warning bg', fg: hexToRgb('#b45309'), bg: hexToRgb('#fdf3d7') },
+  // A stage count badge and the primary Send button.
+  { name: 'staff primary button white on emerald', fg: hexToRgb(WHITE), bg: hexToRgb('#15803d') },
+  { name: 'staff primary button hover white on deep emerald', fg: hexToRgb(WHITE), bg: hexToRgb('#116832') },
+  // Disabled send button: muted surface with white text - this is the one that can fail.
+  { name: 'disabled Send button white on #667085', fg: hexToRgb(WHITE), bg: hexToRgb('#667085') },
+  // Taken-order reference number on the success card.
+  { name: 'success reference #14532d on success bg', fg: hexToRgb('#14532d'), bg: hexToRgb('#e9f7ee') },
+  // Tick button glyph: white on the emerald tick.
+  { name: 'ticket tick white on emerald', fg: hexToRgb(WHITE), bg: hexToRgb('#15803d') },
+  // Offline strip text on its amber surface.
+  { name: 'offline strip text on warning bg', fg: hexToRgb('#7a5c07'), bg: hexToRgb('#fdf3d7') },
+  // Live strip text on its emerald surface.
+  { name: 'live strip text on success bg', fg: hexToRgb('#15803d'), bg: hexToRgb('#e9f7ee') },
+  // Select / option text on white.
+  { name: 'staff input text on white', fg: hexToRgb('#172b3a'), bg: hexToRgb(WHITE) },
+  { name: 'staff input placeholder-ish subtle on white', fg: hexToRgb('#667085'), bg: hexToRgb(WHITE) },
+  // Reject / cancel label on the danger-tinted form.
+  { name: 'staff danger label on danger bg', fg: hexToRgb('#b42318'), bg: hexToRgb('#fef3f2') },
 ];
 
 let failures = 0;

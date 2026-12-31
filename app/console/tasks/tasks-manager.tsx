@@ -68,10 +68,10 @@ export function TasksManager({
 }) {
   return (
     <div style={{ display: 'grid', gap: '1.75rem' }}>
-      <section>
-        <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.125rem' }}>Today&apos;s checklists</h2>
+      <section className="vhs-section">
+        <h2>Today&apos;s checklists</h2>
         {checklists.length === 0 ? (
-          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
+          <p className="vhs-section-sub">
             Nothing on the checklist for today.{' '}
             {canOpenChecklists ? (
               <>
@@ -93,12 +93,12 @@ export function TasksManager({
         )}
       </section>
 
-      <section>
-        <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.125rem' }}>My tasks</h2>
+      <section className="vhs-section">
+        <h2>My tasks</h2>
         {myTasks.length === 0 ? (
-          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>No one-off tasks assigned to you.</p>
+          <p className="vhs-section-sub">No one-off tasks assigned to you.</p>
         ) : (
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
+          <ul className="vhs-task-list">
             {myTasks.map((task) => (
               <OneOffTaskRow key={task.id} task={task} />
             ))}
@@ -107,8 +107,8 @@ export function TasksManager({
       </section>
 
       {assignable && (
-        <section>
-          <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.125rem' }}>Assign a one-off task</h2>
+        <section className="vhs-section">
+          <h2>Assign a one-off task</h2>
           <AssignTaskForm staff={staff} />
         </section>
       )}
@@ -125,14 +125,12 @@ function ChecklistDayCard({
 }) {
   const ticked = checklist.items.filter((item) => item.done).length;
   return (
-    <section style={{ border: '1px solid var(--color-border)', borderRadius: 10, background: '#fff', overflow: 'hidden' }}>
-      <header style={{ padding: '0.75rem 1rem', background: 'var(--color-bg)', borderBottom: '1px solid var(--color-border)' }}>
-        <h3 style={{ margin: 0, fontSize: '1rem' }}>
-          {checklist.name}
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>
-            {checklist.venueName} · {ticked}/{checklist.items.length} done
-          </span>
-        </h3>
+    <section className="vhs-checklist">
+      <header className="vhs-checklist-head">
+        <h3>{checklist.name}</h3>
+        <span className="vhs-checklist-meta">
+          {checklist.venueName} · {ticked}/{checklist.items.length} done
+        </span>
       </header>
       <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
         {checklist.items.map((item) => (
@@ -149,40 +147,27 @@ function ChecklistTaskRow({ item, currentUserId }: { item: TaskItemView; current
   const canUntick = !item.done || (item.done && isMine);
 
   return (
-    <li style={{ padding: '0.625rem 1rem', borderTop: '1px solid var(--color-border)' }}>
-      <form action={action} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', flexWrap: 'wrap' }}>
+    <li className="vhs-task-row" data-done={item.done}>
+      <form action={action} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
         <input type="hidden" name="itemId" value={item.id} />
         <input type="hidden" name="tick" value={item.done ? 'false' : 'true'} />
         <button
           type="submit"
+          className="vhs-tick"
+          data-done={item.done}
           disabled={pending || (item.done && !canUntick)}
           aria-pressed={item.done}
-          style={{
-            flex: '0 0 auto',
-            marginTop: 2,
-            minWidth: '1.5rem',
-            height: '1.5rem',
-            borderRadius: 5,
-            border: `1px solid ${item.done ? '#16a34a' : 'var(--color-border-strong)'}`,
-            background: item.done ? '#16a34a' : '#fff',
-            color: '#fff',
-            fontWeight: 700,
-            fontSize: '0.75rem',
-            cursor: pending ? 'not-allowed' : item.done && !canUntick ? 'not-allowed' : 'pointer',
-            opacity: item.done && !canUntick ? 0.6 : 1,
-          }}
+          aria-label={item.done ? `Untick ${item.title}` : `Tick ${item.title}`}
         >
           {item.done ? '✓' : ''}
         </button>
-        <div style={{ flex: 1, minWidth: '12rem' }}>
-          <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600, color: item.done ? 'var(--color-success)' : 'var(--color-text)' }}>
-            {item.title}
-          </p>
+        <div className="vhs-task-body">
+          <p className="vhs-task-title">{item.title}</p>
           {item.instructions !== null && (
-            <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)', whiteSpace: 'pre-wrap' }}>{item.instructions}</p>
+            <p className="vhs-task-instructions">{item.instructions}</p>
           )}
           {item.done && item.staffName !== null && (
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
+            <p className="vhs-task-by">
               Ticked by {item.staffName}
               {item.completedAt !== null && ` at ${new Date(item.completedAt).toLocaleString()}`}
             </p>
@@ -190,7 +175,7 @@ function ChecklistTaskRow({ item, currentUserId }: { item: TaskItemView; current
         </div>
       </form>
       {state.message !== null && (
-        <p role="status" style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}>
+        <p className="vhs-state" role="status" data-tone={state.status === 'error' ? 'error' : 'ok'}>
           {state.message}
         </p>
       )}
@@ -202,30 +187,16 @@ function OneOffTaskRow({ task }: { task: OneOffTaskView }) {
   const [state, action, pending] = useActionState(setTaskStatusAction, initialTaskState);
   const done = task.status === 'done';
   return (
-    <li
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '0.75rem',
-        padding: '0.625rem 0.875rem',
-        border: '1px solid var(--color-border)',
-        borderRadius: 8,
-        background: '#fff',
-        flexWrap: 'wrap',
-      }}
-    >
-      <div>
-        <p style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600, color: done ? 'var(--color-success)' : 'var(--color-text)' }}>
+    <li className="vhs-task-item">
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <p className="vhs-task-title" style={done ? { color: 'var(--color-success)' } : undefined}>
           {task.title}
         </p>
         {task.instructions !== null && (
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-subtle)', whiteSpace: 'pre-wrap' }}>{task.instructions}</p>
+          <p className="vhs-task-instructions">{task.instructions}</p>
         )}
         {task.dueAt !== null && (
-          <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
-            Due {new Date(task.dueAt).toLocaleString()}
-          </p>
+          <p className="vhs-task-by">Due {new Date(task.dueAt).toLocaleString()}</p>
         )}
       </div>
       <form action={action}>
@@ -234,22 +205,13 @@ function OneOffTaskRow({ task }: { task: OneOffTaskView }) {
         <button
           type="submit"
           disabled={pending}
-          style={{
-            padding: '0.25rem 0.6rem',
-            background: done ? '#fff' : '#16a34a',
-            color: done ? 'var(--color-success)' : '#fff',
-            border: `1px solid ${done ? 'var(--color-success-border)' : 'none'}`,
-            borderRadius: 5,
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            cursor: pending ? 'not-allowed' : 'pointer',
-          }}
+          className={done ? 'vhs-btn vhs-btn-sm vhs-btn-secondary' : 'vhs-btn vhs-btn-sm vhs-btn-primary'}
         >
           {pending ? '…' : done ? 'Reopen' : 'Mark done'}
         </button>
       </form>
       {state.message !== null && (
-        <p role="status" style={{ margin: 0, width: '100%', fontSize: '0.75rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}>
+        <p className="vhs-state" role="status" style={{ width: '100%' }} data-tone={state.status === 'error' ? 'error' : 'ok'}>
           {state.message}
         </p>
       )}
@@ -260,61 +222,45 @@ function OneOffTaskRow({ task }: { task: OneOffTaskView }) {
 function AssignTaskForm({ staff }: { staff: readonly StaffOption[] }) {
   const [state, action, pending] = useActionState(createTaskAction, initialTaskState);
   if (staff.length === 0) {
-    return <p style={{ fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>Add staff before assigning tasks.</p>;
+    return <p className="vhs-section-sub">Add staff before assigning tasks.</p>;
   }
   return (
-    <form action={action} style={{ display: 'grid', gap: '0.5rem', padding: '1rem', border: '1px solid var(--color-border)', borderRadius: 10, background: '#fff', maxWidth: '32rem' }}>
-      <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
+    <form action={action} className="vhs-form">
+      <label className="vhs-field">
         Title
-        <input name="title" required placeholder="Restock the wine fridge" style={inputStyle} />
+        <input name="title" required placeholder="Restock the wine fridge" className="vhs-input" />
       </label>
-      <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
+      <label className="vhs-field">
         Instructions (optional)
         <textarea
           name="instructions"
           rows={5}
           maxLength={1000}
           placeholder="In your own words - step by step if it helps"
-          style={{ ...inputStyle, minHeight: '8rem', resize: 'vertical', lineHeight: 1.5 }}
+          className="vhs-input"
         />
-        <span style={{ fontWeight: 400, fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
-          1000 characters maximum. Line breaks are kept.
-        </span>
+        <span className="vhs-hint">1000 characters maximum. Line breaks are kept.</span>
       </label>
-      <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
+      <label className="vhs-field">
         Assign to
-        <select name="assignedTo" required style={inputStyle}>
+        <select name="assignedTo" required className="vhs-input">
           {staff.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </select>
       </label>
-      <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
+      <label className="vhs-field">
         Due (optional)
-        <input name="dueAt" type="datetime-local" style={inputStyle} />
+        <input name="dueAt" type="datetime-local" className="vhs-input" />
       </label>
       {state.message !== null && (
-        <p role="status" style={{ margin: 0, fontSize: '0.75rem', color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)' }}>
+        <p className="vhs-state" role="status" data-tone={state.status === 'error' ? 'error' : 'ok'}>
           {state.message}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        style={{ justifySelf: 'start', padding: '0.4rem 0.9rem', background: pending ? 'var(--color-text-subtle)' : 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 6, fontSize: '0.875rem', fontWeight: 600, cursor: pending ? 'not-allowed' : 'pointer' }}
-      >
+      <button type="submit" disabled={pending} className="vhs-btn vhs-btn-primary" style={{ justifySelf: 'start' }}>
         {pending ? 'Saving…' : 'Assign task'}
       </button>
     </form>
   );
 }
-
-const inputStyle: React.CSSProperties = {
-  padding: '0.5rem 0.625rem',
-  border: '1px solid var(--color-border-strong)',
-  borderRadius: 6,
-  fontSize: '0.875rem',
-  width: '100%',
-  boxSizing: 'border-box',
-  fontFamily: 'inherit',
-};

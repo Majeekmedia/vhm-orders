@@ -581,6 +581,33 @@ amateur.
 at build, no runtime request — NFR-001 is a 1.5 s TTFB on Fast 3G). `display: swap`. Do not use
 `@import` in a stylesheet in production.
 
+### Staff console redesign (2026-12-31, order board / take an order / tasks)
+
+The screens a **shift worker** opens were restyled on top of the owner token set, with a
+**deliberately different job**. An owner reads a dashboard; a waiter or cook is standing,
+one-handed, mid-service, with the phone at arm's length. So:
+
+- **A separate `.vhs-*` class layer** in `app/console/console.css` (same `.vhm-console`
+  scope, new prefix) — the two surfaces can be tuned without touching each other.
+- **Denser chrome, 44px touch minimum preserved.** Every staff button, the tick control
+  and the steppers clear 44px (measured). `.vhs-btn-sm` is small in text, not hit area.
+- **The NEW ticket is unmistakable** (FR-038): 2px `#d97706` border, warning-tinted
+  surface, solid `#b45309` badge — not a subtle shadow.
+- **Colour never carries meaning alone**: live/offline, paid/waiting and done/not-done
+  each carry a word as well as a colour.
+
+Inline `style={{}}` blocks in those files fell **168 → 40**, and hardcoded hex colours
+**20 → 0**. Record: `.aidev/evidence/M5.5-staff-console-redesign-verification.md`.
+**Admin and Customer dashboards remain untouched.**
+
+**Two defects found while restyling (fixed, not shipped):**
+
+1. `nobodyOnShift` was never passed to `OrderCard` — the FR-044 "Nobody is on shift for
+   this venue" warning was unreachable. Now computed via `nobodyOnShiftFor(order)` from
+   the same `staffing` array the on-shift banner reads.
+2. `className="console-top-links"` on the orders page was an orphan class (defined
+   nowhere), left over from an earlier navigation change.
+
 ### Owner console redesign (2026-12-28, `/console` only)
 
 The owner dashboard was restyled from a flat list of text cards into a commercial-SaaS

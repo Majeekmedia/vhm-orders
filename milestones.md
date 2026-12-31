@@ -307,6 +307,15 @@ without permanently reserving first-level names. M2 must reserve `admin`, `www`,
   overflow at 360–1440, zero console errors. Record:
   `.aidev/evidence/M5.5-owner-console-redesign-verification.md`. **Admin, Staff and
   Customer dashboards deliberately not started** — awaiting explicit approval.
+- **Staff console redesign (2026-12-31):** the screens a shift worker opens — the order
+  board, take-an-order and tasks. New `.vhs-*` class layer inside `.vhm-console` (denser
+  chrome, 44px touch minimum, unmistakable NEW ticket). Inline styles 168 → 40, hardcoded
+  hexes 20 → 0. Two defects fixed on the way: `nobodyOnShift` was never passed to
+  `OrderCard` (FR-044 warning unreachable), and an orphan `console-top-links` class.
+  Measured 2026-12-31: 918 unit tests, typecheck, build, 38/38 contrast pairs, 6/6 staff
+  routes HTTP 200 with no overflow and no console errors, every staff control ≥44px.
+  Record: `.aidev/evidence/M5.5-staff-console-redesign-verification.md`. **Admin and
+  Customer dashboards still untouched.**
 - **Why this milestone exists.** No functional requirement in `requirements.md` asks for
   appearance, and no NFR covers design quality — so nothing did. The screens were built with
   inline styles and the system font stack, which was the right call while the priority was

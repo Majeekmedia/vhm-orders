@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 /**
  * Staff order board (FR-020, FR-021, FR-037).
@@ -7,7 +7,7 @@
  *
  * A kitchen works through a queue; it does not look up "table 4". Grouping by stage
  * means the accepted orders are together, the ones being cooked are together, and a new
- * order is the only thing in its column — which is exactly the thing that needs
+ * order is the only thing in its column â€” which is exactly the thing that needs
  * attention.
  *
  * ## Why every button is a form
@@ -60,7 +60,7 @@ export interface BoardSessionView {
   readonly openedAt: string;
   readonly orderCount: number;
   readonly openOrderCount: number;
-  /** How many of this table's orders are not yet paid — closing needs a reason (FR-018). */
+  /** How many of this table's orders are not yet paid â€” closing needs a reason (FR-018). */
   readonly unpaidCount: number;
 }
 
@@ -126,7 +126,7 @@ export function OrderBoard({
    * Client decision 2026-12-22: every order is paid online before the kitchen sees it.
    * An unpaid order is NOT kitchen work (FR-020a). It is shown in its own list rather
    * than hidden, because an order a guest believes they placed must never be invisible
-   * to staff — they need to see it to ask for the money.
+   * to staff â€” they need to see it to ask for the money.
    */
   const awaitingPayment = orders.filter((order) => order.paymentStatus !== 'paid');
   const kitchenOrders = orders.filter((order) => order.paymentStatus === 'paid');
@@ -138,31 +138,38 @@ export function OrderBoard({
     byStage.set(order.fulfilmentStatus, list);
   }
 
-  /* FR-044: a venue with nobody on shift still queues orders, but the board says so. */
+  /*
+   * FR-044: a venue with nobody on shift still queues orders, but the board says so.
+   *
+   * True only when we actually KNOW the venue has nobody on shift - i.e. the staffing
+   * list has an entry for that venue with an empty `onShift`. An order whose venue is not
+   * in the list at all gets no warning, because "no data" is not "nobody is working".
+   *
+   * `staffing` is built from the venues this member can see, so for an owner it covers
+   * every venue; a venue-scoped member only sees their own, which is the right scope.
+   */
   const onShiftByVenue = new Map(staffing.map((entry) => [entry.venueId, entry]));
-  const staffingFor = (venueId: string | null): BoardStaffing | null =>
-    venueId === null ? null : onShiftByVenue.get(venueId) ?? null;
+  const nobodyOnShiftFor = (order: BoardOrderView): boolean => {
+    if (order.venueId === null) return false;
+    const entry = onShiftByVenue.get(order.venueId);
+    return entry !== undefined && entry.onShift.length === 0;
+  };
 
   return (
-    <div style={{ display: 'grid', gap: '2rem' }}>
+    <div style={{ display: 'grid', gap: '1.5rem' }}>
       {staffing.length > 0 && (
-        <section aria-label="Who is on shift">
-          <h2 style={{ margin: '0 0 0.25rem', fontSize: '0.9375rem' }}>On shift now</h2>
-          <p style={{ margin: '0 0 0.375rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+        <section aria-label="Who is on shift" className="vhs-section">
+          <h2>On shift now</h2>
+          <p className="vhs-section-sub">
             Only staff on an active shift are shown; they are the people an order can be
             assigned to.
           </p>
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <ul className="vhs-shift-list">
             {staffing.map((entry) => (
               <li
                 key={entry.venueId}
-                style={{
-                  padding: '0.375rem 0.625rem',
-                  borderRadius: 8,
-                  border: `1px solid ${entry.onShift.length > 0 ? 'var(--color-success-border)' : 'var(--color-warning-border)'}`,
-                  background: entry.onShift.length > 0 ? 'var(--color-success-bg)' : 'var(--color-warning-bg)',
-                  fontSize: '0.8125rem',
-                }}
+                className="vhs-shift-chip"
+                data-active={entry.onShift.length > 0}
               >
                 <strong>{entry.venueName}:</strong>{' '}
                 {entry.onShift.length > 0 ? entry.onShift.join(', ') : 'nobody on shift'}
@@ -171,14 +178,14 @@ export function OrderBoard({
           </ul>
         </section>
       )}
+
       {awaitingPayment.length > 0 && (
-        <section>
-          <h2 style={{ margin: '0 0 0.125rem', fontSize: '0.9375rem' }}>
-            Awaiting payment{' '}
-            <span style={{ color: '#b45309', fontWeight: 400 }}>({awaitingPayment.length})</span>
+        <section className="vhs-section">
+          <h2>
+            Awaiting payment <span className="vhs-stage-count">{awaitingPayment.length}</span>
           </h2>
-          <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
-            Not kitchen work yet — waiting for the online payment to be confirmed.
+          <p className="vhs-section-sub">
+            Not kitchen work yet â€” waiting for the online payment to be confirmed.
           </p>
 
           <div style={{ display: 'grid', gap: '0.625rem' }}>
@@ -187,6 +194,7 @@ export function OrderBoard({
                 key={order.id}
                 order={order}
                 blockedByPayment
+                nobodyOnShift={nobodyOnShiftFor(order)}
                 highlight={newIds.has(order.id)}
               />
             ))}
@@ -195,37 +203,29 @@ export function OrderBoard({
       )}
 
       {kitchenOrders.length === 0 ? (
-        <div
-          style={{
-            padding: '2.5rem 1.5rem',
-            textAlign: 'center',
-            border: '1px dashed var(--color-border-strong)',
-            borderRadius: 10,
-            background: '#fff',
-          }}
-        >
-          <p style={{ margin: '0 0 0.375rem', fontSize: '1rem', fontWeight: 600 }}>No orders to prepare</p>
-          <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--color-text-subtle)' }}>
+        <div className="vhs-empty">
+          <strong>No orders to prepare</strong>
+          <p>
             Paid orders appear here. Orders waiting for payment show in Awaiting payment above.
           </p>
           {scopeHint != null && (
-            <p style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+            <p>
               {scopeHint.kind === 'station'
                 ? `Your board only shows tickets for ${scopeHint.names.join(', ') || 'your station'}.`
                 : `Your board only shows orders for ${scopeHint.names.join(', ') || 'your venues'}.`}{' '}
               {can.takeOrder && (
                 <>
-                  <Link href="/console/orders/take" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                  <Link href="/console/orders/take" className="vhs-btn vhs-btn-ghost vhs-btn-sm">
                     Take an order
-                  </Link>
-                  {' '}or wait for the next paid order.
+                  </Link>{' '}
+                  or wait for the next paid order.
                 </>
               )}
             </p>
           )}
           {can.takeOrder && scopeHint == null && (
-            <p style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
-              <Link href="/console/orders/take" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+            <p>
+              <Link href="/console/orders/take" className="vhs-btn vhs-btn-ghost vhs-btn-sm">
                 Take an order
               </Link>{' '}
               for a guest at a table.
@@ -233,35 +233,28 @@ export function OrderBoard({
           )}
         </div>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gap: '1rem',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(17rem, 1fr))',
-            alignItems: 'start',
-          }}
-        >
+        <div className="vhs-stages">
           {STAGES.map((stage) => {
             const stageOrders = byStage.get(stage.key) ?? [];
 
             return (
-              <section key={stage.key} style={{ minWidth: 0 }}>
-                <h2 style={{ margin: '0 0 0.125rem', fontSize: '0.9375rem' }}>
-                  {stage.label}{' '}
-                  <span style={{ color: 'var(--color-text-subtle)', fontWeight: 400 }}>({stageOrders.length})</span>
-                </h2>
-                <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
-                  {stage.hint}
-                </p>
+              <section key={stage.key} className="vhs-stage" data-has-work={stageOrders.length > 0}>
+                <header className="vhs-stage-head">
+                  <h2>
+                    {stage.label} <span className="vhs-stage-count">{stageOrders.length}</span>
+                  </h2>
+                </header>
+                <p className="vhs-section-sub">{stage.hint}</p>
 
                 <div style={{ display: 'grid', gap: '0.625rem' }}>
                   {stageOrders.length === 0 && (
-                    <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-border-strong)' }}>Nothing here.</p>
+                    <p className="vhs-stage-empty">Nothing here.</p>
                   )}
                   {stageOrders.map((order) => (
                     <OrderCard
                       key={order.id}
                       order={order}
+                      nobodyOnShift={nobodyOnShiftFor(order)}
                       highlight={newIds.has(order.id)}
                     />
                   ))}
@@ -273,9 +266,9 @@ export function OrderBoard({
       )}
 
       {sessions.length > 0 && (
-        <section>
-          <h2 style={{ margin: '0 0 0.625rem', fontSize: '1rem' }}>Open tables</h2>
-          <p style={{ margin: '0 0 0.625rem', fontSize: '0.8125rem', color: 'var(--color-text-subtle)' }}>
+        <section className="vhs-section">
+          <h2>Open tables</h2>
+          <p className="vhs-section-sub">
             A table can only have one open session. Close it to let the next guest start.
           </p>
 
@@ -309,7 +302,7 @@ function OrderCard({
   const unpaid = order.paymentStatus !== 'paid';
 
   /*
-   * The Accept button is disabled — not merely warned about — while the order is unpaid
+   * The Accept button is disabled â€” not merely warned about â€” while the order is unpaid
    * under `before_kitchen`. The server refuses it too; disabling here means the staff
    * member is not told "no" after tapping something that looked available.
    */
@@ -317,114 +310,63 @@ function OrderCard({
 
   return (
     <article
-      style={{
-        border: highlight ? '2px solid #f59e0b' : '1px solid var(--color-border)',
-        borderRadius: 10,
-        background: highlight ? 'var(--color-warning-bg)' : '#fff',
-        padding: '0.875rem',
-        /* FR-038: a newly arrived ticket is visually distinct until acknowledged. */
-        boxShadow: highlight ? '0 0 0 2px rgba(245,158,11,0.25)' : undefined,
-      }}
+      className="vhs-card"
+      /* FR-038: a newly arrived ticket is visually distinct until acknowledged. */
+      data-new={highlight}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
-        <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}>
+      <div className="vhs-card-top">
+        <p className="vhs-ref">
           {order.reference}
-          {highlight && (
-            <span
-              style={{
-                marginLeft: '0.5rem',
-                padding: '0.0625rem 0.375rem',
-                borderRadius: 4,
-                fontSize: '0.625rem',
-                fontWeight: 700,
-                background: '#f59e0b',
-                color: '#ffffff',
-                verticalAlign: 'middle',
-              }}
-            >
-              NEW
-            </span>
-          )}
+          {highlight && <span className="vhs-badge-new">NEW</span>}
         </p>
-        <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{formatNaira(order.totalKobo)}</span>
+        <span className="vhs-total">{formatNaira(order.totalKobo)}</span>
       </div>
 
-      <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
-        {[order.servicePointLabel, order.venueName].filter(Boolean).join(' · ') || 'No table'}
-        {order.customerName !== '' && ` · ${order.customerName}`}
-        {order.customerPhone !== null && order.customerPhone !== '' && ` · ${order.customerPhone}`}
+      <p className="vhs-meta">
+        {[order.servicePointLabel, order.venueName].filter(Boolean).join(' Â· ') || 'No table'}
+        {order.customerName !== '' && ` Â· ${order.customerName}`}
+        {order.customerPhone !== null && order.customerPhone !== '' && ` Â· ${order.customerPhone}`}
       </p>
 
-      <ul style={{ margin: '0.625rem 0 0', padding: 0, listStyle: 'none', display: 'grid', gap: '0.25rem' }}>
+      <ul className="vhs-items">
         {order.items.map((item) => (
-          <li key={item.id} style={{ fontSize: '0.8125rem' }}>
-            <span style={{ fontWeight: 600 }}>{item.qty}×</span> {item.name}
+          <li key={item.id}>
+            <span className="vhs-qty">{item.qty}Ã—</span> {item.name}
             {item.variantName !== null && (
               <span style={{ color: 'var(--color-text-subtle)' }}> ({item.variantName})</span>
             )}
             {item.modifierNames.length > 0 && (
-              <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-subtle)', paddingLeft: '1.25rem' }}>
-                + {item.modifierNames.join(', ')}
-              </span>
+              <span className="vhs-modifier">+ {item.modifierNames.join(', ')}</span>
             )}
-            {item.notes !== '' && (
-              <span style={{ display: 'block', fontSize: '0.75rem', color: '#b45309', paddingLeft: '1.25rem' }}>
-                “{item.notes}”
-              </span>
-            )}
+            {item.notes !== '' && <span className="vhs-item-note">â€œ{item.notes}â€</span>}
           </li>
         ))}
       </ul>
 
       {order.notes !== '' && (
-        <p
-          style={{
-            margin: '0.5rem 0 0',
-            padding: '0.375rem 0.5rem',
-            background: 'var(--color-warning-bg)',
-            border: '1px solid var(--color-warning-border)',
-            borderRadius: 5,
-            fontSize: '0.75rem',
-            color: 'var(--color-warning)',
-          }}
-        >
-          Order note: {order.notes}
+        <p className="vhs-note">
+          <strong>Order note:</strong> {order.notes}
         </p>
       )}
 
       {nobodyOnShift && (
-        <p
-          role="status"
-          style={{
-            margin: '0.5rem 0 0',
-            padding: '0.375rem 0.5rem',
-            background: '#fef9c3',
-            border: '1px solid var(--color-warning-border)',
-            borderRadius: 5,
-            fontSize: '0.75rem',
-            color: '#854d0e',
-          }}
-        >
+        <p className="vhs-note" role="status">
           Nobody is on shift for this venue. The order is queued and will not be missed.
         </p>
       )}
 
-      <div style={{ display: 'flex', gap: '0.375rem', marginTop: '0.625rem', flexWrap: 'wrap' }}>
+      <div className="vhs-actions">
         {next !== undefined && (
           <form action={action} style={{ display: 'inline' }}>
             <input type="hidden" name="orderId" value={order.id} />
             <input type="hidden" name="action" value={next.action} />
             <button
               type="submit"
+              className="vhs-btn vhs-btn-primary"
               disabled={pending || acceptsBlocked}
               title={acceptsBlocked ? 'Record the payment first' : undefined}
-              style={{
-                ...primarySmallStyle,
-                opacity: acceptsBlocked ? 0.45 : 1,
-                cursor: acceptsBlocked ? 'not-allowed' : 'pointer',
-              }}
             >
-              {pending ? '…' : next.label}
+              {pending ? 'â€¦' : next.label}
             </button>
           </form>
         )}
@@ -452,19 +394,19 @@ function OrderCard({
         {/* Cash is recorded separately from fulfilment: a cash order is served before it
             is paid, so tying the two together would be wrong. */}
         {order.paymentStatus !== 'paid' && (
-          <span style={{ fontSize: '0.6875rem', color: '#b45309', alignSelf: 'center', fontWeight: 600 }}>
+          <span className="vhs-pay-note" data-tone="waiting">
             Waiting for online payment
           </span>
         )}
 
         {acceptsBlocked && (
-          <span style={{ fontSize: '0.6875rem', color: '#b45309', alignSelf: 'center', fontWeight: 600 }}>
+          <span className="vhs-pay-note" data-tone="waiting">
             Payment needed before the kitchen can accept
           </span>
         )}
 
         {order.paymentStatus === 'paid' && (
-          <span style={{ fontSize: '0.6875rem', color: 'var(--color-success)', alignSelf: 'center', fontWeight: 600 }}>
+          <span className="vhs-pay-note" data-tone="paid">
             Paid {order.paymentMethod === 'cash' ? '(cash)' : ''}
           </span>
         )}
@@ -472,12 +414,9 @@ function OrderCard({
 
       {state.message !== null && (
         <p
+          className="vhs-state"
           role="status"
-          style={{
-            margin: '0.375rem 0 0',
-            fontSize: '0.75rem',
-            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
-          }}
+          data-tone={state.status === 'error' ? 'error' : 'ok'}
         >
           {state.message}
         </p>
@@ -490,45 +429,26 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
   const [state, action, pending] = useActionState(closeSessionAction, initialBoardState);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '0.75rem',
-        padding: '0.625rem 0.75rem',
-        border: '1px solid var(--color-border)',
-        borderRadius: 8,
-        background: '#fff',
-        flexWrap: 'wrap',
-      }}
-    >
+    <div className="vhs-session">
       <div>
-        <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>
-          {session.label} <span style={{ fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-subtle)' }}>· {session.venueName}</span>
+        <p className="vhs-session-title">
+          {session.label} <span>Â· {session.venueName}</span>
         </p>
-        <p style={{ margin: '0.0625rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>
+        <p className="vhs-session-meta">
           {session.orderCount} {session.orderCount === 1 ? 'order' : 'orders'}
-          {session.orderCount > 1 && ' · separate bills'}
-          {session.openOrderCount > 0 && ` · ${session.openOrderCount} still in progress`}
-          {session.unpaidCount > 0 && ` · ${session.unpaidCount} unpaid`}
+          {session.orderCount > 1 && ' Â· separate bills'}
+          {session.openOrderCount > 0 && ` Â· ${session.openOrderCount} still in progress`}
+          {session.unpaidCount > 0 && ` Â· ${session.unpaidCount} unpaid`}
         </p>
         {state.message !== null && (
-          <p
-            role="status"
-            style={{
-              margin: '0.25rem 0 0',
-              fontSize: '0.75rem',
-              color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
-            }}
-          >
+          <p className="vhs-state" role="status" data-tone={state.status === 'error' ? 'error' : 'ok'}>
             {state.message}
           </p>
         )}
       </div>
 
       {canClose && (
-        <form action={action} style={{ display: 'flex', gap: '0.375rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <form action={action} className="vhs-session-form">
           <input type="hidden" name="sessionId" value={session.id} />
           {/*
             FR-018: when anything is unpaid, closing requires a reason. The field appears
@@ -539,28 +459,15 @@ function SessionRow({ session, canClose }: { session: BoardSessionView; canClose
               name="closureReason"
               placeholder="Why close with unpaid orders?"
               aria-label="Reason for closing with unpaid orders"
-              style={{
-                padding: '0.25rem 0.4375rem',
-                border: '1px solid var(--color-warning-border)',
-                background: 'var(--color-warning-bg)',
-                borderRadius: 5,
-                fontSize: '0.75rem',
-                fontFamily: 'inherit',
-                width: '13rem',
-              }}
             />
           ) : null}
           <button
             type="submit"
+            className="vhs-btn vhs-btn-secondary vhs-btn-sm"
             disabled={pending || session.openOrderCount > 0}
             title={session.openOrderCount > 0 ? 'Finish the open orders first' : undefined}
-            style={{
-              ...secondarySmallStyle,
-              opacity: session.openOrderCount > 0 ? 0.45 : 1,
-              cursor: session.openOrderCount > 0 ? 'not-allowed' : 'pointer',
-            }}
           >
-            {pending ? '…' : 'Close table'}
+            {pending ? 'â€¦' : 'Close table'}
           </button>
         </form>
       )}
@@ -594,31 +501,20 @@ function StopOrderForm({
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} style={dangerSmallStyle}>
+      <button type="button" onClick={() => setOpen(true)} className="vhs-btn vhs-btn-danger">
         {label}
       </button>
     );
   }
 
   return (
-    <form
-      action={action}
-      style={{
-        display: 'grid',
-        gap: '0.375rem',
-        padding: '0.5rem',
-        border: '1px solid var(--color-danger-border)',
-        background: 'var(--color-danger-bg)',
-        borderRadius: 6,
-        flexBasis: '100%',
-      }}
-    >
+    <form action={action} className="vhs-stop">
       <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="action" value={actionName} />
 
-      <label style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--color-danger)' }}>
+      <label>
         Reason for {actionName === 'reject' ? 'rejecting' : 'cancelling'}
-        <select name="reasonId" required defaultValue="" style={stopSelectStyle}>
+        <select name="reasonId" required defaultValue="" className="vhs-input">
           <option value="" disabled>
             Choose a reason
           </option>
@@ -635,25 +531,13 @@ function StopOrderForm({
         placeholder="Optional details"
         aria-label="Optional details for the reason"
         maxLength={500}
-        style={stopInputStyle}
+        className="vhs-input"
       />
 
       {paidOnline && (
-        <fieldset
-          style={{
-            border: 'none',
-            padding: 0,
-            margin: 0,
-            display: 'flex',
-            gap: '0.75rem',
-            alignItems: 'center',
-            fontSize: '0.6875rem',
-            color: 'var(--color-danger)',
-            fontWeight: 600,
-          }}
-        >
+        <fieldset className="vhs-stop-row">
           <legend style={{ padding: 0 }}>Refund the guest?</legend>
-          <label style={{ display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
+          <label>
             <input
               type="radio"
               name="refundDecision"
@@ -664,7 +548,7 @@ function StopOrderForm({
             />
             Refund
           </label>
-          <label style={{ display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
+          <label>
             <input
               type="radio"
               name="refundDecision"
@@ -677,84 +561,20 @@ function StopOrderForm({
         </fieldset>
       )}
 
-      <div style={{ display: 'flex', gap: '0.375rem' }}>
-        <button type="submit" disabled={pending} style={dangerSmallStyle}>
-          {pending ? '…' : label}
+      <div className="vhs-stop-actions">
+        <button type="submit" disabled={pending} className="vhs-btn vhs-btn-danger">
+          {pending ? 'â€¦' : label}
         </button>
-        <button type="button" onClick={() => setOpen(false)} style={secondarySmallStyle}>
+        <button type="button" onClick={() => setOpen(false)} className="vhs-btn vhs-btn-secondary">
           Back
         </button>
       </div>
 
       {state.message !== null && (
-        <p
-          role="status"
-          style={{
-            margin: 0,
-            fontSize: '0.75rem',
-            color: state.status === 'error' ? 'var(--color-danger)' : 'var(--color-success)',
-          }}
-        >
+        <p className="vhs-state" role="status" data-tone={state.status === 'error' ? 'error' : 'ok'}>
           {state.message}
         </p>
       )}
     </form>
   );
 }
-
-const stopSelectStyle: React.CSSProperties = {
-  display: 'block',
-  width: '100%',
-  marginTop: '0.1875rem',
-  padding: '0.3125rem 0.4375rem',
-  border: '1px solid #fca5a5',
-  borderRadius: 5,
-  fontSize: '0.75rem',
-  fontWeight: 400,
-  fontFamily: 'inherit',
-  color: 'var(--color-text)',
-  background: '#fff',
-};
-
-const stopInputStyle: React.CSSProperties = {
-  padding: '0.3125rem 0.4375rem',
-  border: '1px solid #fca5a5',
-  borderRadius: 5,
-  fontSize: '0.75rem',
-  fontFamily: 'inherit',
-  color: 'var(--color-text)',
-  background: '#fff',
-};
-
-const primarySmallStyle: React.CSSProperties = {
-  padding: '0.375rem 0.625rem',
-  background: 'var(--color-accent)',
-  color: '#fff',
-  border: 'none',
-  borderRadius: 6,
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const dangerSmallStyle: React.CSSProperties = {
-  padding: '0.375rem 0.625rem',
-  background: '#fff',
-  color: 'var(--color-danger)',
-  border: '1px solid var(--color-danger-border)',
-  borderRadius: 6,
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const secondarySmallStyle: React.CSSProperties = {
-  padding: '0.375rem 0.625rem',
-  background: '#fff',
-  color: '#334155',
-  border: '1px solid var(--color-border-strong)',
-  borderRadius: 6,
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-};

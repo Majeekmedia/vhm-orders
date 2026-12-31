@@ -431,70 +431,47 @@ export function LiveOrderBoard({
   return (
     <div style={{ display: 'grid', gap: '1rem' }} onSubmitCapture={onBeforeSubmit}>
       {(queue.length > 0 || reports.length > 0) && (
-        <div
-          role="status"
-          style={{
-            padding: '0.5rem 0.75rem',
-            borderRadius: 8,
-            border: '1px solid var(--color-warning-border)',
-            background: 'var(--color-warning-bg)',
-            fontSize: '0.8125rem',
-            color: 'var(--color-warning)',
-            display: 'grid',
-            gap: '0.25rem',
-          }}
-        >
+        <div className="vhs-note" role="status" style={{ display: 'grid', gap: '0.25rem' }}>
           {queue.length > 0 && (
-            <span>{queue.length} action{queue.length === 1 ? '' : 's'} queued - will be sent when back online.</span>
+            <span>
+              {queue.length} action{queue.length === 1 ? '' : 's'} queued - will be sent when back online.
+            </span>
           )}
           {reports.map((report, index) => (
             <span key={`${report}-${index}`}>{report}</span>
           ))}
         </div>
       )}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          padding: '0.5rem 0.75rem',
-          borderRadius: 8,
-          border: `1px solid ${online ? 'var(--color-success-border)' : 'var(--color-warning-border)'}`,
-          background: online ? 'var(--color-success-bg)' : 'var(--color-warning-bg)',
-          fontSize: '0.8125rem',
-          color: online ? 'var(--color-success)' : 'var(--color-warning)',
-        }}
-      >
-        <span role="status" aria-live="polite">
+      <div className="vhs-strip" data-state={online ? 'live' : 'offline'}>
+        <span className="vhs-strip-status" role="status" aria-live="polite">
+          <span className="vhs-dot" aria-hidden="true" />
           {online ? 'Live' : 'Offline - reconnecting...'}
           {lastSync !== null ? ` · updated ${lastSync}` : ' · waiting for the first refresh'}
           {newIds.size > 0 ? ` · ${newIds.size} new` : ''}
         </span>
-        <button
-          type="button"
-          onClick={toggleSound}
-          aria-pressed={soundOn}
-          style={{
-            padding: '0.25rem 0.6rem',
-            borderRadius: 5,
-            border: '1px solid var(--color-border-strong)',
-            background: soundOn ? 'var(--color-accent)' : '#ffffff',
-            color: soundOn ? '#ffffff' : 'var(--color-text)',
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          {soundOn ? 'Sound on' : 'Sound off'}
-        </button>
-        <span style={{ fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}>
+        <span className="vhs-strip-controls">
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={soundOn}
+            className="vhs-btn vhs-btn-sm vhs-btn-secondary"
+            style={soundOn ? { background: 'var(--color-accent)', color: 'var(--color-on-accent)', borderColor: 'var(--color-accent)' } : undefined}
+          >
+            {soundOn ? 'Sound on' : 'Sound off'}
+          </button>
           {pushState === 'off' && (
             <>
               {data.stations.length > 0 && (
                 <label htmlFor="push-station" style={{ fontSize: '0.75rem' }}>
-                  <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+                  <span
+                    style={{
+                      position: 'absolute',
+                      width: 1,
+                      height: 1,
+                      overflow: 'hidden',
+                      clip: 'rect(0 0 0 0)',
+                    }}
+                  >
                     Alerts for station
                   </span>
                   <select
@@ -502,14 +479,8 @@ export function LiveOrderBoard({
                     value={pushStation}
                     onChange={(event) => setPushStation(event.target.value)}
                     aria-label="Station to alert this device for"
-                    style={{
-                      fontSize: '0.75rem',
-                      padding: '0.25rem 0.4rem',
-                      borderRadius: 5,
-                      border: '1px solid var(--color-border-strong)',
-                      background: '#ffffff',
-                      color: 'var(--color-text)',
-                    }}
+                    className="vhs-input"
+                    style={{ minHeight: '2.25rem', width: 'auto', fontSize: '0.75rem' }}
                   >
                     <option value="">All stations</option>
                     {data.stations.map((station) => (
@@ -523,31 +494,28 @@ export function LiveOrderBoard({
               <button
                 type="button"
                 onClick={() => void enablePush()}
-                style={{
-                  padding: '0.25rem 0.6rem',
-                  borderRadius: 5,
-                  border: '1px solid var(--color-border-strong)',
-                  background: '#ffffff',
-                  color: 'var(--color-text)',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="vhs-btn vhs-btn-sm vhs-btn-secondary"
               >
                 Enable phone alerts
               </button>
             </>
           )}
           {pushState === 'on' && (
-            <span>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
               Phone alerts on
               {pushStationId !== null
                 ? ` (${data.stations.find((station) => station.id === pushStationId)?.name ?? 'station'})`
                 : ' (all stations)'}
             </span>
           )}
-          {pushState === 'denied' && 'Phone alerts blocked in this browser'}
-          {pushState === 'unsupported' && 'Phone alerts not available on this browser'}
+          {pushState === 'denied' && (
+            <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Phone alerts blocked in this browser</span>
+          )}
+          {pushState === 'unsupported' && (
+            <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+              Phone alerts not available on this browser
+            </span>
+          )}
         </span>
       </div>
 

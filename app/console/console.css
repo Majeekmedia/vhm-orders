@@ -879,3 +879,1145 @@
     animation: none;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * STAFF SURFACES — the order board, take-an-order and the tasks screen.
+ *
+ * Same token set as the owner console, but a DIFFERENT job. An owner reads a
+ * dashboard; a waiter or cook is standing, one-handed, mid-service, with the phone
+ * at arm's length. So the staff layer is deliberately:
+ *
+ *   - DENSER in chrome, not in type: every control clears 44px for a thumb.
+ *   - HIGHER CONTRAST on the two things that matter — a NEW ticket and the next
+ *     action button — because "did I press it" must be obvious in one glance.
+ *   - LOUDER on state: a new order gets an unmissable accent border and a solid
+ *     NEW badge, not a subtle tint.
+ *
+ * Everything below lives inside .vhm-console (the console layout wrapper), so the
+ * owner dashboard, the admin console and the customer menu are unaffected.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Board header: the page title row ─────────────────────────────────── */
+
+.vhs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.vhs-head h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+@media (min-width: 48rem) {
+  .vhs-head h1 { font-size: 1.625rem; }
+}
+
+.vhs-head p {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.vhs-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ── Section headings inside staff screens ─────────────────────────────── */
+
+.vhs-section {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.vhs-section h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.vhs-section-sub {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-subtle);
+  line-height: 1.4;
+}
+
+/* ── The live status strip ─────────────────────────────────────────────── */
+
+.vhs-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  font-size: 0.8125rem;
+}
+
+/* Live = emerald, offline = amber. Both carry a word, never colour alone. */
+.vhs-strip[data-state='live'] {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+.vhs-strip[data-state='offline'] {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.vhs-strip-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.vhs-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vhs-strip[data-state='live'] .vhs-dot {
+    animation: vhs-pulse 2s ease-in-out infinite;
+  }
+}
+
+@keyframes vhs-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.vhs-strip-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* ── Stage columns ─────────────────────────────────────────────────────── */
+
+.vhs-stages {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (min-width: 48rem) {
+  .vhs-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 75rem) {
+  .vhs-stages {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.vhs-stage {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.vhs-stage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.vhs-stage-head h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.vhs-stage-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 0.4375rem;
+  border-radius: var(--radius-full);
+  background: var(--color-muted);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A stage with work in it gets a coloured count; an empty one stays quiet. */
+.vhs-stage[data-has-work='true'] .vhs-stage-count {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.vhs-stage-empty {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-border);
+  font-size: 0.8125rem;
+  color: var(--color-text-subtle);
+  text-align: center;
+}
+
+/* ── Order card ────────────────────────────────────────────────────────── */
+
+.vhs-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* FR-038: a ticket that arrived since the last poll is unmistakable — a thick accent
+   border, a tinted surface and a solid NEW badge. Not a subtle shadow. */
+.vhs-card[data-new='true'] {
+  border-color: #d97706;
+  border-width: 2px;
+  background: var(--color-warning-bg);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+}
+
+.vhs-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.vhs-ref {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.vhs-total {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vhs-badge-new {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 4px;
+  background: #b45309;
+  color: #ffffff;
+  font-family: var(--font-console), system-ui, sans-serif;
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  vertical-align: middle;
+}
+
+.vhs-meta {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.vhs-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.1875rem;
+}
+
+.vhs-items li {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.vhs-qty {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vhs-modifier {
+  display: block;
+  padding-left: 1.25rem;
+  font-size: 0.75rem;
+  color: var(--color-text-subtle);
+}
+
+.vhs-item-note {
+  display: block;
+  padding-left: 1.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+/* ── Notes and warnings on a ticket ────────────────────────────────────── */
+
+.vhs-note {
+  margin: 0;
+  padding: 0.4375rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-bg);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-warning);
+}
+
+.vhs-note strong {
+  font-weight: 700;
+}
+
+/* ── Action buttons on a ticket: thumb-sized ───────────────────────────── */
+
+.vhs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4375rem;
+  margin-top: 0.25rem;
+}
+
+.vhs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3125rem;
+  min-height: 2.75rem; /* 44px: the touch minimum, on every staff control */
+  padding: 0 0.875rem;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.vhs-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* The one obvious next action on this ticket. */
+.vhs-btn-primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.vhs-btn-primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.vhs-btn-secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+.vhs-btn-secondary:hover:not(:disabled) {
+  background: var(--color-muted);
+}
+
+.vhs-btn-danger {
+  background: var(--color-surface);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+}
+.vhs-btn-danger:hover:not(:disabled) {
+  background: var(--color-danger-bg);
+}
+
+.vhs-btn-ghost {
+  background: transparent;
+  color: var(--color-accent);
+}
+
+/*
+ * The "small" button is about TEXT size, not touch size: 36px measured, and a shift
+ * worker taps these one-handed. It keeps the 44px minimum like every other staff
+ * control; only the font drops.
+ */
+.vhs-btn-sm {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* Inline state after an action. Word + colour, never colour alone. */
+.vhs-state {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.vhs-state[data-tone='ok'] { color: var(--color-success); }
+.vhs-state[data-tone='error'] { color: var(--color-danger); }
+
+.vhs-pay-note {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  align-self: center;
+}
+.vhs-pay-note[data-tone='waiting'] { color: #b45309; }
+.vhs-pay-note[data-tone='paid'] { color: var(--color-success); }
+
+/* ── Reject / cancel panel (FR-024) ───────────────────────────────────── */
+
+.vhs-stop {
+  display: grid;
+  gap: 0.375rem;
+  flex-basis: 100%;
+  padding: 0.625rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-danger-border);
+  background: var(--color-danger-bg);
+}
+
+.vhs-stop label {
+  display: grid;
+  gap: 0.1875rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-danger);
+}
+
+.vhs-stop select,
+.vhs-stop input[type='text'],
+.vhs-stop input:not([type]) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-danger-border);
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  color: var(--color-text);
+}
+
+.vhs-stop-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-danger);
+}
+
+.vhs-stop-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-weight: 600;
+}
+
+.vhs-stop-actions {
+  display: flex;
+  gap: 0.4375rem;
+  flex-wrap: wrap;
+}
+
+/* ── Empty board / empty list ──────────────────────────────────────────── */
+
+.vhs-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--color-border-strong);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.vhs-empty strong {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.vhs-empty p {
+  margin: 0;
+  max-width: 30rem;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+}
+
+/* ── Open tables / sessions ───────────────────────────────────────────── */
+
+.vhs-session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.vhs-session-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.vhs-session-title span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-subtle);
+}
+
+.vhs-session-meta {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.vhs-session-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+.vhs-session-form input {
+  width: 13rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-bg);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  color: var(--color-text);
+}
+
+/* ── On-shift chips ───────────────────────────────────────────────────── */
+
+.vhs-shift-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vhs-shift-chip {
+  padding: 0.3125rem 0.625rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vhs-shift-chip[data-active='true'] {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.vhs-shift-chip[data-active='false'] {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+/* ── Tasks screen ─────────────────────────────────────────────────────── */
+
+.vhs-checklist {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.vhs-checklist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.vhs-checklist-head h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.vhs-checklist-meta {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vhs-task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.vhs-task-row:first-child { border-top: 0; }
+
+.vhs-tick {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;   /* 44px touch target */
+  height: 2.75rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.vhs-tick[data-done='true'] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.vhs-tick:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.vhs-task-body { flex: 1; min-width: 12rem; }
+
+.vhs-task-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.vhs-task-row[data-done='true'] .vhs-task-title {
+  color: var(--color-success);
+}
+
+.vhs-task-instructions {
+  margin: 0.1875rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.vhs-task-by {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-text-subtle);
+}
+
+.vhs-task-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vhs-task-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.vhs-field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.vhs-input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+textarea.vhs-input {
+  min-height: 8rem;
+  padding: 0.5rem 0.625rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.vhs-form {
+  display: grid;
+  gap: 0.625rem;
+  max-width: 32rem;
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.vhs-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vhs-btn,
+  .vhs-tick {
+    transition: none !important;
+  }
+}
+
+/* ── Take an order (a POS screen for a waiter) ────────────────────────── */
+
+.vhs-take {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.vhs-take-success {
+  display: grid;
+  gap: 1rem;
+  max-width: 32rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-success-border);
+  background: var(--color-success-bg);
+}
+
+.vhs-take-success p {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-success);
+}
+
+.vhs-take-ref {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #14532d;
+  word-break: break-all;
+}
+
+.vhs-take-errors {
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-danger-border);
+  background: var(--color-danger-bg);
+  font-size: 0.875rem;
+  color: var(--color-danger);
+}
+
+.vhs-take-errors ul {
+  margin: 0;
+  padding-left: 1.125rem;
+}
+
+.vhs-cat {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.vhs-cat + .vhs-cat {
+  margin-top: 1.25rem;
+}
+
+.vhs-cat-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* A sub-category reads as a quieter, indented heading. */
+.vhs-cat[data-depth='child'] .vhs-cat-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.vhs-dish-grid {
+  display: grid;
+  gap: 0.375rem;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vhs-dish {
+  width: 100%;
+  display: grid;
+  gap: 0.125rem;
+  min-height: 3.25rem;
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.vhs-dish:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.vhs-dish:disabled {
+  cursor: not-allowed;
+  background: var(--color-muted);
+  color: var(--color-text-subtle);
+}
+
+.vhs-dish-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.vhs-dish-price {
+  font-size: 0.75rem;
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The order so far. Sits at the bottom of the screen, where the thumb already is. */
+.vhs-ticket {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.vhs-ticket-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  background: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.vhs-ticket-head h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.vhs-ticket-head h3 span {
+  margin-left: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-text-subtle);
+}
+
+.vhs-ticket-empty {
+  margin: 0;
+  padding: 1rem;
+  font-size: 0.875rem;
+  color: var(--color-text-subtle);
+}
+
+.vhs-ticket-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.vhs-ticket-line p {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.vhs-ticket-line .vhs-ticket-sub {
+  margin-top: 0.0625rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-text-subtle);
+}
+
+.vhs-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.vhs-stepper button {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.vhs-stepper button:hover {
+  background: var(--color-muted);
+}
+
+.vhs-stepper-count {
+  min-width: 1.5rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vhs-line-total {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vhs-ticket-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.vhs-totals {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.vhs-total-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+}
+
+.vhs-total-row-final {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.vhs-take-fields {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.vhs-send {
+  min-height: 3rem;
+  padding: 0 1rem;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vhs-send:disabled {
+  background: var(--color-text-subtle);
+  cursor: not-allowed;
+}
+
+.vhs-send:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+/* ── Configure sheet (variant + modifier chooser) ──────────────────────── */
+
+.vhs-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(9, 25, 18, 0.55);
+}
+
+.vhs-sheet {
+  width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem 1.5rem;
+  background: var(--color-surface);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: var(--shadow-lg);
+}
+
+.vhs-sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.vhs-sheet-head h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.vhs-sheet-legend {
+  margin-bottom: 0.375rem;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.vhs-sheet-legend .vhs-req {
+  color: var(--color-danger);
+}
+
+.vhs-sheet-legend .vhs-optional {
+  margin-left: 0.375rem;
+  font-weight: 500;
+  color: var(--color-text-subtle);
+}
+
+.vhs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.vhs-chip {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vhs-chip[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.vhs-chip-delta {
+  margin-left: 0.25rem;
+  font-weight: 500;
+}
+
+.vhs-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}
+
+.vhs-option[data-selected='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.vhs-option-name {
+  font-size: 0.875rem;
+}
+
+.vhs-option-delta {
+  margin-left: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-subtle);
+}
+
+.vhs-link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vhs-dish {
+    transition: none !important;
+  }
+}
